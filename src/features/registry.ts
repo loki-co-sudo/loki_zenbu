@@ -184,8 +184,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'サイコロ・コイン・くじ引き',
     icon: '🎲',
     category: 'calc',
-    status: 'planned',
+    status: 'ready',
     keywords: ['dice', 'さいころ', 'コイン', 'くじ', 'ランダム', '乱数'],
+    component: lazy(() => import('./dice/DicePage')),
   },
 
   // ---- 記録 ----
