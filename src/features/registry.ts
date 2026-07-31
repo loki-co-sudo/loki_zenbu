@@ -154,8 +154,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '長さ・重さ・温度など',
     icon: '📐',
     category: 'calc',
-    status: 'planned',
+    status: 'ready',
     keywords: ['unit', '単位', '変換', 'convert'],
+    component: lazy(() => import('./unit-converter/UnitConverterPage')),
   },
   {
     id: 'split-bill',
