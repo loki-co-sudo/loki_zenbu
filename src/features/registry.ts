@@ -164,8 +164,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '端数の寄せ方も選べる',
     icon: '🍻',
     category: 'calc',
-    status: 'planned',
+    status: 'ready',
     keywords: ['split', 'わりかん', '会計'],
+    component: lazy(() => import('./split-bill/SplitBillPage')),
   },
   {
     id: 'date-calc',

@@ -119,11 +119,11 @@
   - [x] E2E：カテゴリ切替と換算、From/To の入替、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-205 割り勘** `split-bill`
-  - [ ] 合計 / 人数 / 端数の寄せ方（切上げ・切捨て・幹事が負担）
-  - [ ] ユニットテスト：端数処理の3方式で合計が必ず一致すること
-  - [ ] E2E：入力→結果表示、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-205 割り勘** `split-bill`
+  - [x] 合計 / 人数 / 端数の寄せ方（切上げ・切捨て・幹事が負担）
+  - [x] ユニットテスト：端数処理の3方式で合計が必ず一致すること
+  - [x] E2E：入力→結果表示、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-206 日数計算** `date-calc`
   - [ ] 2日付の間の日数 / ○日後・○日前 / 年齢
