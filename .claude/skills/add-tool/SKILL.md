@@ -150,3 +150,4 @@ npm run verify
 | 計算をストアのメソッド内に書いた | 純関数に切り出す。テストが書けなくなる |
 | CSS に `#4d8dfa` や `13px` を直書きした | `tokens.css` の変数を使う |
 | E2E を CSS クラス名で掴んだ | `data-testid` か `aria-label` で掴む |
+| `getByRole('option', { name: '0' })` が複数一致した | 数字や短い語は `exact: true` を付ける。`'0'` は `'10'` `'20'` にも一致する |
