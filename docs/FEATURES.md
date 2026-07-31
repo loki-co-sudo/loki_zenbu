@@ -117,20 +117,23 @@
 - **検証**: `src/features/world-clock/worldClockStore.test.ts`（固定時刻での時差計算・
   日付ズレの境界・DST での時差変化）, `e2e/world-clock.spec.ts`。
 
-### カレンダー `calendar` — T-201(実装済み) / T-202(未実装)
+### カレンダー `calendar` — T-201 / T-202 — 実装済み
 
 - **目的**: 月を見渡し、予定を書き留める。
 - **画面**:
   - 月グリッド（週の開始曜日は設定可、既定は日曜）。今日を強調。祝日を赤字で表示。
-    ~~予定のある日にドット~~ → T-202 で追加。
+    予定のある日にドット。
   - 左右スワイプ、または ‹ › ボタンで前後の月。「今日」ボタンで復帰。
-  - ~~日付タップで下から予定シート（追加・編集・削除）~~ → T-202 で追加。
+  - 日付タップで下から予定シート。一覧(タップで編集)→「+ 予定を追加」で
+    追加/編集フォーム(タイトル・終日/時刻・メモ・削除)に切り替わる、の2段構成。
 - **データ**:
-  - `settings: { weekStart: 0 | 1 }` のみ永続化(既定0=日曜始まり)。表示中の年月は
-    画面側の一時的な状態(毎回「今月」から開く)。
-  - T-202 で `events: { id: string; date: string(YYYY-MM-DD); allDay: boolean; startTime?: string(HH:mm); endTime?: string; title: string; note?: string }[]` を追加する。
-    zustand の永続化は浅いマージなので、フィールド追加だけなら `version` は上げない
-    (`persisted()` の初期値に `events: []` を足せば復元済みデータにも自然に載る)。
+  - `settings: { weekStart: 0 | 1 }`(既定0=日曜始まり)。表示中の年月は画面側の
+    一時的な状態(毎回「今月」から開く)。
+  - `events: { id: string; date: string(YYYY-MM-DD); allDay: boolean; startTime?: string(HH:mm); endTime?: string; title: string; note?: string }[]`。
+    空の時刻・メモはキー自体を省いて保存する(`exactOptionalPropertyTypes` 対応)。
+  - T-202 で `events` を追加した際、zustand の永続化(浅いマージ)により
+    `version` は上げていない(`persisted()` の初期値 `events: []` が
+    古い保存データにも自然に載る)。
 - **決めごと**:
   - 日付キーは**ローカル時刻の `YYYY-MM-DD` 文字列**で持つ。`toISOString()` は UTC に
     寄るので使わない。
@@ -149,7 +152,7 @@
 - **検証**: `src/features/calendar/calendarStore.test.ts`（月グリッドの生成〈42マス固定・
   週開始による空きマスのズレ〉、春分/秋分の近似式〈120年ぶんの範囲チェック+既知の年の
   実値との照合〉、振替休日〈単純なケースとゴールデンウィークの連続ケース〉、
-  日付キーの正規化）, `e2e/calendar.spec.ts`。
+  日付キーの正規化、予定のCRUD〈並び順・空フィールドの省略〉）, `e2e/calendar.spec.ts`。
 
 ### 睡眠時間の逆算 `sleep-calc` — T-105 — 実装済み
 

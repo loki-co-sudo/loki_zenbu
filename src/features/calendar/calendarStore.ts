@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
 
 /**
- * カレンダー(T-201: 月表示のみ。予定の追加は T-202)。
+ * カレンダー(T-201: 月表示 + T-202: 予定)。
  *
  * 日付キーは**ローカル時刻の `YYYY-MM-DD` 文字列**で持つ。`toISOString()` は UTC に
  * 寄るので使わない(日本時間の深夜に前日の日付になる)。
@@ -18,9 +18,34 @@ export type CalendarSettings = {
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = { weekStart: 0 };
 
+export type CalendarEvent = {
+  id: string;
+  /** YYYY-MM-DD。 */
+  date: string;
+  allDay: boolean;
+  /** HH:mm。終日なら無い。 */
+  startTime?: string;
+  endTime?: string;
+  title: string;
+  note?: string;
+};
+
+export type CalendarEventInput = {
+  date: string;
+  allDay: boolean;
+  startTime: string;
+  endTime: string;
+  title: string;
+  note: string;
+};
+
 export type CalendarState = {
   settings: CalendarSettings;
+  events: CalendarEvent[];
   updateSettings: (patch: Partial<CalendarSettings>) => void;
+  add: (input: CalendarEventInput) => void;
+  update: (id: string, input: CalendarEventInput) => void;
+  remove: (id: string) => void;
 };
 
 // ---- 日付キー ----
@@ -156,16 +181,72 @@ export function holidaysOf(year: number): Map<string, string> {
   return new Map(withSubstitutes(baseHolidays(year)).map((h) => [h.date, h.name]));
 }
 
+// ---- 予定 ----
+
+/** 指定した日の予定。終日を先に、時刻指定は開始時刻の昇順で並べる。 */
+export function eventsOn(events: CalendarEvent[], date: string): CalendarEvent[] {
+  return events
+    .filter((e) => e.date === date)
+    .sort((a, b) => {
+      if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+      return (a.startTime ?? '').localeCompare(b.startTime ?? '');
+    });
+}
+
+/** 予定がある日付キーの集合。グリッドのドット表示に使う。 */
+export function datesWithEvents(events: CalendarEvent[]): Set<string> {
+  return new Set(events.map((e) => e.date));
+}
+
+function newId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `e${Date.now()}${Math.random().toString(36).slice(2)}`;
+}
+
+function buildEvent(id: string, input: CalendarEventInput): CalendarEvent | null {
+  if (input.date.trim() === '' || input.title.trim() === '') return null;
+  return {
+    id,
+    date: input.date,
+    allDay: input.allDay,
+    title: input.title.trim(),
+    ...(!input.allDay && input.startTime.trim() ? { startTime: input.startTime.trim() } : {}),
+    ...(!input.allDay && input.endTime.trim() ? { endTime: input.endTime.trim() } : {}),
+    ...(input.note.trim() ? { note: input.note.trim() } : {}),
+  };
+}
+
 export const useCalendar = create<CalendarState>()(
   persisted<CalendarState>(
     (set, get) => ({
       settings: DEFAULT_CALENDAR_SETTINGS,
+      events: [],
+
       updateSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+
+      add: (input) => {
+        const item = buildEvent(newId(), input);
+        if (!item) return;
+        set({ events: [...get().events, item] });
+      },
+
+      update: (id, input) => {
+        const current = get().events.find((e) => e.id === id);
+        if (!current) return;
+        const next = buildEvent(id, input);
+        if (!next) return;
+        set({ events: get().events.map((e) => (e.id === id ? next : e)) });
+      },
+
+      remove: (id) => set({ events: get().events.filter((e) => e.id !== id) }),
     }),
     {
       featureId: 'calendar',
       version: 1,
-      partialize: (s) => ({ settings: s.settings }),
+      // events を追加(T-202)。zustand の persist はデフォルトで浅いマージ
+      // (`{ ...currentState, ...persistedState }`)なので、古い保存データに
+      // events が無くても初期値の `events: []` がそのまま使われる。
+      // version は上げない(フィールド追加だけなのでマイグレーション不要)。
+      partialize: (s) => ({ settings: s.settings, events: s.events }),
     },
   ),
 );

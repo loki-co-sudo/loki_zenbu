@@ -1,14 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   autumnEquinoxDay,
   baseHolidays,
   dateKey,
   dateKeyOf,
+  datesWithEvents,
+  eventsOn,
   holidaysOf,
   monthGrid,
   springEquinoxDay,
+  useCalendar,
   weekdayLabels,
   withSubstitutes,
+  type CalendarEvent,
+  type CalendarEventInput,
 } from './calendarStore';
 
 describe('dateKey / dateKeyOf', () => {
@@ -132,5 +137,97 @@ describe('holidaysOf', () => {
   it('日付キーで名前を引ける', () => {
     const holidays = holidaysOf(2026);
     expect(holidays.get('2026-01-01')).toBe('元日');
+  });
+});
+
+const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  id: 'x',
+  date: '2026-08-15',
+  allDay: true,
+  title: 'テスト',
+  ...over,
+});
+
+describe('eventsOn', () => {
+  it('指定した日の予定だけを返す', () => {
+    const events = [event({ id: 'a', date: '2026-08-15' }), event({ id: 'b', date: '2026-08-16' })];
+    expect(eventsOn(events, '2026-08-15').map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('終日を先に、時刻指定は開始時刻の昇順で並べる', () => {
+    const events = [
+      event({ id: 'late', allDay: false, startTime: '15:00' }),
+      event({ id: 'early', allDay: false, startTime: '09:00' }),
+      event({ id: 'allday', allDay: true }),
+    ];
+    expect(eventsOn(events, '2026-08-15').map((e) => e.id)).toEqual(['allday', 'early', 'late']);
+  });
+});
+
+describe('datesWithEvents', () => {
+  it('予定がある日付の集合を作る(重複は1つにまとまる)', () => {
+    const events = [
+      event({ id: 'a', date: '2026-08-15' }),
+      event({ id: 'b', date: '2026-08-15' }),
+      event({ id: 'c', date: '2026-08-20' }),
+    ];
+    expect(datesWithEvents(events)).toEqual(new Set(['2026-08-15', '2026-08-20']));
+  });
+});
+
+const input = (over: Partial<CalendarEventInput> = {}): CalendarEventInput => ({
+  date: '2026-08-15',
+  allDay: true,
+  startTime: '',
+  endTime: '',
+  title: 'テスト',
+  note: '',
+  ...over,
+});
+
+describe('useCalendar (予定のCRUD)', () => {
+  beforeEach(() => {
+    useCalendar.setState({ events: [] });
+  });
+
+  it('追加できる。空の時刻/メモは省いて保存する(exactOptionalPropertyTypes 対策)', () => {
+    useCalendar.getState().add(input());
+    const [e] = useCalendar.getState().events;
+    expect(e?.title).toBe('テスト');
+    expect(e).not.toHaveProperty('startTime');
+    expect(e).not.toHaveProperty('note');
+  });
+
+  it('終日でなければ時刻を保存する', () => {
+    useCalendar.getState().add(input({ allDay: false, startTime: '09:00', endTime: '10:00' }));
+    const [e] = useCalendar.getState().events;
+    expect(e?.startTime).toBe('09:00');
+    expect(e?.endTime).toBe('10:00');
+  });
+
+  it('日付が空、またはタイトルが空なら追加しない', () => {
+    useCalendar.getState().add(input({ date: '' }));
+    useCalendar.getState().add(input({ title: '  ' }));
+    expect(useCalendar.getState().events).toHaveLength(0);
+  });
+
+  it('編集できる', () => {
+    useCalendar.getState().add(input({ title: '元' }));
+    const id = useCalendar.getState().events[0]!.id;
+    useCalendar.getState().update(id, input({ title: '新', date: '2026-08-20' }));
+
+    const e = useCalendar.getState().events[0]!;
+    expect(e.title).toBe('新');
+    expect(e.date).toBe('2026-08-20');
+  });
+
+  it('削除できる', () => {
+    useCalendar.getState().add(input({ title: 'a' }));
+    useCalendar.getState().add(input({ title: 'b' }));
+    const id = useCalendar.getState().events[0]!.id;
+    useCalendar.getState().remove(id);
+
+    expect(useCalendar.getState().events).toHaveLength(1);
+    expect(useCalendar.getState().events[0]?.title).toBe('b');
   });
 });

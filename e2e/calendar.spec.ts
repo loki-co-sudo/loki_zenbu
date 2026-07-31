@@ -51,4 +51,63 @@ test.describe('カレンダー', () => {
     await page.getByRole('button', { name: '今日' }).click();
     await expect(title).toHaveText(original ?? '');
   });
+
+  test('日付をタップして予定を追加すると、ドットが出て一覧にも表示される', async ({ page }) => {
+    const today = page.locator('[data-testid="calendar-day"][data-today]');
+    await today.click();
+
+    await expect(page.getByText('予定はまだありません')).toBeVisible();
+
+    await page.getByTestId('calendar-event-add').click();
+    await page.getByTestId('calendar-event-title').fill('歯医者');
+    await page.getByTestId('calendar-event-save').click();
+
+    await expect(page.getByTestId('calendar-event-row').getByText('歯医者')).toBeVisible();
+    await page.getByRole('button', { name: '閉じる' }).click();
+
+    await expect(today.getByTestId('calendar-dot')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
+  test('時刻指定の予定を追加できる', async ({ page }) => {
+    const today = page.locator('[data-testid="calendar-day"][data-today]');
+    await today.click();
+    await page.getByTestId('calendar-event-add').click();
+
+    await page.getByTestId('calendar-event-title').fill('会議');
+    await page.getByRole('button', { name: '終日' }).click(); // 終日を解除
+    await page.getByTestId('calendar-event-start').fill('10:00');
+    await page.getByTestId('calendar-event-end').fill('11:00');
+    await page.getByTestId('calendar-event-save').click();
+
+    await expect(page.getByTestId('calendar-event-row').getByText('10:00')).toBeVisible();
+  });
+
+  test('編集して削除すると、ドットも消える', async ({ page }) => {
+    const today = page.locator('[data-testid="calendar-day"][data-today]');
+    await today.click();
+    await page.getByTestId('calendar-event-add').click();
+    await page.getByTestId('calendar-event-title').fill('消す予定');
+    await page.getByTestId('calendar-event-save').click();
+
+    await page.getByTestId('calendar-event-row').click();
+    await page.getByRole('button', { name: '削除' }).click();
+
+    await expect(page.getByText('予定はまだありません')).toBeVisible();
+    await page.getByRole('button', { name: '閉じる' }).click();
+    await expect(today.getByTestId('calendar-dot')).toHaveCount(0);
+  });
+
+  test('リロードしても予定が残る', async ({ page }) => {
+    const today = page.locator('[data-testid="calendar-day"][data-today]');
+    await today.click();
+    await page.getByTestId('calendar-event-add').click();
+    await page.getByTestId('calendar-event-title').fill('永続化テスト');
+    await page.getByTestId('calendar-event-save').click();
+    await page.getByRole('button', { name: '閉じる' }).click();
+
+    await page.reload();
+
+    await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-dot"]')).toBeVisible();
+  });
 });
