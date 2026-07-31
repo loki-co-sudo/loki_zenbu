@@ -121,8 +121,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '何時に寝れば気持ちよく起きられるか',
     icon: '😴',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['sleep', 'すいみん', '睡眠', '就寝', '起床'],
+    component: lazy(() => import('./sleep-calc/SleepCalcPage')),
   },
   {
     id: 'countdown',
