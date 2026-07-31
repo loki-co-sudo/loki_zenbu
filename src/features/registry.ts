@@ -72,8 +72,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'カウントダウン・複数同時',
     icon: '⏲️',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['timer', 'たいまー', 'カウントダウン'],
+    component: lazy(() => import('./timer/TimerPage')),
   },
   {
     id: 'alarm',

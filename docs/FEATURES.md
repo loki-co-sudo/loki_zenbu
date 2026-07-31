@@ -27,20 +27,27 @@
 - **決めごと**: 停止中はラップを取れない。二重 start は無視。リロードしても計測は続く。
 - **検証**: `src/features/stopwatch/stopwatchStore.test.ts`, `e2e/stopwatch.spec.ts`。
 
-### タイマー `timer` — T-101
+### タイマー `timer` — T-101 — 実装済み
 
 - **目的**: 指定した時間だけカウントダウンして知らせる。
 - **画面**:
-  - 上部: 実行中タイマーのカード一覧（残り時間・ラベル・停止/削除）。
-  - 下部: プリセットボタン（1分/3分/5分/10分）と、時・分・秒の指定 UI。
-- **データ**: `timers: { id: string; label: string; endAt: number; durationMs: number; paused: boolean; remainingMs: number }[]`
-  - 動作中は `endAt` が真実。一時停止したら `remainingMs` に退避して `endAt` を無効にする。
+  - 上部: 実行中タイマーのカード一覧（残り時間・ラベル・一時停止/再開/もう一度/削除）。
+    終了したものを先頭に、続いて残りが短い順に並べる。
+  - 下部: プリセットボタン（1分/3分/5分/10分）と、時・分・秒のホイール（`DurationWheel`）。
+- **データ**: `timers: { id: string; label: string; durationMs: number; endAt: number | null; remainingMs: number }[]`
+  - 動作中は `endAt`（鳴る絶対時刻）が真実。**一時停止は `endAt: null` で表す。**
+  - 仕様検討時にあった `paused: boolean` は**実装しなかった**。`endAt === null` と
+    同じ事実を2箇所に持つことになり、必ずどちらかが食い違うため。
+  - 終了したかどうかも保存しない（`endAt` と現在時刻から導出する）。
 - **決めごと**:
   - **複数同時に走らせられる**（ゆで卵とパスタ）。1本しか持てない設計にしない。
   - 終了したら音 + `navigator.vibrate([200,100,200])`（非対応端末では例外にせず無視）。
-  - 音は初回のユーザー操作の中で `AudioContext` を作る。iOS は操作なしに音を出せない。
-  - アプリを開き直したとき、すでに過ぎているタイマーは「終了しました」と見せてから消す。
-- **検証**: 残り時間の計算、終了判定、複数タイマーの独立性。E2E は開始→リロードで継続→停止。
+  - 音は `src/shared/audio/sound.ts` で合成する。**初回のユーザー操作（開始ボタン）の中で
+    `unlockAudio()` を呼ぶ。** iOS は操作なしに `AudioContext` を鳴らせる状態にできない。
+  - **画面を開く前に終わっていたタイマーは鳴らさない。** 「終了！」として見せるだけ。
+    何時間も前に終わったものがアプリを開いた瞬間に鳴り出すのを防ぐ。
+  - ホイールの項目の高さは `--tap-min` (44px) を下回らせない。
+- **検証**: `src/features/timer/timerStore.test.ts`, `e2e/timer.spec.ts`。
 
 ### アラーム `alarm` — T-102
 

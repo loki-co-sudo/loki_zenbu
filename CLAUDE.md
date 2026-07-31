@@ -84,6 +84,7 @@ src/
   shared/
     storage/      永続化の唯一の入口 (persisted / exportAll / importAll / clearAll)
     time/         useTicker (ズレない時刻更新) / format (時間表示の整形)
+    audio/        効果音の合成 (unlockAudio / playAlarmSound / vibrate)。音声ファイルは持たない
     game/         【T-401 で作る】シード付き乱数・日替わりお題・スコア保存・共有カード
     ui/           Button / Card / EmptyState
     styles/       tokens.css (色・余白・タイポ) / global.css

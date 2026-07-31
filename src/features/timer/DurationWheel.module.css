@@ -1,0 +1,73 @@
+/* DurationWheel.tsx の ITEM_H と必ず揃えること */
+.wheel {
+  /* --tap-min と同値。DurationWheel.tsx の ITEM_H とも揃える */
+  --wheel-item: 44px;
+  --wheel-visible: 5;
+
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* 中央の「選択中」の帯 */
+.highlight {
+  position: absolute;
+  left: var(--sp-3);
+  right: var(--sp-3);
+  top: 50%;
+  height: var(--wheel-item);
+  transform: translateY(-50%);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+
+.column {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.list {
+  height: calc(var(--wheel-item) * var(--wheel-visible));
+  /* 先頭と末尾の項目も中央に来られるよう、上下に半画面分の余白を入れる */
+  padding-block: calc(var(--wheel-item) * (var(--wheel-visible) - 1) / 2);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  /* 縦スクロールだけ拾い、ページごと動かさない */
+  overscroll-behavior: contain;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: var(--wheel-item);
+  scroll-snap-align: center;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-lg);
+  color: var(--text-faint);
+  transition: color 0.15s ease;
+}
+
+.selected {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.unit {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
