@@ -1,0 +1,104 @@
+import { useMemo, useRef, useState, type TouchEvent } from 'react';
+import { Button } from '@/shared/ui/Button';
+import {
+  dateKeyOf,
+  holidaysOf,
+  monthGrid,
+  useCalendar,
+  weekdayLabels,
+} from './calendarStore';
+import styles from './CalendarPage.module.css';
+
+const SWIPE_THRESHOLD_PX = 50;
+
+function addMonths(year: number, month: number, delta: number): { year: number; month: number } {
+  const total = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(total / 12), month: (total % 12) + 1 };
+}
+
+export default function CalendarPage() {
+  const { settings } = useCalendar();
+  const today = useMemo(() => new Date(), []);
+  const todayKey = useMemo(() => dateKeyOf(today), [today]);
+
+  const [viewed, setViewed] = useState({ year: today.getFullYear(), month: today.getMonth() + 1 });
+
+  const grid = useMemo(
+    () => monthGrid(viewed.year, viewed.month, settings.weekStart),
+    [viewed, settings.weekStart],
+  );
+  const holidays = useMemo(() => holidaysOf(viewed.year), [viewed.year]);
+  const labels = weekdayLabels(settings.weekStart);
+
+  const goPrev = () => setViewed((v) => addMonths(v.year, v.month, -1));
+  const goNext = () => setViewed((v) => addMonths(v.year, v.month, 1));
+  const goToday = () => setViewed({ year: today.getFullYear(), month: today.getMonth() + 1 });
+
+  const touchStartX = useRef<number | null>(null);
+  const handleTouchStart = (e: TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+  const handleTouchEnd = (e: TouchEvent) => {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    const endX = e.changedTouches[0]?.clientX;
+    if (startX === null || endX === undefined) return;
+    const delta = endX - startX;
+    if (delta <= -SWIPE_THRESHOLD_PX) goNext();
+    else if (delta >= SWIPE_THRESHOLD_PX) goPrev();
+  };
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <Button onClick={goToday}>今日</Button>
+        <div className={styles.navGroup}>
+          <button type="button" className={styles.navButton} onClick={goPrev} aria-label="前の月">
+            ‹
+          </button>
+          <p className={styles.monthTitle} data-testid="calendar-month-title">
+            {viewed.year}年{viewed.month}月
+          </p>
+          <button type="button" className={styles.navButton} onClick={goNext} aria-label="次の月">
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.weekdays} aria-hidden="true">
+        {labels.map((label) => (
+          <span key={label} className={styles.weekday}>
+            {label}
+          </span>
+        ))}
+      </div>
+
+      <div
+        className={styles.grid}
+        data-testid="calendar-grid"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {grid.map((cell, i) => {
+          if (cell.date === null) return <div key={i} className={styles.cell} />;
+          const isToday = cell.date === todayKey;
+          const holidayName = holidays.get(cell.date);
+          const day = Number(cell.date.slice(-2));
+          return (
+            <div
+              key={cell.date}
+              className={`${styles.cell} ${isToday ? styles.today : ''} ${holidayName ? styles.holiday : ''}`}
+              data-testid="calendar-day"
+              data-date={cell.date}
+              data-today={isToday || undefined}
+            >
+              <span className={styles.day}>{day}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className={styles.legend}>祝日は赤字で表示します。</p>
+    </div>
+  );
+}

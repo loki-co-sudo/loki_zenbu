@@ -112,8 +112,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '月表示と予定',
     icon: '📅',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['calendar', 'かれんだー', '予定', 'スケジュール'],
+    component: lazy(() => import('./calendar/CalendarPage')),
   },
   {
     id: 'sleep-calc',

@@ -1,0 +1,96 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.navGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.navButton {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font-size: var(--fs-lg);
+  color: var(--accent);
+}
+
+.monthTitle {
+  min-width: 8em;
+  text-align: center;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--sp-1);
+}
+
+.weekday {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--sp-1);
+  touch-action: pan-y;
+}
+
+.cell {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+}
+
+.day {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.today {
+  background: var(--accent);
+}
+
+.today .day {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.holiday .day {
+  color: var(--danger);
+}
+
+.today.holiday .day {
+  color: var(--accent-ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
