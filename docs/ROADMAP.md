@@ -125,11 +125,11 @@
   - [x] E2E：入力→結果表示、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-206 日数計算** `date-calc`
-  - [ ] 2日付の間の日数 / ○日後・○日前 / 年齢
-  - [ ] ユニットテスト：うるう年・月末・境界の日数
-  - [ ] E2E：3つのモードの切替、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-206 日数計算** `date-calc`
+  - [x] 2日付の間の日数 / ○日後・○日前 / 年齢
+  - [x] ユニットテスト：うるう年・月末・境界の日数
+  - [x] E2E：3つのモードの切替、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-207 サイコロ・抽選** `dice`
   - [ ] サイコロ（個数・面数）/ コイン / 数の範囲 / 選択肢からくじ引き

@@ -174,8 +174,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '○日後・年齢・期間',
     icon: '🗓️',
     category: 'calc',
-    status: 'planned',
+    status: 'ready',
     keywords: ['date', 'にっすう', '年齢', '期間'],
+    component: lazy(() => import('./date-calc/DateCalcPage')),
   },
   {
     id: 'dice',
