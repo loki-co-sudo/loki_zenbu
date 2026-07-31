@@ -82,8 +82,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '時刻指定で鳴らす',
     icon: '⏰',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['alarm', 'あらーむ', '目覚まし'],
+    component: lazy(() => import('./alarm/AlarmPage')),
   },
   {
     id: 'pomodoro',

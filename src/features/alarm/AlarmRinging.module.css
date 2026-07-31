@@ -1,0 +1,39 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-5);
+  padding: var(--sp-5);
+  padding-bottom: calc(var(--sp-5) + var(--safe-bottom));
+  background: var(--bg);
+  text-align: center;
+}
+
+.icon {
+  font-size: var(--fs-display);
+}
+
+.time {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-display);
+  font-weight: 300;
+}
+
+.label {
+  font-size: var(--fs-lg);
+  color: var(--text-muted);
+}
+
+.actions {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}

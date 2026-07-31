@@ -49,17 +49,29 @@
   - ホイールの項目の高さは `--tap-min` (44px) を下回らせない。
 - **検証**: `src/features/timer/timerStore.test.ts`, `e2e/timer.spec.ts`。
 
-### アラーム `alarm` — T-102
+### アラーム `alarm` — T-102 — 実装済み
 
 - **目的**: 指定時刻に知らせる。
 - **画面**: アラーム一覧（時刻・ラベル・曜日・有効トグル）+ 追加/編集シート + 鳴動画面（停止/スヌーズ）。
-- **データ**: `alarms: { id: string; hour: number; minute: number; label: string; repeatDays: number[]; enabled: boolean; lastFiredAt: number | null }[]`
-  - `repeatDays` は 0=日曜〜6=土曜。空配列なら「次の1回だけ」。
+- **データ**:
+  - `alarms: { id: string; hour: number; minute: number; label: string; repeatDays: number[]; enabled: boolean; lastFiredAt: number | null; snoozeUntil: number | null }[]`
+    - `repeatDays` は 0=日曜〜6=土曜。空配列なら「次の1回だけ」。
+    - `lastFiredAt` はその回を確認済み(鳴った/見逃しとして処理済み)にした時刻。
+    - `snoozeUntil` はスヌーズ中に再度鳴る時刻。`null` ならスヌーズしていない。
+  - `missed: { id: string; alarmId: string; label: string; occurredAt: number }[]`
+    （見逃し一覧。最新20件まで保持し、ユーザーが「確認した」で全消去する）
 - **決めごと**:
   - **アプリを開いている間だけ鳴る**（ADR-0002）。画面上部にこの旨を常時表示する。
-  - 起動時に `lastFiredAt` と現在時刻を突き合わせ、鳴り損ねたものを「見逃し」として出す。
-  - スヌーズは 5 分後（設定で変更可）。
-- **検証**: 次回発火時刻の計算（曜日くり返し・日跨ぎ・「今まさに同じ時刻」の境界）。
+  - 「今すぐ鳴らすか / 見逃しにするか」は起動タイミングではなく**時刻だけ**で判定する
+    （`classifyDue`）。到達時刻からの経過が猶予 `RING_GRACE_MS`(90秒)以内なら鳴らし、
+    それを超えていれば見逃しとして `missed` に積む。IndexedDB の復元は非同期なので、
+    「起動直後かどうか」という読み込みタイミングに判定を依存させない。
+  - スヌーズは 5 分後固定（`snooze(id, now, minutes)` は引数で変更できるが、設定 UI は無い）。
+  - 曜日・時刻を変えずにラベルだけ編集しても発火履歴は消さない。時刻/曜日を変えたら
+    `lastFiredAt` / `snoozeUntil` をリセットする。
+  - 1回だけ(`repeatDays: []`)のアラームは、鳴った/見逃した後に自動で無効化する。
+- **検証**: `src/features/alarm/alarmStore.test.ts`（次回発火時刻の計算・曜日くり返し・
+  日跨ぎ・「今まさに同じ時刻」の境界・見逃し判定の猶予境界）, `e2e/alarm.spec.ts`。
 
 ### ポモドーロ `pomodoro` — T-103
 
