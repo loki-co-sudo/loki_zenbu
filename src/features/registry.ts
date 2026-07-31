@@ -196,8 +196,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'すぐ書ける短文メモ',
     icon: '📝',
     category: 'note',
-    status: 'planned',
+    status: 'ready',
     keywords: ['memo', 'めも', 'note'],
+    component: lazy(() => import('./memo/MemoPage')),
   },
   {
     id: 'todo',
