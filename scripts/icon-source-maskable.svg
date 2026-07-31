@@ -1,12 +1,30 @@
 <!--
   maskable 用。Android は端末ごとに好きな形（円・角丸・しずく）で切り抜くので、
   中身は中央 80% の「セーフゾーン」に収める必要がある。
-  そのため通常アイコンよりタイルを一回り小さく描いている。
+  そのため通常アイコンより一回り小さく描いている。
+  （ImageMagick の内蔵 SVG パーサーの制約で gradient/filter/rotate は使わない。
+    詳細は icon-source.svg のコメント参照）
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0e0f13"/>
-  <rect x="152" y="152" width="94" height="94" rx="28" fill="#6ea8ff"/>
-  <rect x="266" y="152" width="94" height="94" rx="28" fill="#59d19a"/>
-  <rect x="152" y="266" width="94" height="94" rx="28" fill="#ffb454"/>
-  <rect x="266" y="266" width="94" height="94" rx="28" fill="#c58cf5"/>
+  <rect width="512" height="512" fill="#0d0e13"/>
+
+  <!-- 青タイル -->
+  <rect x="157" y="157" width="94" height="94" rx="26" fill="#000000" opacity="0.35"/>
+  <rect x="152" y="152" width="94" height="94" rx="26" fill="#5a95f2"/>
+  <rect x="161" y="159" width="76" height="34" rx="17" fill="#ffffff" opacity="0.18"/>
+
+  <!-- 緑タイル -->
+  <rect x="271" y="157" width="94" height="94" rx="26" fill="#000000" opacity="0.35"/>
+  <rect x="266" y="152" width="94" height="94" rx="26" fill="#45bd8b"/>
+  <rect x="275" y="159" width="76" height="34" rx="17" fill="#ffffff" opacity="0.18"/>
+
+  <!-- 橙タイル -->
+  <rect x="157" y="271" width="94" height="94" rx="26" fill="#000000" opacity="0.35"/>
+  <rect x="152" y="266" width="94" height="94" rx="26" fill="#f5a13b"/>
+  <rect x="161" y="273" width="76" height="34" rx="17" fill="#ffffff" opacity="0.18"/>
+
+  <!-- 紫タイル -->
+  <rect x="271" y="271" width="94" height="94" rx="26" fill="#000000" opacity="0.35"/>
+  <rect x="266" y="266" width="94" height="94" rx="26" fill="#a86bea"/>
+  <rect x="275" y="273" width="76" height="34" rx="17" fill="#ffffff" opacity="0.18"/>
 </svg>

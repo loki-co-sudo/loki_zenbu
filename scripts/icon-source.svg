@@ -1,7 +1,36 @@
+<!--
+  通常アイコン (192/512/apple-touch)。
+  ImageMagick の内蔵 SVG パーサーで描画するため、以下は使わない:
+    - linearGradient / radialGradient（塗りが黒くなる）
+    - filter (feDropShadow, feGaussianBlur)（要素ごと消える）
+    - <g transform="rotate(angle cx cy)">（回転の中心計算が壊れており、
+      意図しない位置にずれる。実測済みのバグ）
+  影・光沢は不透明度つきの矩形を重ねるだけで表現している。
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0e0f13"/>
-  <rect x="112" y="112" width="120" height="120" rx="36" fill="#6ea8ff"/>
-  <rect x="280" y="112" width="120" height="120" rx="36" fill="#59d19a"/>
-  <rect x="112" y="280" width="120" height="120" rx="36" fill="#ffb454"/>
-  <rect x="280" y="280" width="120" height="120" rx="36" fill="#c58cf5"/>
+  <rect width="512" height="512" fill="#0d0e13"/>
+
+  <!-- 青タイル -->
+  <rect x="126" y="128" width="122" height="122" rx="30" fill="#000000" opacity="0.35"/>
+  <rect x="120" y="120" width="122" height="122" rx="30" fill="#5a95f2"/>
+  <rect x="132" y="130" width="98" height="46" rx="22" fill="#ffffff" opacity="0.18"/>
+  <rect x="120" y="120" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- 緑タイル -->
+  <rect x="276" y="128" width="122" height="122" rx="30" fill="#000000" opacity="0.35"/>
+  <rect x="270" y="120" width="122" height="122" rx="30" fill="#45bd8b"/>
+  <rect x="282" y="130" width="98" height="46" rx="22" fill="#ffffff" opacity="0.18"/>
+  <rect x="270" y="120" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- 橙タイル -->
+  <rect x="126" y="278" width="122" height="122" rx="30" fill="#000000" opacity="0.35"/>
+  <rect x="120" y="270" width="122" height="122" rx="30" fill="#f5a13b"/>
+  <rect x="132" y="280" width="98" height="46" rx="22" fill="#ffffff" opacity="0.18"/>
+  <rect x="120" y="270" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- 紫タイル -->
+  <rect x="276" y="278" width="122" height="122" rx="30" fill="#000000" opacity="0.35"/>
+  <rect x="270" y="270" width="122" height="122" rx="30" fill="#a86bea"/>
+  <rect x="282" y="280" width="98" height="46" rx="22" fill="#ffffff" opacity="0.18"/>
+  <rect x="270" y="270" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
 </svg>
