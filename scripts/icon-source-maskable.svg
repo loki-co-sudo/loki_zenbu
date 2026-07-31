@@ -1,0 +1,12 @@
+<!--
+  maskable 用。Android は端末ごとに好きな形（円・角丸・しずく）で切り抜くので、
+  中身は中央 80% の「セーフゾーン」に収める必要がある。
+  そのため通常アイコンよりタイルを一回り小さく描いている。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0e0f13"/>
+  <rect x="152" y="152" width="94" height="94" rx="28" fill="#6ea8ff"/>
+  <rect x="266" y="152" width="94" height="94" rx="28" fill="#59d19a"/>
+  <rect x="152" y="266" width="94" height="94" rx="28" fill="#ffb454"/>
+  <rect x="266" y="266" width="94" height="94" rx="28" fill="#c58cf5"/>
+</svg>

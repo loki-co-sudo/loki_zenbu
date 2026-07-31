@@ -1,0 +1,29 @@
+node_modules/
+dist/
+dist-ssr/
+dev-dist/
+*.local
+
+# Playwright
+e2e/.results/
+e2e/.report/
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# editors / OS
+.DS_Store
+.idea/
+*.swp
+
+# env
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# Claude Code のローカル設定（.claude/settings.json は共有する）
+.claude/settings.local.json

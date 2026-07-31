@@ -1,0 +1,97 @@
+/*
+ * デザイントークン。色・余白・角丸・タイポは必ずここの変数を使うこと。
+ * コンポーネントの CSS に生の #hex や px 直書きをしない（UI-GUIDELINES.md 参照）。
+ */
+
+:root {
+  color-scheme: dark light;
+
+  /* --- 面と文字 (ダークが既定) --- */
+  --bg: #0e0f13;
+  --surface: #171922;
+  --surface-2: #1f222d;
+  --surface-3: #2a2e3b;
+  --border: #333848;
+  --text: #eef0f6;
+  --text-muted: #9aa1b4;
+  --text-faint: #6b7288;
+
+  /* --- アクセント --- */
+  --accent: #6ea8ff;
+  --accent-strong: #4d8dfa;
+  --accent-ink: #06122b;
+  --danger: #ff6b6b;
+  --warn: #ffb454;
+  --ok: #59d19a;
+
+  /* --- カテゴリ色: ツールのグループ分けに使う --- */
+  --cat-time: #6ea8ff;
+  --cat-calc: #59d19a;
+  --cat-note: #ffb454;
+  --cat-game: #ff7ab0;
+  --cat-device: #c58cf5;
+
+  /* --- 余白: 4px グリッド --- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* --- 角丸 --- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-full: 999px;
+
+  /* --- タイポ --- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', Roboto,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  /* 数字を等幅で並べたい表示（タイマー・電卓）用 */
+  --font-numeric: var(--font-mono);
+
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 26px;
+  --fs-2xl: 34px;
+  --fs-display: 48px;
+
+  /* --- レイアウト --- */
+  --tabbar-h: 56px;
+  --header-h: 52px;
+  /* 指で押せる最小サイズ。ボタン類はこれを下回らせない。 */
+  --tap-min: 44px;
+  --content-max: 560px;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 6px 20px rgb(0 0 0 / 0.35);
+
+  /* --- セーフエリア --- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #eef0f6;
+  --surface-3: #e2e5ee;
+  --border: #d3d7e3;
+  --text: #14161d;
+  --text-muted: #5c6377;
+  --text-faint: #868ea3;
+  --accent: #2f6fe4;
+  --accent-strong: #2259c4;
+  --accent-ink: #ffffff;
+  --shadow-1: 0 1px 2px rgb(20 22 29 / 0.08);
+  --shadow-2: 0 6px 20px rgb(20 22 29 / 0.12);
+}

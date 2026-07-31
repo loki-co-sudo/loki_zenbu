@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover: iPhone のノッチ/ホームインジケータ領域まで描画し、
+         余白は CSS の env(safe-area-inset-*) で自前に取る。 -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0e0f13" />
+    <meta name="description" content="日常づかいの道具を全部ひとまとめにしたツールボックス" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zenbu" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Loki Zenbu</title>
+    <script>
+      // 設定は IndexedDB(非同期)にあるため、読み込む前に一瞬ダークが見えてしまう。
+      // 前回のテーマを同期的に読める localStorage の控えから先に反映しておく。
+      // 詳しくは src/app/theme.ts の THEME_HINT_KEY を参照。
+      (function () {
+        try {
+          var hint = localStorage.getItem('zenbu:theme-hint');
+          if (hint === 'light' || hint === 'dark') {
+            document.documentElement.dataset.theme = hint;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
