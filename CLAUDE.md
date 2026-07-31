@@ -131,8 +131,10 @@ scripts/          アイコン生成（デザイン変更時のみ実行）
 
 ## Git
 
-> **`git init` 済み（2026-07-31、ユーザーの指示で実施）。ブランチは `main`、リモート未設定。**
-> AI は `git remote add` / `git push` を勝手に実行しないこと。
+> **`git init` 済み。ブランチは `main`、リモートは `origin`
+> (`github.com/loki-co-sudo/loki_zenbu`) が設定済み。**
+> AI は `git push` / `git remote` を勝手に実行しないこと。push はユーザーが明示的に
+> 許可したときだけ。
 
 以下に従う:
 
