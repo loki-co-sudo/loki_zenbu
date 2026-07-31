@@ -1,0 +1,54 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+.modeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.modeTab {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.modeTab[aria-selected='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.resultActions {
+  display: flex;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.resultActions > * {
+  flex: 1;
+}
+
+.shareNote {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

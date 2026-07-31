@@ -1,0 +1,81 @@
+.score {
+  text-align: center;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.board {
+  position: relative;
+  aspect-ratio: 1;
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+  /* スワイプでページごと動かない。盤面の中でジェスチャーを完結させる。 */
+  touch-action: none;
+}
+
+.cellBg {
+  position: absolute;
+  background: var(--surface-3);
+  border-radius: var(--r-md);
+}
+
+.tile {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  /* パネルが滑る演出の本体。left/top の変化をここで遷移させる。 */
+  transition: left 160ms ease, top 160ms ease;
+}
+
+.tileNew {
+  animation: tilePop 160ms ease-out;
+}
+
+.tileMerged {
+  animation: tileMergePop 160ms ease-out 160ms;
+}
+
+.tileRemoving {
+  /* 合体で消える側。勝った側に重なった状態のまま少しだけ縮んでフェードする。 */
+  transition: left 160ms ease, top 160ms ease, opacity 120ms ease 160ms, transform 120ms ease 160ms;
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+@keyframes tilePop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tileMergePop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.resultScore {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

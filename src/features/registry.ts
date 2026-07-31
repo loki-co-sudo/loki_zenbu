@@ -229,8 +229,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'スワイプで数字を合体',
     icon: '🧩',
     category: 'game',
-    status: 'planned',
+    status: 'ready',
     keywords: ['2048', 'game', 'げーむ', 'パズル', 'swipe'],
+    component: lazy(() => import('./game-2048/Game2048Page')),
   },
   {
     id: 'game-tap',
