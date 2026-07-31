@@ -144,8 +144,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '履歴つき',
     icon: '🧮',
     category: 'calc',
-    status: 'planned',
+    status: 'ready',
     keywords: ['calculator', 'でんたく', '計算'],
+    component: lazy(() => import('./calculator/CalculatorPage')),
   },
   {
     id: 'unit-converter',
