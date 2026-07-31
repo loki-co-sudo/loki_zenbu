@@ -131,8 +131,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'その日まであと何日',
     icon: '🎉',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['countdown', 'きねんび', '記念日', '誕生日', 'あと何日'],
+    component: lazy(() => import('./countdown/CountdownPage')),
   },
 
   // ---- 計算 ----
