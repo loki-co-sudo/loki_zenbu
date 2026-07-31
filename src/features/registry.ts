@@ -216,8 +216,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '継続日数を記録',
     icon: '🔥',
     category: 'note',
-    status: 'planned',
+    status: 'ready',
     keywords: ['habit', 'しゅうかん', '継続'],
+    component: lazy(() => import('./habit/HabitPage')),
   },
 
   // ---- あそび ----
