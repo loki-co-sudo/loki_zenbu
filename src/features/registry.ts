@@ -239,8 +239,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '30秒で何個たたけるか',
     icon: '🐹',
     category: 'game',
-    status: 'planned',
+    status: 'ready',
     keywords: ['tap', 'たっぷ', 'モグラ', 'game', 'げーむ'],
+    component: lazy(() => import('./game-tap/GameTapPage')),
   },
   {
     id: 'game-reflex',

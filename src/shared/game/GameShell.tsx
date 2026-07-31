@@ -3,12 +3,17 @@ import { Button } from '@/shared/ui/Button';
 import styles from './GameShell.module.css';
 
 export type GameMode = 'daily' | 'free';
-export type GamePhase = 'playing' | 'result';
+export type GamePhase = 'idle' | 'playing' | 'result';
 
 type Props = {
   mode: GameMode;
   onModeChange: (mode: GameMode) => void;
   phase: GamePhase;
+  /**
+   * phase === 'idle' のときに出す内容(「スタート」ボタンなど)。
+   * 2048のようにアイドル画面が要らないゲームは `null` を渡す。
+   */
+  idleContent: ReactNode;
   /** phase === 'playing' のときに出す内容(盤面など。ゲームごとに全く違う)。 */
   children: ReactNode;
   /** phase === 'result' のときに出すスコア要約(ゲームごとに全く違う)。 */
@@ -22,14 +27,15 @@ type Props = {
 
 /**
  * ゲーム画面の共通ガワ。**T-401 の時点では作らず、最初の利用者(2048)を
- * 作りながら形を決めた**(FEATURES.md 参照)。今のところ 2048 が必要とする分だけ:
- * デイリー/フリー切替、プレイ中/結果の2状態、結果画面の再挑戦・共有ボタン。
- * 「開始前」の状態は今は無い(2048に不要なため)。次のゲームで必要になったら足す。
+ * 作りながら形を決めた**(FEATURES.md 参照)。2048には「開始前」が要らなかったので
+ * 最初は プレイ中/結果 の2状態だけだったが、T-403(タップアタック)で
+ * 「スタートを押すまで30秒の計測を始めない」ために `idle` を追加した。
  */
 export function GameShell({
   mode,
   onModeChange,
   phase,
+  idleContent,
   children,
   resultSummary,
   onRetry,
@@ -62,9 +68,9 @@ export function GameShell({
         </button>
       </div>
 
-      {phase === 'playing' ? (
-        children
-      ) : (
+      {phase === 'idle' ? idleContent : null}
+      {phase === 'playing' ? children : null}
+      {phase === 'result' ? (
         <div className={styles.result} data-testid="game-result">
           {resultSummary}
           <div className={styles.resultActions}>
@@ -81,7 +87,7 @@ export function GameShell({
           {shareStatus === 'shared' ? <p className={styles.shareNote}>共有しました</p> : null}
           {shareStatus === 'failed' ? <p className={styles.shareNote}>共有できませんでした</p> : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

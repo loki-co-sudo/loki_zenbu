@@ -1,0 +1,83 @@
+.idle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.idleHint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1);
+}
+
+.hudItem {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.field {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  margin-top: var(--sp-3);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  /* タップだけで遊ぶ。連打でテキスト選択が起きないようにする。 */
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.target {
+  position: absolute;
+  /* 見た目の縮小(scale)ではなく不透明度だけをアニメーションさせる。
+     scale で登場させると、ポップインの途中は実際のタップ領域が
+     56px 未満に縮んだ状態になり、出た瞬間にタップされると押しにくい。 */
+  width: var(--target-min);
+  height: var(--target-min);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  border-radius: var(--r-full);
+  border: none;
+  color: var(--accent-ink);
+  animation: targetPop 120ms ease-out;
+}
+
+.targetGood {
+  background: var(--ok);
+}
+
+.targetBad {
+  background: var(--danger);
+}
+
+@keyframes targetPop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.resultScore {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

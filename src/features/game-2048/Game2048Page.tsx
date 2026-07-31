@@ -162,6 +162,7 @@ export default function Game2048Page() {
         setMode(m);
       }}
       phase={phase}
+      idleContent={null}
       canRetry={mode === 'free'}
       onRetry={handleRetry}
       onShare={handleShare}
