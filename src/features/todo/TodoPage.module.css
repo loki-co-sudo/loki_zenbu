@@ -1,0 +1,151 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+.addRow {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.titleInput {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.dueInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.row.dragging {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-2);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.checkbox {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--ok);
+  font-size: var(--fs-md);
+}
+
+.checkbox::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border);
+  border-radius: var(--r-full);
+}
+
+.checkbox.checked::before {
+  display: none;
+}
+
+.checkbox.checked {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--accent-ink);
+}
+
+.rowBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowTitle {
+  font-size: var(--fs-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.doneTitle {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.dueDate {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.handle {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  font-size: var(--fs-lg);
+  color: var(--text-faint);
+  background: none;
+  border: none;
+  touch-action: none;
+}
+
+.doneSection {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-3);
+}
+
+.doneSummary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.doneSection .list {
+  margin: var(--sp-3) 0;
+}

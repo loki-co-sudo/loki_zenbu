@@ -148,11 +148,11 @@
   - [x] E2E：作成→一覧→編集→削除、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-302 ToDo** `todo`
-  - [ ] 追加・完了・並べ替え・完了分の一括削除。任意で期限
-  - [ ] ユニットテスト：状態遷移と並べ替え
-  - [ ] E2E：追加→完了→削除、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-302 ToDo** `todo`
+  - [x] 追加・完了・並べ替え・完了分の一括削除。任意で期限
+  - [x] ユニットテスト：状態遷移と並べ替え
+  - [x] E2E：追加→完了→削除、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-303 習慣トラッカー** `habit`
   - [ ] 習慣の登録、日ごとのチェック、連続日数、直近5週間のヒートマップ

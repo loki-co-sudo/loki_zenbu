@@ -206,8 +206,9 @@ export const TOOLS: ToolDefinition[] = [
     description: 'チェックリスト',
     icon: '✅',
     category: 'note',
-    status: 'planned',
+    status: 'ready',
     keywords: ['todo', 'やること', 'タスク'],
+    component: lazy(() => import('./todo/TodoPage')),
   },
   {
     id: 'habit',
