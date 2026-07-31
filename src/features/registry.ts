@@ -92,8 +92,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '25分集中 + 5分休憩',
     icon: '🍅',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['pomodoro', 'ぽもどーろ', '集中'],
+    component: lazy(() => import('./pomodoro/PomodoroPage')),
   },
   {
     id: 'world-clock',

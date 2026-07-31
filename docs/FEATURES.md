@@ -73,13 +73,31 @@
 - **検証**: `src/features/alarm/alarmStore.test.ts`（次回発火時刻の計算・曜日くり返し・
   日跨ぎ・「今まさに同じ時刻」の境界・見逃し判定の猶予境界）, `e2e/alarm.spec.ts`。
 
-### ポモドーロ `pomodoro` — T-103
+### ポモドーロ `pomodoro` — T-103 — 実装済み
 
 - **目的**: 25分作業 / 5分休憩のサイクルで集中を作る。
-- **画面**: 円形の残り時間表示 + 現在フェーズ（作業/小休憩/長休憩）+ 今日の完了セット数。
-- **データ**: `phase`, `endAt`, `completedToday: number`, `lastDate: string(YYYY-MM-DD)`, 設定（各フェーズの分数・長休憩までのセット数）。
-- **決めごと**: 日付が変わったら `completedToday` を 0 に戻す。フェーズ終了は自動で次へ進むが、開始は手動。
-- **検証**: フェーズ遷移（4セット目の後が長休憩）、日付跨ぎのリセット。
+- **画面**: 円形の残り時間表示 + 現在フェーズ（作業/小休憩/長休憩）+ 開始/一時停止 +
+  今日の完了セット数 + `<details>` に畳んだ時間の設定（作業/小休憩/長休憩の分数・
+  長休憩までのセット数）。
+- **データ**:
+  - `phase: 'focus' | 'shortBreak' | 'longBreak'`
+  - `endAt: number | null`（動作中の終了予定時刻。タイマーと同じく、一時停止/未開始は `null`）
+  - `remainingMs: number`（停止中に参照する残り。動作中は参照しない）
+  - `completedSets: number`（長休憩までに完了した作業セット数。長休憩の後に0へ戻る）
+  - `completedToday: number`, `lastDate: string(YYYY-MM-DD)`
+  - `settings: { focusMin, shortBreakMin, longBreakMin, setsUntilLongBreak }`（既定 25/5/15/4）
+- **決めごと**:
+  - **開始は手動、フェーズ終了は自動で次へ進む。** 時間が来たら次のフェーズ(作業→休憩→
+    作業…)に切り替わるが、次のフェーズのカウントダウンはユーザーが「開始」を押すまで
+    動かない。
+  - `completedToday` は日付が変わったら 0 として扱う(表示側の純関数 `completedTodayCount`
+    が判定する。書き込みは実際に作業セットが完了した瞬間だけ)。
+  - 停止中の `remainingMs` が現在のフェーズの満タン時間を超えていたら切り詰めて表示する
+    (設定変更や復元のズレでフェーズの長さより多く出さない防御)。
+  - 設定変更は動作中のカウントダウンには影響しない。止まっている(未開始/一時停止)ときだけ、
+    今のフェーズの残りを新しい設定に合わせ直す。
+- **検証**: `src/features/pomodoro/pomodoroStore.test.ts`（フェーズ遷移・4セット目の後が
+  長休憩・日跨ぎのリセット・advance の二重呼び出し耐性）, `e2e/pomodoro.spec.ts`。
 
 ### 世界時計 `world-clock` — T-104
 

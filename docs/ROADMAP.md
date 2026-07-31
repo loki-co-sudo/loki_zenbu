@@ -56,12 +56,12 @@
   - [x] E2E：アラーム追加→一覧表示→無効化、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-103 ポモドーロ** `pomodoro`
-  - [ ] 25分作業 / 5分休憩 / 4セットごとに15分の長い休憩（時間は設定で変更可）
-  - [ ] 今日の完了セット数を記録して表示
-  - [ ] ユニットテスト：フェーズ遷移とセット数の計算
-  - [ ] E2E：開始→フェーズ表示、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-103 ポモドーロ** `pomodoro`
+  - [x] 25分作業 / 5分休憩 / 4セットごとに15分の長い休憩（時間は設定で変更可）
+  - [x] 今日の完了セット数を記録して表示
+  - [x] ユニットテスト：フェーズ遷移とセット数の計算
+  - [x] E2E：開始→フェーズ表示、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-104 世界時計** `world-clock`
   - [ ] 都市を追加・並べ替え・削除。`Intl.supportedValuesOf('timeZone')` から検索
