@@ -99,15 +99,23 @@
 - **検証**: `src/features/pomodoro/pomodoroStore.test.ts`（フェーズ遷移・4セット目の後が
   長休憩・日跨ぎのリセット・advance の二重呼び出し耐性）, `e2e/pomodoro.spec.ts`。
 
-### 世界時計 `world-clock` — T-104
+### 世界時計 `world-clock` — T-104 — 実装済み
 
 - **目的**: 他の地域の今の時刻を知る。
-- **画面**: 追加した都市のリスト（都市名・現在時刻・時差・日付が違えば「明日/昨日」）+ 追加用の検索。
+- **画面**: 追加した都市のリスト（都市名・地域名・現在時刻・時差・日付が違えば「明日/昨日」）+
+  上下ボタンでの並べ替え・削除 + 都市を検索して追加。
 - **データ**: `zones: string[]`（IANA タイムゾーン名の配列。並び順がそのまま表示順）。
 - **決めごと**:
   - 時刻の整形は `Intl.DateTimeFormat(locale, { timeZone })`。date-fns のタイムゾーン拡張を入れない。
-  - 候補は `Intl.supportedValuesOf('timeZone')` から。非対応環境では主要都市の固定リストにフォールバック。
-- **検証**: 固定時刻を与えたときの時差と日付ズレ表示。
+  - 候補は `Intl.supportedValuesOf('timeZone')` から。非対応環境では主要都市の固定リスト
+    (`FALLBACK_ZONES`)にフォールバック。
+  - 時差・日付ズレは `Intl.DateTimeFormat` の `formatToParts` / `en-CA` の `YYYY-MM-DD` 出力を
+    使って求める(UTC オフセットの文字列表記はロケール・実装依存でパースがぶれるため、
+    数値化してから計算する)。DST(夏時間)も自然に反映される。
+  - 並べ替えは長押しドラッグではなく、行ごとの ↑↓ ボタン(ホーム画面の並べ替え T-601 は
+    別タスクで検討)。
+- **検証**: `src/features/world-clock/worldClockStore.test.ts`（固定時刻での時差計算・
+  日付ズレの境界・DST での時差変化）, `e2e/world-clock.spec.ts`。
 
 ### カレンダー `calendar` — T-201 / T-202
 

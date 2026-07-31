@@ -102,8 +102,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '各地の現在時刻',
     icon: '🌏',
     category: 'time',
-    status: 'planned',
+    status: 'ready',
     keywords: ['world clock', '時差', 'タイムゾーン'],
+    component: lazy(() => import('./world-clock/WorldClockPage')),
   },
   {
     id: 'calendar',

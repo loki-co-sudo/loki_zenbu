@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FALLBACK_ZONES,
+  cityLabel,
+  dayOffset,
+  formatDayOffset,
+  formatOffsetDiff,
+  formatZoneTime,
+  listTimeZones,
+  offsetDiffMinutes,
+  offsetMinutesAt,
+  regionLabel,
+  searchTimeZones,
+  useWorldClock,
+} from './worldClockStore';
+
+describe('cityLabel / regionLabel', () => {
+  it('タイムゾーンIDの末尾を都市名として取り出す', () => {
+    expect(cityLabel('Asia/Tokyo')).toBe('Tokyo');
+    expect(cityLabel('America/Los_Angeles')).toBe('Los Angeles');
+    expect(cityLabel('UTC')).toBe('UTC');
+  });
+
+  it('先頭を地域名として取り出す(区切りが無ければ空)', () => {
+    expect(regionLabel('Asia/Tokyo')).toBe('Asia');
+    expect(regionLabel('America/Argentina/Buenos_Aires')).toBe('America');
+    expect(regionLabel('UTC')).toBe('');
+  });
+});
+
+describe('searchTimeZones', () => {
+  const candidates = ['Asia/Tokyo', 'Asia/Seoul', 'America/New_York', 'America/Los_Angeles'];
+
+  it('都市名の部分一致(大小文字・アンダースコア無視)で絞り込む', () => {
+    expect(searchTimeZones('tokyo', candidates)).toEqual(['Asia/Tokyo']);
+    expect(searchTimeZones('los angeles', candidates)).toEqual(['America/Los_Angeles']);
+    expect(searchTimeZones('america', candidates)).toEqual(['America/New_York', 'America/Los_Angeles']);
+  });
+
+  it('空の検索語では何も返さない', () => {
+    expect(searchTimeZones('', candidates)).toEqual([]);
+    expect(searchTimeZones('   ', candidates)).toEqual([]);
+  });
+
+  it('一致しなければ空配列', () => {
+    expect(searchTimeZones('xyz-nowhere', candidates)).toEqual([]);
+  });
+});
+
+describe('listTimeZones', () => {
+  it('通常は Intl.supportedValuesOf を使う', () => {
+    const zones = listTimeZones();
+    expect(zones.length).toBeGreaterThan(50);
+    expect(zones).toContain('Asia/Tokyo');
+  });
+
+  it('非対応環境ではフォールバックの固定リストを返す', () => {
+    const original = Intl.supportedValuesOf;
+    // @ts-expect-error -- 非対応環境を再現するためにテストの中だけ一時的に消す
+    delete Intl.supportedValuesOf;
+    try {
+      expect(listTimeZones()).toEqual(FALLBACK_ZONES);
+    } finally {
+      Intl.supportedValuesOf = original;
+    }
+  });
+});
+
+describe('formatZoneTime', () => {
+  it('指定タイムゾーンの時刻を hh:mm で返す', () => {
+    // 2026-01-01T00:00:00Z は東京(UTC+9)では 2026-01-01 09:00
+    const now = Date.UTC(2026, 0, 1, 0, 0);
+    expect(formatZoneTime('Asia/Tokyo', now)).toBe('09:00');
+  });
+});
+
+describe('offsetMinutesAt', () => {
+  it('東京は年間を通じて UTC+9(540分)で夏時間が無い', () => {
+    expect(offsetMinutesAt('Asia/Tokyo', Date.UTC(2026, 0, 15, 12, 0))).toBe(540);
+    expect(offsetMinutesAt('Asia/Tokyo', Date.UTC(2026, 6, 15, 12, 0))).toBe(540);
+  });
+
+  it('ニューヨークは夏時間で UTC-5→UTC-4 に変わる', () => {
+    expect(offsetMinutesAt('America/New_York', Date.UTC(2026, 0, 15, 12, 0))).toBe(-300);
+    expect(offsetMinutesAt('America/New_York', Date.UTC(2026, 6, 15, 12, 0))).toBe(-240);
+  });
+});
+
+describe('offsetDiffMinutes', () => {
+  it('基準タイムゾーンからの時差(分)を返す', () => {
+    const now = Date.UTC(2026, 0, 15, 12, 0);
+    expect(offsetDiffMinutes('Asia/Tokyo', now, 'America/New_York')).toBe(540 - -300);
+    expect(offsetDiffMinutes('America/New_York', now, 'Asia/Tokyo')).toBe(-300 - 540);
+    expect(offsetDiffMinutes('Asia/Tokyo', now, 'Asia/Tokyo')).toBe(0);
+  });
+});
+
+describe('formatOffsetDiff', () => {
+  it('符号・時間・分をそのまま表示する', () => {
+    expect(formatOffsetDiff(0)).toBe('時差なし');
+    expect(formatOffsetDiff(540)).toBe('+9時間');
+    expect(formatOffsetDiff(-300)).toBe('-5時間');
+    expect(formatOffsetDiff(330)).toBe('+5時間30分');
+    expect(formatOffsetDiff(-330)).toBe('-5時間30分');
+  });
+});
+
+describe('dayOffset / formatDayOffset', () => {
+  it('同じ瞬間でもカレンダー日が違えば+1/-1になる(日付ズレの境界)', () => {
+    // UTC 2026-01-01T16:00 → 東京(+9)は 01-02 01:00(翌日)、ホノルル(-10)は 01-01 06:00(同日)
+    const now = Date.UTC(2026, 0, 1, 16, 0);
+    expect(dayOffset('Asia/Tokyo', now, 'Pacific/Honolulu')).toBe(1);
+    expect(dayOffset('Pacific/Honolulu', now, 'Asia/Tokyo')).toBe(-1);
+  });
+
+  it('同じ日なら0', () => {
+    const now = Date.UTC(2026, 0, 1, 0, 0);
+    expect(dayOffset('Asia/Tokyo', now, 'Asia/Seoul')).toBe(0);
+  });
+
+  it('formatDayOffset は -1/0/1 を昨日/(空)/明日にする。それ以外はN日前後', () => {
+    expect(formatDayOffset(0)).toBe('');
+    expect(formatDayOffset(1)).toBe('明日');
+    expect(formatDayOffset(-1)).toBe('昨日');
+    expect(formatDayOffset(2)).toBe('2日後');
+    expect(formatDayOffset(-2)).toBe('2日前');
+  });
+});
+
+describe('useWorldClock', () => {
+  it('追加すると末尾に積まれる。重複と空文字は無視する', () => {
+    useWorldClock.setState({ zones: [] });
+    const s = useWorldClock.getState();
+    s.add('Asia/Tokyo');
+    s.add('America/New_York');
+    s.add('Asia/Tokyo'); // 重複
+    s.add('   '); // 空
+    expect(useWorldClock.getState().zones).toEqual(['Asia/Tokyo', 'America/New_York']);
+  });
+
+  it('削除できる', () => {
+    useWorldClock.setState({ zones: ['Asia/Tokyo', 'America/New_York'] });
+    useWorldClock.getState().remove('Asia/Tokyo');
+    expect(useWorldClock.getState().zones).toEqual(['America/New_York']);
+  });
+
+  it('上下に並べ替えられる', () => {
+    useWorldClock.setState({ zones: ['a', 'b', 'c'] });
+    useWorldClock.getState().moveDown(0);
+    expect(useWorldClock.getState().zones).toEqual(['b', 'a', 'c']);
+
+    useWorldClock.getState().moveUp(2);
+    expect(useWorldClock.getState().zones).toEqual(['b', 'c', 'a']);
+  });
+
+  it('端では並べ替えが何もしない', () => {
+    useWorldClock.setState({ zones: ['a', 'b', 'c'] });
+    useWorldClock.getState().moveUp(0);
+    useWorldClock.getState().moveDown(2);
+    expect(useWorldClock.getState().zones).toEqual(['a', 'b', 'c']);
+  });
+});

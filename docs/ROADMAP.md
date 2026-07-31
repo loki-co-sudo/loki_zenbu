@@ -63,12 +63,12 @@
   - [x] E2E：開始→フェーズ表示、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-104 世界時計** `world-clock`
-  - [ ] 都市を追加・並べ替え・削除。`Intl.supportedValuesOf('timeZone')` から検索
-  - [ ] 現在地との時差と、日付が違う場合の「明日 / 昨日」表示
-  - [ ] ユニットテスト：時差計算と日付ズレ表示（固定時刻で検証）
-  - [ ] E2E：都市追加→表示、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-104 世界時計** `world-clock`
+  - [x] 都市を追加・並べ替え・削除。`Intl.supportedValuesOf('timeZone')` から検索
+  - [x] 現在地との時差と、日付が違う場合の「明日 / 昨日」表示
+  - [x] ユニットテスト：時差計算と日付ズレ表示（固定時刻で検証）
+  - [x] E2E：都市追加→表示、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-105 睡眠時間の逆算** `sleep-calc`
   - [ ] 「この時刻に起きたい」「今から寝る」の2モード
