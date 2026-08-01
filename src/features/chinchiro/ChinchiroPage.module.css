@@ -136,38 +136,201 @@
   border-radius: var(--r-full);
   background: radial-gradient(ellipse at center, var(--surface-3), var(--surface-2));
   touch-action: none;
+  overflow: hidden;
 }
 
 .diceRow {
   display: flex;
   gap: var(--sp-4);
-  perspective: 400px;
 }
 
-.die {
+.dieIdle {
   font-size: 48px;
   line-height: 1;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text);
 }
 
-.dieRolling {
-  animation: chinchiroSpin 0.9s ease-out both;
+.dieUnit {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  transform: translateX(var(--dice-dx, 0px)) translateY(var(--dice-dy, 0px));
 }
 
-@keyframes chinchiroSpin {
+.dieUnitRolling {
+  animation: chinchiroDrift 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
+}
+
+@keyframes chinchiroDrift {
   0% {
-    transform: rotate3d(1, 1, 0, 0deg) translateY(-24px);
-    opacity: 0.6;
+    transform: translateX(0) translateY(0);
   }
-  70% {
-    transform: rotate3d(1, 1, 0, 620deg) translateY(4px);
+  12% {
+    transform: translateX(var(--dice-wx1)) translateY(var(--dice-wy1));
   }
-  85% {
-    transform: rotate3d(1, 1, 0, 680deg) translateY(-2px);
+  46% {
+    transform: translateX(var(--dice-wx2)) translateY(var(--dice-wy2));
+  }
+  80%,
+  100% {
+    transform: translateX(var(--dice-dx)) translateY(var(--dice-dy));
+  }
+}
+
+.dieScene {
+  width: 100%;
+  height: 100%;
+  perspective: 260px;
+}
+
+.die {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--dice-fx, 0deg)) rotateY(var(--dice-fy, 0deg)) rotateZ(var(--dice-fz, 0deg));
+  will-change: transform;
+}
+
+.dieRolling {
+  animation: chinchiroTumble 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
+}
+
+@keyframes chinchiroTumble {
+  0% {
+    transform: translateY(-30px) scale(0.82) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  12% {
+    transform: translateY(1px) scale(1.05) rotateX(calc(var(--dice-fx) * 0.22)) rotateY(calc(var(--dice-fy) * 0.24))
+      rotateZ(calc(var(--dice-fz) * 0.2));
+  }
+  28% {
+    transform: translateY(-18px) scale(0.92) rotateX(calc(var(--dice-fx) * 0.48)) rotateY(calc(var(--dice-fy) * 0.5))
+      rotateZ(calc(var(--dice-fz) * 0.4));
+  }
+  46% {
+    transform: translateY(2px) scale(1.04) rotateX(calc(var(--dice-fx) * 0.7)) rotateY(calc(var(--dice-fy) * 0.72))
+      rotateZ(calc(var(--dice-fz) * 0.6));
+  }
+  64% {
+    transform: translateY(-8px) scale(0.97) rotateX(calc(var(--dice-fx) * 0.86)) rotateY(calc(var(--dice-fy) * 0.88))
+      rotateZ(calc(var(--dice-fz) * 0.8));
+  }
+  80% {
+    transform: translateY(2px) scale(1.02) rotateX(calc(var(--dice-fx) * 0.96)) rotateY(calc(var(--dice-fy) * 0.97))
+      rotateZ(calc(var(--dice-fz) * 0.94));
   }
   100% {
-    transform: rotate3d(1, 1, 0, 720deg) translateY(0);
-    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(var(--dice-fx)) rotateY(var(--dice-fy)) rotateZ(var(--dice-fz));
+  }
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 9px;
+  gap: 2px;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 3px 6px rgb(0 0 0 / 0.15);
+  backface-visibility: hidden;
+}
+
+.faceFront {
+  transform: translateZ(30px);
+}
+.faceBack {
+  transform: rotateY(180deg) translateZ(30px);
+}
+.faceTop {
+  transform: rotateX(90deg) translateZ(30px);
+}
+.faceBottom {
+  transform: rotateX(-90deg) translateZ(30px);
+}
+.faceRight {
+  transform: rotateY(90deg) translateZ(30px);
+}
+.faceLeft {
+  transform: rotateY(-90deg) translateZ(30px);
+}
+
+.pip {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--text);
+  place-self: center;
+}
+
+.pipEmpty {
+  visibility: hidden;
+}
+
+.dieShadow {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 70%;
+  height: 10px;
+  margin-left: -35%;
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.4);
+  filter: blur(2px);
+  opacity: 0.45;
+  transform: scale(0.9);
+}
+
+.dieShadowBounce {
+  animation: chinchiroShadowBounce 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
+}
+
+@keyframes chinchiroShadowBounce {
+  0% {
+    opacity: 0.22;
+    transform: scale(0.55);
+  }
+  12% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  28% {
+    opacity: 0.28;
+    transform: scale(0.72);
+  }
+  46% {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  64% {
+    opacity: 0.33;
+    transform: scale(0.8);
+  }
+  80% {
+    opacity: 0.48;
+    transform: scale(0.93);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dieRolling,
+  .dieUnitRolling,
+  .dieShadowBounce {
+    animation: none !important;
   }
 }
 

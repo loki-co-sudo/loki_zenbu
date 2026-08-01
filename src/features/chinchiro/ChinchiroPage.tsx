@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { Button } from '@/shared/ui/Button';
 import {
-  playDiceClick,
+  playChinchiroRollSample,
   playHandConfirm,
   playLoseSound,
   playPinzoroFanfare,
@@ -27,13 +27,34 @@ import {
 import { useChinchiroSettings } from './chinchiroStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { Die, type DiceSpin } from './Die';
 import styles from './ChinchiroPage.module.css';
 
 type Phase = 'setup' | 'handoff' | 'rolling' | 'turn-result' | 'round-result' | 'game-over';
 
 const ROLL_ANIMATION_MS = 900;
 const SWIPE_DOWN_THRESHOLD_PX = 40;
-const DICE_GLYPH = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+/** 立方体を最低2回転はさせつつ、毎回向きが変わって見えるようにする(360度の倍数なので着地面は変わらない)。 */
+function randomSpinTurns(): number {
+  const direction = Math.random() < 0.5 ? -1 : 1;
+  const fullTurns = 2 + Math.floor(Math.random() * 2);
+  return direction * fullTurns * 360;
+}
+
+/** 器(ステージ)の中を接地のたびに向きを変えながら動き回るように、独立乱数の中継点を作る。 */
+function randomWaypoint(): [number, number] {
+  return [Math.random() * 60 - 30, Math.random() * 36 - 18];
+}
+
+function randomDiceSpins(): DiceSpin[] {
+  return [0, 1, 2].map(() => ({
+    x: randomSpinTurns(),
+    y: randomSpinTurns(),
+    z: Math.random() * 8 - 4,
+    waypoints: [randomWaypoint(), randomWaypoint(), randomWaypoint()],
+  }));
+}
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,6 +104,7 @@ export default function ChinchiroPage() {
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [currentRolls, setCurrentRolls] = useState<DiceRoll[]>([]);
   const [lastDice, setLastDice] = useState<DiceRoll | null>(null);
+  const [diceSpins, setDiceSpins] = useState<DiceSpin[]>([]);
   const [isRolling, setIsRolling] = useState(false);
   const [turnHand, setTurnHand] = useState<Hand | null>(null);
   const [turnResults, setTurnResults] = useState<{ playerId: string; hand: Hand }[]>([]);
@@ -180,16 +202,12 @@ export default function ChinchiroPage() {
 
     const dice = rollThreeDice();
     setLastDice(dice);
+    setDiceSpins(randomDiceSpins());
     setIsRolling(true);
 
     const reduced = prefersReducedMotion();
-    if (!settings.muted) {
-      playDiceClick();
-      if (!reduced) {
-        setTimeout(() => playDiceClick(), 250);
-        setTimeout(() => playDiceClick(), 500);
-      }
-    }
+    // 演出そのものを飛ばす reduced-motion では、転がる音も鳴らさない(即座に結果を出す方針と揃える)。
+    if (!settings.muted && !reduced) playChinchiroRollSample();
 
     const animMs = reduced ? 0 : ROLL_ANIMATION_MS;
     rollTimeoutRef.current = setTimeout(() => finishRoll(dice), animMs);
@@ -369,15 +387,21 @@ export default function ChinchiroPage() {
           data-testid="chinchiro-bowl"
         >
           <div className={styles.diceRow}>
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className={`${styles.die} ${isRolling ? styles.dieRolling : ''}`}
-                style={{ animationDelay: `${i * 80}ms` }}
-              >
-                {lastDice ? DICE_GLYPH[lastDice[i]!] : '🎲'}
-              </span>
-            ))}
+            {[0, 1, 2].map((i) =>
+              lastDice && diceSpins[i] ? (
+                <Die
+                  key={i}
+                  value={lastDice[i]!}
+                  rolling={isRolling}
+                  spin={diceSpins[i]!}
+                  delayMs={i * 80}
+                />
+              ) : (
+                <span key={i} className={styles.dieIdle}>
+                  🎲
+                </span>
+              ),
+            )}
           </div>
           <p className={styles.bowlHint}>タップ、または下にスワイプで振る</p>
         </button>
@@ -396,11 +420,11 @@ export default function ChinchiroPage() {
         <div className={styles.card}>
           <p className={styles.roundLabel}>{currentPlayer.name} さん</p>
           <div className={styles.diceRow}>
-            {lastDice?.map((v, i) => (
-              <span key={i} className={styles.die}>
-                {DICE_GLYPH[v]}
-              </span>
-            ))}
+            {lastDice?.map((v, i) =>
+              diceSpins[i] ? (
+                <Die key={i} value={v} rolling={false} spin={diceSpins[i]!} delayMs={0} />
+              ) : null,
+            )}
           </div>
           <p
             className={`${styles.handResult} ${turnHand.kind === 'pinzoro' ? styles.handPinzoro : ''}`}

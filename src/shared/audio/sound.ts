@@ -1,5 +1,7 @@
 /**
- * 効果音の合成。**音声ファイルは持たない**（オフライン動作・容量・ライセンスの都合）。
+ * 効果音の合成。**基本方針として音声ファイルは持たない**（オフライン動作・容量・
+ * ライセンスの都合）。**例外は1つだけ**: チンチロの転がり音(`playChinchiroRollSample`)
+ * はユーザー本人の実録音を使う(ADR-0012)。新しい効果音を増やすときは合成が基本。
  *
  * iOS Safari の制約:
  * `AudioContext` は**ユーザー操作の中で**生成 / `resume()` しないと音が出ない。
@@ -67,35 +69,6 @@ export function playTick(): void {
   scheduleBeep(ctx, ctx.currentTime, { freq: 660, durationSec: 0.05, volume: 0.12 });
 }
 
-/** サイコロ同士がぶつかる「カチッ」音。ノイズバースト + ハイパス + 急な減衰。 */
-export function playDiceClick(): void {
-  if (!ctx || ctx.state !== 'running') return;
-  const durationSec = 0.05;
-  const bufferSize = Math.floor(ctx.sampleRate * durationSec);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-  }
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 3000;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.25, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + durationSec);
-
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  noise.start();
-  noise.stop(ctx.currentTime + durationSec);
-}
-
 /** 役が確定した音。`strength`(0〜1)が高いほどピッチが上がる。 */
 export function playHandConfirm(strength: number): void {
   if (!ctx || ctx.state !== 'running') return;
@@ -118,6 +91,37 @@ export function playLoseSound(): void {
   const start = ctx.currentTime;
   scheduleBeep(ctx, start, { freq: 330, durationSec: 0.1, volume: 0.18 });
   scheduleBeep(ctx, start + 0.09, { freq: 220, durationSec: 0.16, volume: 0.18 });
+}
+
+/**
+ * チンチロの「サイコロが転がる音」だけの**例外**(ADR-0012)。ユーザー本人が録った
+ * 実録音(器の中でサイコロが転がる音)を1回だけ読み込んでキャッシュし、以後は
+ * 使い回す。他の効果音(役確定・負け・ピンゾロ)は引き続き合成のまま。
+ */
+let chinchiroRollBufferPromise: Promise<AudioBuffer | null> | null = null;
+
+function loadChinchiroRollBuffer(target: AudioContext): Promise<AudioBuffer | null> {
+  chinchiroRollBufferPromise ??= fetch('/sounds/chinchiro-roll.mp3')
+    .then((res) => res.arrayBuffer())
+    .then((data) => target.decodeAudioData(data))
+    .catch(() => null);
+  return chinchiroRollBufferPromise;
+}
+
+/** サイコロが器の中で転がる音(実録音)。転がり演出の開始と同時に1回鳴らす。 */
+export function playChinchiroRollSample(): void {
+  const audioCtx = ctx;
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  void loadChinchiroRollBuffer(audioCtx).then((buffer) => {
+    if (!buffer || audioCtx.state !== 'running') return;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.55;
+    source.connect(gain);
+    gain.connect(audioCtx.destination);
+    source.start();
+  });
 }
 
 /**
