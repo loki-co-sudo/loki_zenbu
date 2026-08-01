@@ -66,6 +66,12 @@ test.describe('アプリの土台', () => {
     await expect(page.getByTestId('hidden-menu')).toBeVisible();
     await expectMobileFriendly(page);
 
+    // 隠し要素が増えて一覧が画面より縦に長くなっても、タイトル・最初の行・
+    // 閉じるボタンが画面内に収まっている(一覧だけが内部スクロールする)ことを確認する。
+    await expect(page.getByText('いたずら設定')).toBeInViewport();
+    await expect(page.getByTestId('hidden-menu-toggle-hidden-menu')).toBeInViewport();
+    await expect(page.getByTestId('hidden-menu-close')).toBeInViewport();
+
     await page.getByTestId('hidden-menu-close').click();
     await expect(page.getByTestId('hidden-menu')).toBeHidden();
   });

@@ -181,7 +181,7 @@ export function SettingsPage() {
               <p className={styles.note} data-testid="secrets-progress">
                 {discoveredCount} / {SECRETS.length} 発見
               </p>
-              {collectionComplete ? (
+              {collectionComplete && collectionCompleteEnabled ? (
                 <p className={styles.collectionComplete} data-testid="secrets-complete-banner">
                   {COLLECTION_COMPLETE_MESSAGE}
                 </p>
