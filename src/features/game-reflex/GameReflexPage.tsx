@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react';
+import { dailyDateKey, dailySeed } from '@/shared/game/dailySeed';
+import { GameShell, type GameMode, type GamePhase } from '@/shared/game/GameShell';
+import { dailyResultOf, useScores } from '@/shared/game/scores';
+import { buildShareText, shareResult } from '@/shared/game/share';
+import { Button } from '@/shared/ui/Button';
+import { ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
+import styles from './GameReflexPage.module.css';
+
+const GAME_ID = 'game-reflex';
+
+type RoundState = 'waiting' | 'flash' | 'falseStart';
+type Phase = 'idle' | RoundState | 'result';
+
+function formatDateLabel(d: Date): string {
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+export default function GameReflexPage() {
+  const [mode, setMode] = useState<GameMode>('daily');
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [seed, setSeed] = useState(0);
+  const [attemptIndex, setAttemptIndex] = useState(0);
+  const [reactionTimes, setReactionTimes] = useState<number[]>([]);
+  const [flashAtPerf, setFlashAtPerf] = useState<number | null>(null);
+  const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const todayKey = dailyDateKey();
+  const todaySeed = dailySeed();
+  const dailyLocked = useScores((s) => dailyResultOf(s.games[GAME_ID], todayKey));
+
+  const shellPhase: GamePhase =
+    mode === 'daily' && dailyLocked ? 'result' : phase === 'idle' || phase === 'result' ? phase : 'playing';
+  const displayAverage =
+    mode === 'daily' && dailyLocked
+      ? dailyLocked.value
+      : reactionTimes.length === ROUNDS
+        ? averageReactionMs(reactionTimes)
+        : null;
+
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    },
+    [],
+  );
+
+  const startWaiting = (currentSeed: number, nextAttemptIndex: number) => {
+    setFlashAtPerf(null);
+    setPhase('waiting');
+    const waitMs = waitMsFor(currentSeed, nextAttemptIndex);
+    timeoutRef.current = setTimeout(() => {
+      setFlashAtPerf(performance.now());
+      setPhase('flash');
+    }, waitMs);
+  };
+
+  const handleModeChange = (m: GameMode) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setMode(m);
+    setPhase('idle');
+    setShareStatus(undefined);
+  };
+
+  const handleStart = () => {
+    const s = mode === 'daily' ? todaySeed : Date.now();
+    setSeed(s);
+    setReactionTimes([]);
+    setAttemptIndex(0);
+    setShareStatus(undefined);
+    startWaiting(s, 0);
+  };
+
+  const handleTap = () => {
+    if (phase !== 'waiting' && phase !== 'flash') return;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+    const judgement = judgeTap(flashAtPerf, performance.now());
+    if (judgement.type === 'falseStart') {
+      setPhase('falseStart');
+      return;
+    }
+
+    const nextTimes = [...reactionTimes, judgement.reactionMs];
+    const nextAttemptIndex = attemptIndex + 1;
+    setReactionTimes(nextTimes);
+    setAttemptIndex(nextAttemptIndex);
+
+    if (nextTimes.length >= ROUNDS) {
+      setPhase('result');
+      useScores
+        .getState()
+        .record(GAME_ID, 'low', averageReactionMs(nextTimes), mode === 'daily' ? todayKey : undefined);
+      return;
+    }
+    startWaiting(seed, nextAttemptIndex);
+  };
+
+  const handleRetryAfterFalseStart = () => {
+    const nextAttemptIndex = attemptIndex + 1;
+    setAttemptIndex(nextAttemptIndex);
+    startWaiting(seed, nextAttemptIndex);
+  };
+
+  const handleShare = async () => {
+    const text = buildShareText({
+      gameLabel: '⚡反応速度',
+      dateLabel: formatDateLabel(new Date()),
+      statsLine: `平均 ${displayAverage ?? 0}ms`,
+      isDaily: mode === 'daily',
+    });
+    const result = await shareResult(text);
+    setShareStatus(result);
+  };
+
+  const roundLabel = Math.min(reactionTimes.length + 1, ROUNDS);
+
+  return (
+    <GameShell
+      mode={mode}
+      onModeChange={handleModeChange}
+      phase={shellPhase}
+      idleContent={
+        <div className={styles.idle}>
+          <p className={styles.idleHint}>画面が緑に光った瞬間にタップ。5回の平均ミリ秒で競う。</p>
+          <p className={styles.idleHint}>光る前にタップするとフライング。その回はやり直しになる。</p>
+          <Button variant="primary" block onClick={handleStart} data-testid="game-reflex-start">
+            スタート
+          </Button>
+        </div>
+      }
+      canRetry={mode === 'free'}
+      onRetry={handleStart}
+      onShare={handleShare}
+      {...(shareStatus ? { shareStatus } : {})}
+      resultSummary={
+        <p className={styles.resultScore} data-testid="game-reflex-result-score">
+          平均 {displayAverage ?? 0}ms
+        </p>
+      }
+    >
+      <div className={styles.hud} data-testid="game-reflex-round">
+        ラウンド {roundLabel}/{ROUNDS}
+      </div>
+      <button
+        type="button"
+        className={`${styles.field} ${phase === 'flash' ? styles.fieldFlash : ''} ${
+          phase === 'falseStart' ? styles.fieldFalseStart : ''
+        }`}
+        onClick={phase === 'falseStart' ? undefined : handleTap}
+        data-testid="game-reflex-field"
+      >
+        {phase === 'waiting' ? '待て…' : null}
+        {phase === 'flash' ? 'いまタップ！' : null}
+        {phase === 'falseStart' ? 'フライング！' : null}
+      </button>
+      {phase === 'falseStart' ? (
+        <Button variant="primary" block onClick={handleRetryAfterFalseStart} data-testid="game-reflex-retry-round">
+          もう一度
+        </Button>
+      ) : null}
+    </GameShell>
+  );
+}

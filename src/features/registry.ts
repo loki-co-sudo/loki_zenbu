@@ -249,8 +249,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '光った瞬間にタップ',
     icon: '⚡',
     category: 'game',
-    status: 'planned',
+    status: 'ready',
     keywords: ['reflex', 'はんのう', '反射神経', 'game', 'げーむ'],
+    component: lazy(() => import('./game-reflex/GameReflexPage')),
   },
   {
     // 対面で回して遊ぶ実時間の対戦なので、デイリーお題の枠組みには乗らない。

@@ -200,13 +200,13 @@
   - [x] E2E：開始→タップ→結果と共有、`expectMobileFriendly`
   - [x] registry の `status` を `'ready'` に
 
-- [ ] **T-404 反応速度** `game-reflex`
-  - [ ] 5回の平均ミリ秒。待ち時間はシード付き乱数（1.5〜5秒）
-  - [ ] **フライングはその回を無効にしてやり直させる**（無言で無視しない）
-  - [ ] 計測は `performance.now()`
-  - [ ] ユニットテスト：フライング判定、平均の計算、無効回の扱い
-  - [ ] E2E：1回分の流れと結果表示、`expectMobileFriendly`
-  - [ ] registry の `status` を `'ready'` に
+- [x] **T-404 反応速度** `game-reflex`
+  - [x] 5回の平均ミリ秒。待ち時間はシード付き乱数（1.5〜5秒）
+  - [x] **フライングはその回を無効にしてやり直させる**（無言で無視しない）
+  - [x] 計測は `performance.now()`
+  - [x] ユニットテスト：フライング判定、平均の計算、無効回の扱い
+  - [x] E2E：1回分の流れと結果表示、`expectMobileFriendly`
+  - [x] registry の `status` を `'ready'` に
 
 - [ ] **T-405 チンチロ** `chinchiro`
   - [ ] **人数を 2〜6 人から選択**、名前と持ち点の管理、親を回す進行

@@ -1,0 +1,57 @@
+.idle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.idleHint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.hud {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: center;
+  padding: 0 var(--sp-1);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  margin-top: var(--sp-3);
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--r-lg);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.fieldFlash {
+  background: var(--ok);
+  color: var(--accent-ink);
+}
+
+.fieldFalseStart {
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+
+.resultScore {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
