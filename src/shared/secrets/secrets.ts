@@ -1,0 +1,24 @@
+/**
+ * 隠し要素(いたずら機能)の図鑑。`registry.ts` と同じ設計:
+ * ここに1行足すだけで、設定画面の「見つけた隠し要素」に自動的に反映される。
+ * 個々のいたずら機能はここに定義を足したうえで、発動した瞬間に
+ * `secretsStore.ts` の `discoverSecret(id)` を呼ぶ。
+ */
+export type SecretDefinition = {
+  /** kebab-case。以後変更しないこと(発見済み記録はこの id で保存されるため)。 */
+  id: string;
+  name: string;
+  description: string;
+};
+
+export const SECRETS: SecretDefinition[] = [];
+
+export type SecretEntry = SecretDefinition & { discovered: boolean };
+
+/** 図鑑表示用に、発見済みかどうかを付与した一覧を作る。 */
+export function buildSecretEntries(
+  secrets: readonly SecretDefinition[],
+  discoveredIds: readonly string[],
+): SecretEntry[] {
+  return secrets.map((s) => ({ ...s, discovered: discoveredIds.includes(s.id) }));
+}

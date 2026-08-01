@@ -4,6 +4,8 @@ import { clearAll, exportAll, importAll, useHydrated } from '@/shared/storage/pe
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { SECRETS, buildSecretEntries } from '@/shared/secrets/secrets';
+import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './SettingsPage.module.css';
 import home from './HomePage.module.css';
 
@@ -20,6 +22,11 @@ export function SettingsPage() {
   // マウント直後にタップされると、後から届く IndexedDB の読み込み結果で
   // 選んだ外観が消えることがある。ハイドレーション完了までボタンを出さない(ADR-0011)。
   const themeHydrated = useHydrated(useTheme);
+
+  const discoveredIds = useSecrets((s) => s.discoveredIds);
+  const secretsHydrated = useHydrated(useSecrets);
+  const secretEntries = buildSecretEntries(SECRETS, discoveredIds);
+  const discoveredCount = secretEntries.filter((e) => e.discovered).length;
 
   const handleExport = async () => {
     const data = await exportAll();
@@ -102,6 +109,39 @@ export function SettingsPage() {
             すべてのデータを削除
           </Button>
         </div>
+      </Card>
+
+      <Card>
+        <h2 className={styles.groupTitle}>見つけた隠し要素</h2>
+        {secretsHydrated ? (
+          SECRETS.length === 0 ? (
+            <p className={styles.note} data-testid="secrets-empty">
+              まだありません。
+            </p>
+          ) : (
+            <>
+              <p className={styles.note} data-testid="secrets-progress">
+                {discoveredCount} / {SECRETS.length} 発見
+              </p>
+              <ul className={styles.secretList} data-testid="secret-list">
+                {secretEntries.map((entry) => (
+                  <li key={entry.id} className={styles.secretRow} data-testid="secret-row" data-discovered={entry.discovered}>
+                    {entry.discovered ? (
+                      <>
+                        <span className={styles.secretName}>{entry.name}</span>
+                        <span className={styles.secretDesc}>{entry.description}</span>
+                      </>
+                    ) : (
+                      <span className={styles.secretUnknown}>???</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )
+        ) : (
+          <HydrationPending />
+        )}
       </Card>
 
       {message ? (
