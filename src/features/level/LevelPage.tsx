@@ -93,7 +93,7 @@ export default function LevelPage() {
   }
 
   const tilt = rawTilt ? calibrate(rawTilt, baseline) : ZERO_TILT;
-  const level = isLevel(tilt);
+  const level = rawTilt !== null && isLevel(tilt);
   const offsetX = Math.max(-MAX_BUBBLE_OFFSET_PX, Math.min(MAX_BUBBLE_OFFSET_PX, (tilt.leftRightDeg / BUBBLE_DEG_RANGE) * MAX_BUBBLE_OFFSET_PX));
   const offsetY = Math.max(-MAX_BUBBLE_OFFSET_PX, Math.min(MAX_BUBBLE_OFFSET_PX, (tilt.frontBackDeg / BUBBLE_DEG_RANGE) * MAX_BUBBLE_OFFSET_PX));
 
@@ -101,16 +101,18 @@ export default function LevelPage() {
     <div className={styles.page}>
       <div className={`${styles.dish} ${level ? styles.dishLevel : ''}`} data-testid="level-dish">
         <div className={styles.crosshair} />
-        <div
-          className={`${styles.bubble} ${level ? styles.bubbleLevel : ''}`}
-          style={{ transform: `translate(${offsetX}px, ${offsetY}px)` }}
-          data-testid="level-bubble"
-        />
+        {rawTilt !== null && (
+          <div
+            className={`${styles.bubble} ${level ? styles.bubbleLevel : ''}`}
+            style={{ transform: `translate(${offsetX}px, ${offsetY}px)` }}
+            data-testid="level-bubble"
+          />
+        )}
       </div>
       <p className={styles.readout} data-testid="level-readout">
-        前後 {tilt.frontBackDeg.toFixed(1)}° / 左右 {tilt.leftRightDeg.toFixed(1)}°
+        {rawTilt === null ? '計測中…' : `前後 ${tilt.frontBackDeg.toFixed(1)}° / 左右 ${tilt.leftRightDeg.toFixed(1)}°`}
       </p>
-      <Button onClick={handleCalibrate} data-testid="level-calibrate">
+      <Button onClick={handleCalibrate} data-testid="level-calibrate" disabled={rawTilt === null}>
         ここを基準にする
       </Button>
     </div>

@@ -1,0 +1,6 @@
+.loading {
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}

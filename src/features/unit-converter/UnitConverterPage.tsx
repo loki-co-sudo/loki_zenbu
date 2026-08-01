@@ -9,6 +9,8 @@ import {
   formatWeightLb,
   useUnitConverter,
 } from './unitConverterStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './UnitConverterPage.module.css';
 
 type Side = 'from' | 'to';
@@ -54,6 +56,9 @@ export default function UnitConverterPage() {
     }
     return null;
   }, [category, from, fromValue, isValid]);
+
+  const hydrated = useHydrated(useUnitConverter);
+  if (!hydrated) return <HydrationPending />;
 
   const handleCategoryChange = (c: Category) => {
     setCategory(c);

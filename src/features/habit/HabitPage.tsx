@@ -3,6 +3,8 @@ import { CATEGORY_VAR } from '@/features/registry';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { HABIT_COLORS, currentStreak, dateKeyOf, heatmapDays, useHabit, type HabitColor } from './habitStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './HabitPage.module.css';
 
 export default function HabitPage() {
@@ -16,6 +18,9 @@ export default function HabitPage() {
     add(name, color);
     setName('');
   };
+
+  const hydrated = useHydrated(useHabit);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

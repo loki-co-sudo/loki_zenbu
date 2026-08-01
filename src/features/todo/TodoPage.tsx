@@ -2,6 +2,8 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { doneOf, pendingOf, useTodo } from './todoStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './TodoPage.module.css';
 
 const LONG_PRESS_MS = 400;
@@ -21,6 +23,9 @@ export default function TodoPage() {
 
   const displayOrder = dragOrder ?? pending.map((i) => i.id);
   const byId = new Map(pending.map((i) => [i.id, i]));
+
+  const hydrated = useHydrated(useTodo);
+  if (!hydrated) return <HydrationPending />;
 
   const handleAdd = () => {
     if (title.trim() === '') return;

@@ -14,6 +14,8 @@ import {
   searchTimeZones,
   useWorldClock,
 } from './worldClockStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './WorldClockPage.module.css';
 
 const MAX_RESULTS = 20;
@@ -34,6 +36,9 @@ export default function WorldClockPage() {
     add(zone);
     setQuery('');
   };
+
+  const hydrated = useHydrated(useWorldClock);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

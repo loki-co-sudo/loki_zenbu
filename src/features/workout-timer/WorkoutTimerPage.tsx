@@ -4,6 +4,8 @@ import { useTicker } from '@/shared/time/useTicker';
 import { formatCountdown } from '@/shared/time/format';
 import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { isRestDue, remainingOf, useWorkoutTimer } from './workoutTimerStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './WorkoutTimerPage.module.css';
 
 const REST_PRESETS = [30, 60, 90, 120];
@@ -59,6 +61,9 @@ export default function WorkoutTimerPage() {
   const handleSkipRest = () => {
     finishRest();
   };
+
+  const hydrated = useHydrated(useWorkoutTimer);
+  if (!hydrated) return <HydrationPending />;
 
   if (currentSet === 0) {
     return (

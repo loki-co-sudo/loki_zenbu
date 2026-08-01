@@ -4,6 +4,8 @@ import { GameShell, type GameMode, type GamePhase } from '@/shared/game/GameShel
 import { dailyResultOf, useScores } from '@/shared/game/scores';
 import { buildShareText, shareResult } from '@/shared/game/share';
 import { Button } from '@/shared/ui/Button';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
 import styles from './GameReflexPage.module.css';
 
@@ -45,6 +47,9 @@ export default function GameReflexPage() {
     },
     [],
   );
+
+  const hydrated = useHydrated(useScores);
+  if (!hydrated) return <HydrationPending />;
 
   const startWaiting = (currentSeed: number, nextAttemptIndex: number) => {
     setFlashAtPerf(null);

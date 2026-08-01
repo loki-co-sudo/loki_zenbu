@@ -340,3 +340,86 @@ T-501(QRコード)の生成には誤り訂正符号を含むビット配置の�
 生成した QR が実際に読み取れることは、自動テストとは別に `jsQR` を使った
 手動デコードで確認した(`buildQrMatrix()` と同じロジックで作った画像が
 入力したテキストどおりにデコードできることを確認済み)。
+
+## ADR-0011: マウント直後の書き込みが消える IndexedDB ハイドレーション競合を、全ツールで `HydrationGate` により防ぐ
+
+- **状態**: 採用(ただし別の競合が1件未解決、下記参照)
+- **日付**: 2026-08-01
+
+### 背景
+
+フェーズ5完了後の advisor レビューで、`e2e/habit.spec.ts` の間欠的な失敗が
+「既知の flaky テスト」ではなく実データ喪失バグの可能性を指摘された。
+
+`persisted()`(`src/shared/storage/persist.ts`)は zustand の `persist` ミドルウェアを
+そのまま使っており、IndexedDB からの読み込み(ハイドレーション)は非同期。
+マウント直後にボタン操作などで `set()` が呼ばれると、後から届くハイドレーションの
+`set(merge(古い永続化データ, 今のメモリ上の状態), true)` が実行され、既定の
+`merge` は `{...現在の状態, ...永続化データ}` なので**永続化データのキーが勝つ**。
+その結果、マウント後・ハイドレーション完了前に書き込んだ内容がメモリ上から
+消える(IndexedDB 自体にはその後の `setItem()` で正しく書き戻ることが多いが、
+画面上は一瞬〜恒久的に古い状態に戻って見える)。
+
+zustand + `createJSONStorage` の最小再現スクリプトで、リクエスト時点のスナップショットを
+返す遅延ストレージを使って上記の競合を実際に再現し、メカニズムを確認した。
+
+### 決定
+
+`src/shared/storage/persist.ts` に `useHydrated(useStore)` を追加する。
+`persisted()` は呼び出し側の型を単純な `StateCreator` に潰しているため、
+実際には必ず存在する zustand persist の `.persist.hasHydrated()` /
+`.persist.onFinishHydration()` にここでキャストして触る(外部ライブラリの型と
+噛み合わないケース)。
+
+`persisted()` を使う全20画面(alarm/calculator/calendar/chinchiro/countdown/dice/
+game-2048/game-clock/habit/memo/pomodoro/sleep-calc/stopwatch/timer/todo/
+unit-converter/workout-timer/world-clock/game-reflex/game-tap、後者2つは
+共有の `shared/game/scores.ts` を経由)で、各ページの全フック呼び出しの後・
+JSX を返す前に `if (!hydrated) return <HydrationPending />;` を置く。
+これによりボタン等の操作可能な UI 自体がハイドレーション完了までレンダリングされず、
+「マウント直後の書き込み」というトリガーそのものが起きなくなる。
+
+`game-2048/Game2048Page.tsx` はさらに例外対応が要った。マウント時の
+`useEffect` が `ensureDaily`/`ensureFree` を呼ぶが、これは `get().daily === null`
+(ハイドレーション前の初期値)を「セーブが無い」と誤認して**空の盤面を書き込み、
+それが `setItem()` で IndexedDB に保存されてしまう**(表示だけでなく保存データ自体の
+喪失)。この effect には `hydrated`(`useGame2048` と `useScores` 両方)を
+依存配列に加え、ハイドレーション前は no-op にした。
+
+一方、alarm/game-clock/pomodoro/workout-timer にも「クリックを介さない」
+自動書き込みの mount effect があるが、いずれもハイドレーション前のデフォルト値
+(`alarms: []` / `running: false` / `endAt: null` / `resting: false`)では
+発火条件そのものが成立せず、実際には書けない。「起きない分岐にまでガードを足す」
+のは CLAUDE.md の「起きないシナリオへの防御的コードを書かない」に反するため、
+ここは追加のガードを入れていない。
+
+### 未解決: 別種の競合が `e2e/habit.spec.ts:42` に残っている
+
+上記の修正後も `npx playwright test e2e/habit.spec.ts e2e/todo.spec.ts --repeat-each=10`
+で `habit.spec.ts:42`(「色を選んで追加でき、リロードしても習慣とチェックが残る」)が
+約3割の頻度で失敗し続けることを確認した。原因を切り分けるため、同じ操作をした直後に
+`page.reload()` の**前**ではなく**後**に IndexedDB の生データを直接読む診断テストを
+一時的に書いて実行したところ(25回中4回失敗)、失敗時は **IndexedDB に保存された
+データ自体が `checkedDates: []` のまま**であることを確認した。つまり:
+
+- `habit-add`(習慣の追加)の書き込みは常に成功している。
+- `habit-check-today`(今日のチェック)の書き込みが、`page.reload()` によって
+  ページが破棄されるまでに IndexedDB のトランザクションがコミットされず、
+  **消えることがある**。
+
+これは本 ADR で直した「ハイドレーション競合」とは別物で、`persisted()` の
+`setItem()` が `set()` のたびに fire-and-forget(await されない)であることに由来する、
+「非同期書き込みの完了を待たずに次のナビゲーション/リロードが起きる」という
+ブラウザ全般の一般的な弱点。`persisted()` の中だけでは直せない
+(`pagehide` でのフラッシュを試みても、コミット中のトランザクションは救えない)。
+CLAUDE.md の「同じエラーが2回連続したら思考の固着と判断して止め、別コンテキストでの
+修復を提案する」に従い、ここでは原因の特定までとし、修正は次のセッションに持ち越す。
+テストのアサーションは弱めていない(意図通り、チェックした習慣はリロード後も
+残っているべきという実際のユーザー要件を表しているため)。
+
+### 検証
+
+`npm run verify` を連続2回グリーンで通した(全20画面がハイドレーション競合の
+対象になったのは今回が初めてで、フック呼び出し順序の誤り(`useHydrated` を
+早期 return の後に置いてしまう等)があれば "Rendered more hooks than during
+the previous render" で即座に落ちるはずだが、発生しなかった)。

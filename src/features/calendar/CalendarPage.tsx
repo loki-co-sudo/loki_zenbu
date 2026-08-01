@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Button } from '@/shared/ui/Button';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { CalendarDaySheet } from './CalendarDaySheet';
 import {
   dateKeyOf,
@@ -59,6 +61,9 @@ export default function CalendarPage() {
     if (delta <= -SWIPE_THRESHOLD_PX) goNext();
     else if (delta >= SWIPE_THRESHOLD_PX) goPrev();
   };
+
+  const hydrated = useHydrated(useCalendar);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

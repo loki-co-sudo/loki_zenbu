@@ -3,6 +3,8 @@ import { dailyDateKey, dailySeed } from '@/shared/game/dailySeed';
 import { GameShell, type GameMode } from '@/shared/game/GameShell';
 import { dailyResultOf, useScores } from '@/shared/game/scores';
 import { buildShareText, shareResult } from '@/shared/game/share';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { useGame2048, type Board, type Direction } from './game2048Store';
 import {
   boardToFreshTiles,
@@ -63,10 +65,18 @@ export default function Game2048Page() {
   const todaySeed = dailySeed();
   const dailyLocked = useScores((s) => dailyResultOf(s.games[GAME_ID], todayKey));
 
+  // ハイドレーション前は daily/free が初期値(null)に見えるため、ensureDaily/ensureFree が
+  // 「セーブが無い」と誤認して空盤面を書き込みかねない。両ストアの読み込みが終わるまで待つ
+  // (ADR-0011)。
+  const gameHydrated = useHydrated(useGame2048);
+  const scoresHydrated = useHydrated(useScores);
+  const hydrated = gameHydrated && scoresHydrated;
+
   useEffect(() => {
+    if (!hydrated) return;
     if (mode === 'daily' && !dailyLocked) ensureDaily(todayKey, todaySeed);
     if (mode === 'free') ensureFree();
-  }, [mode, dailyLocked, todayKey, todaySeed, ensureDaily, ensureFree]);
+  }, [hydrated, mode, dailyLocked, todayKey, todaySeed, ensureDaily, ensureFree]);
 
   const state = mode === 'daily' ? daily : free;
   const showLockedResult = mode === 'daily' && dailyLocked !== null;
@@ -137,6 +147,8 @@ export default function Game2048Page() {
       );
     }, SLIDE_MS);
   };
+
+  if (!hydrated) return <HydrationPending />;
 
   const handleRetry = () => {
     setShareStatus(undefined);

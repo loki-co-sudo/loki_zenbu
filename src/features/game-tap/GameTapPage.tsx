@@ -4,6 +4,8 @@ import { GameShell, type GameMode } from '@/shared/game/GameShell';
 import { dailyResultOf, useScores } from '@/shared/game/scores';
 import { buildShareText, shareResult } from '@/shared/game/share';
 import { Button } from '@/shared/ui/Button';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { useTicker } from '@/shared/time/useTicker';
 import { ROUND_MS, buildSchedule, missCombo, scoreBadHit, scoreGoodHit, type TargetSpec } from './gameTapEngine';
 import styles from './GameTapPage.module.css';
@@ -62,6 +64,9 @@ export default function GameTapPage() {
   const activeTargets = schedule.filter(
     (t) => !hitIds.has(t.id) && !missedIds.has(t.id) && elapsed >= t.spawnAtMs && elapsed < t.spawnAtMs + t.ttlMs,
   );
+
+  const hydrated = useHydrated(useScores);
+  if (!hydrated) return <HydrationPending />;
 
   const handleModeChange = (m: GameMode) => {
     setMode(m);

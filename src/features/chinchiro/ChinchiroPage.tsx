@@ -25,6 +25,8 @@ import {
   type Player,
 } from './chinchiroEngine';
 import { useChinchiroSettings } from './chinchiroStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './ChinchiroPage.module.css';
 
 type Phase = 'setup' | 'handoff' | 'rolling' | 'turn-result' | 'round-result' | 'game-over';
@@ -99,6 +101,9 @@ export default function ChinchiroPage() {
     },
     [],
   );
+
+  const hydrated = useHydrated(useChinchiroSettings);
+  if (!hydrated) return <HydrationPending />;
 
   const handlePlayerCountChange = (delta: number) => {
     setPlayerCount((prev) => Math.min(6, Math.max(2, prev + delta)));

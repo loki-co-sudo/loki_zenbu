@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { get, set, del, keys } from 'idb-keyval';
 import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware';
 import type { StateCreator } from 'zustand';
@@ -64,6 +65,42 @@ export function persisted<T>(
   // persist ミドルウェアは型に mutator を積むが、呼び出し側では素の
   // StateCreator として扱えれば十分なので、ここで一度だけ潰す。
   return persist(initializer, config) as unknown as StateCreator<T, [], []>;
+}
+
+type StoreWithPersistApi = {
+  persist: {
+    hasHydrated: () => boolean;
+    onFinishHydration: (cb: () => void) => () => void;
+  };
+};
+
+/**
+ * IndexedDB からの読み込み（ハイドレーション）が終わるまで false。
+ *
+ * `persisted()` は呼び出し側の型を単純な StateCreator に潰しているため、
+ * 実際には必ず存在する zustand persist の `.persist` API にここでキャストして触る
+ * （外部ライブラリの型と噛み合わないケース、CLAUDE.md 参照）。
+ *
+ * マウント直後に書き込みが起きると、後から届く IndexedDB の読み込み結果で
+ * メモリ上の状態が上書きされてデータが消える（zustand persist の既知の競合、ADR-0011）。
+ * 各ツールの画面はこれが true になるまで本体を出さないこと（`HydrationGate` 参照）。
+ */
+export function useHydrated(useStore: unknown): boolean {
+  const persistApi = (useStore as StoreWithPersistApi).persist;
+  const [hydrated, setHydrated] = useState(() => persistApi.hasHydrated());
+
+  useEffect(() => {
+    // hasHydrated() の初期評価から effect 登録までの間にハイドレーションが
+    // 終わっている可能性があるため、ここでも再確認する。しないと
+    // onFinishHydration が二度と呼ばれず、画面が永久に空のままになる。
+    if (persistApi.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+    return persistApi.onFinishHydration(() => setHydrated(true));
+  }, [persistApi]);
+
+  return hydrated;
 }
 
 /** 全機能のデータをまとめて書き出す（設定画面のエクスポート用）。 */

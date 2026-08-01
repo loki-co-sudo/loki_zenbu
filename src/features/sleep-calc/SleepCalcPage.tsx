@@ -7,6 +7,8 @@ import {
   useSleepCalc,
   wakeTimeCandidates,
 } from './sleepCalcStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './SleepCalcPage.module.css';
 
 type Mode = 'wakeUp' | 'sleepNow';
@@ -35,6 +37,9 @@ export default function SleepCalcPage() {
     }
     return wakeTimeCandidates(new Date(now), settings);
   }, [mode, wakeInput, settings, now]);
+
+  const hydrated = useHydrated(useSleepCalc);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

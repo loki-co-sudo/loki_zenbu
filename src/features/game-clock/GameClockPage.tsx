@@ -5,6 +5,8 @@ import { formatCountdown } from '@/shared/time/format';
 import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { isFlagged, remainingOfPlayer } from './gameClockEngine';
 import { useGameClock } from './gameClockStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './GameClockPage.module.css';
 
 const MINUTE_PRESETS = [3, 5, 10, 15];
@@ -65,6 +67,9 @@ export default function GameClockPage() {
     if (running) pause();
     else resume();
   };
+
+  const hydrated = useHydrated(useGameClock);
+  if (!hydrated) return <HydrationPending />;
 
   if (!started) {
     return (

@@ -3,6 +3,8 @@ import { useTicker } from '@/shared/time/useTicker';
 import { formatCountdown } from '@/shared/time/format';
 import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { CircularProgress } from './CircularProgress';
 import {
   PHASE_LABEL,
@@ -54,6 +56,9 @@ export default function PomodoroPage() {
     unlockAudio();
     start();
   };
+
+  const hydrated = useHydrated(usePomodoro);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

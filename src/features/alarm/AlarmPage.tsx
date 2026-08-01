@@ -4,6 +4,8 @@ import { notifyAlarm, notificationPermission, requestNotifyPermission } from './
 import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { AlarmSheet } from './AlarmSheet';
 import { AlarmRinging } from './AlarmRinging';
 import {
@@ -81,6 +83,9 @@ export default function AlarmPage() {
 
   const sorted = useMemo(() => sortByTime(alarms), [alarms]);
   const editing = sheet !== 'none' && sheet !== 'new' ? alarms.find((a) => a.id === sheet) : undefined;
+
+  const hydrated = useHydrated(useAlarms);
+  if (!hydrated) return <HydrationPending />;
 
   const handleSave = (input: AlarmInput) => {
     unlockAudio();

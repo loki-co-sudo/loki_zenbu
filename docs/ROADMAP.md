@@ -272,6 +272,22 @@
 - [x] **T-504 水平器** `level`
   - [x] `DeviceMotionEvent` で傾きを表示。許可の扱いは T-503 と共通化する
   - [x] E2E：許可前の説明画面
+  - [x] センサー未取得(`rawTilt === null`)なのに水平(緑)と表示していたバグを修正。
+        CompassPage と同じ「計測中…」パターンに合わせた(advisor レビューで指摘、2026-08-01)
+
+- [x] **(計画外) T-505 IndexedDB ハイドレーション競合の修正**
+  - フェーズ5完了報告前の advisor レビューで、`e2e/habit.spec.ts` の間欠的失敗が
+    「既知の flaky テスト」ではなく zustand persist の実データ喪失バグだと判明。
+    詳細は [ADR-0011](DECISIONS.md) を参照。
+  - [x] `shared/storage/persist.ts` に `useHydrated()` を追加
+  - [x] `persisted()` を使う全20画面に `HydrationGate`(`useHydrated` + 早期 return)を適用
+  - [x] `game-2048` の mount effect(`ensureDaily`/`ensureFree`)がハイドレーション前に
+        空盤面を保存してしまう別バグも合わせて修正
+  - [x] `npm run verify` を連続2回グリーンで確認(2026-08-01)
+  - [ ] **未解決**: `habit.spec.ts:42`(チェック直後にリロード)が約3割の頻度で失敗し続ける。
+        診断の結果、原因は別種の競合(`setItem()` が fire-and-forget のため、
+        IndexedDB のコミット前にリロードが起きると書き込みが消える)と判明。
+        `persisted()` の中だけでは直せない。次のセッションで対応を検討する。
 
 ---
 

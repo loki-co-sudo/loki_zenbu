@@ -3,6 +3,8 @@ import { formatStopwatch } from '@/shared/time/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { elapsedOf, lapSplits, useStopwatch } from './stopwatchStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './StopwatchPage.module.css';
 
 /**
@@ -18,6 +20,9 @@ export default function StopwatchPage() {
   const now = useTicker(50, running);
   const elapsed = elapsedOf({ startedAt, accumulatedMs }, now);
   const splits = lapSplits(laps);
+
+  const hydrated = useHydrated(useStopwatch);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

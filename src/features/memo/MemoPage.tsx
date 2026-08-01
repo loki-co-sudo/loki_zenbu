@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { searchMemos, sortByUpdated, titleOf, useMemos } from './memoStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './MemoPage.module.css';
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -29,6 +31,9 @@ export default function MemoPage() {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
+
+  const hydrated = useHydrated(useMemos);
+  if (!hydrated) return <HydrationPending />;
 
   const openEditor = (id: string, body: string) => {
     setEditingId(id);

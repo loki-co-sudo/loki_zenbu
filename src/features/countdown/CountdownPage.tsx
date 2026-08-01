@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTicker } from '@/shared/time/useTicker';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { CountdownSheet } from './CountdownSheet';
 import {
   daysUntil,
@@ -33,6 +35,9 @@ export default function CountdownPage() {
     else add(input);
     setSheet('none');
   };
+
+  const hydrated = useHydrated(useCountdowns);
+  if (!hydrated) return <HydrationPending />;
 
   return (
     <div className={styles.page}>

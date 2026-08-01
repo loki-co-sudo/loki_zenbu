@@ -6,6 +6,8 @@ import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { DurationWheel, durationToMs, type Duration } from './DurationWheel';
 import { isFinished, isRunning, remainingOf, sortTimers, useTimers } from './timerStore';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import styles from './TimerPage.module.css';
 
 const PRESETS = [
@@ -48,6 +50,9 @@ export default function TimerPage() {
     }
     mountedRef.current = true;
   }, [timers, now]);
+
+  const hydrated = useHydrated(useTimers);
+  if (!hydrated) return <HydrationPending />;
 
   const startTimer = (ms: number) => {
     // iOS は「ユーザー操作の中」でしか音を鳴らせるようにできない。ここが唯一の機会。

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import { drawLottery, flipCoin, randomInRange, rollDice, type CoinFace } from './diceEngine';
 import { useDice } from './diceStore';
 import styles from './DicePage.module.css';
@@ -30,6 +32,9 @@ export default function DicePage() {
   const [choiceInput, setChoiceInput] = useState('');
   const [lotteryResult, setLotteryResult] = useState<string | null>(null);
   const [lotterySpin, setLotterySpin] = useState(0);
+
+  const hydrated = useHydrated(useDice);
+  if (!hydrated) return <HydrationPending />;
 
   const rollTheDice = () => {
     vibrate(20);

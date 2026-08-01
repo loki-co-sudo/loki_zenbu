@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { useHydrated } from '@/shared/storage/persist';
 import {
   appendDigit,
   appendDot,
@@ -32,6 +34,8 @@ export default function CalculatorPage() {
   const [calc, setCalc] = useState<CalcState>(INITIAL);
   const [historyOpen, setHistoryOpen] = useState(false);
   const { history, add, clear } = useCalculator();
+  const hydrated = useHydrated(useCalculator);
+  if (!hydrated) return <HydrationPending />;
 
   const press = (fn: () => void) => {
     vibrate(10);
