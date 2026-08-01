@@ -136,6 +136,26 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['countdown', 'きねんび', '記念日', '誕生日', 'あと何日'],
     component: lazy(() => import('./countdown/CountdownPage')),
   },
+  {
+    id: 'workout-timer',
+    name: '筋トレタイマー',
+    description: 'セット間のレストを計る',
+    icon: '💪',
+    category: 'time',
+    status: 'ready',
+    keywords: ['workout', 'きんとれ', '筋トレ', 'インターバル', 'レスト', 'rest timer'],
+    component: lazy(() => import('./workout-timer/WorkoutTimerPage')),
+  },
+  {
+    id: 'game-clock',
+    name: '対局タイマー',
+    description: '2人の持ち時間を交互に計る',
+    icon: '♟️',
+    category: 'time',
+    status: 'ready',
+    keywords: ['game clock', 'chess clock', 'たいきょく', '対局', 'チェスクロック', 'フィッシャー'],
+    component: lazy(() => import('./game-clock/GameClockPage')),
+  },
 
   // ---- 計算 ----
   {

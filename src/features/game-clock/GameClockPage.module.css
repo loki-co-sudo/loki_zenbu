@@ -1,0 +1,110 @@
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.fieldLabel {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.textInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.presetRow {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.presetButton {
+  flex: 1;
+  min-height: var(--tap-min);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.presetActive {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.playerCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  flex: 1;
+  min-height: 180px;
+  border: none;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.playerTop {
+  transform: rotate(180deg);
+}
+
+.playerActive {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.playerTimedOut {
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+
+.playerLabel {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.playerTime {
+  font-size: var(--fs-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-numeric);
+}
+
+.timedOutBadge {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+}

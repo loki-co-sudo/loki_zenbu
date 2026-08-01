@@ -1,0 +1,118 @@
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.fieldLabel {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.textInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+}
+
+.stepperButton {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--r-full);
+  border: none;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-xl);
+  line-height: 1;
+}
+
+.stepperValue {
+  min-width: 6em;
+  text-align: center;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.presetRow {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.presetButton {
+  flex: 1;
+  min-height: var(--tap-min);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.presetActive {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.setLabel {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+}
+
+.remaining {
+  font-size: var(--fs-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  font-family: var(--font-numeric);
+}
+
+.readyHint {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.doneTitle {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  text-align: center;
+  color: var(--ok);
+}
+
+.doneSummary {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  text-align: center;
+}
