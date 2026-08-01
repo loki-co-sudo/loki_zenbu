@@ -1,0 +1,54 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+  width: 100%;
+  text-align: center;
+}
+
+.icon {
+  font-size: var(--fs-display);
+}
+
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.dial {
+  margin-top: var(--sp-6);
+  width: 220px;
+  height: 220px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  border: 4px solid var(--surface-3);
+  position: relative;
+}
+
+.north {
+  position: absolute;
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 700;
+  color: var(--danger);
+  font-size: var(--fs-lg);
+}
+
+.heading {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

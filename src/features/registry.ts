@@ -301,8 +301,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '画面 or カメラライト',
     icon: '🔦',
     category: 'device',
-    status: 'planned',
+    status: 'ready',
     keywords: ['flashlight', 'ライト', 'torch'],
+    component: lazy(() => import('./flashlight/FlashlightPage')),
   },
   {
     id: 'compass',
@@ -310,8 +311,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '方角を表示',
     icon: '🧭',
     category: 'device',
-    status: 'planned',
+    status: 'ready',
     keywords: ['compass', 'ほうい', '方角'],
+    component: lazy(() => import('./compass/CompassPage')),
   },
   {
     id: 'level',
@@ -319,8 +321,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '傾きを測る',
     icon: '🫧',
     category: 'device',
-    status: 'planned',
+    status: 'ready',
     keywords: ['level', 'すいへい', '傾き'],
+    component: lazy(() => import('./level/LevelPage')),
   },
 ];
 

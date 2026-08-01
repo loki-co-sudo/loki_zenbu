@@ -718,23 +718,53 @@
   非対応時は読み取りタブ自体を「この端末では使えません」と説明して出す。
 - **決めごと**: カメラ許可が拒否されたときの案内を必ず作る。QR 生成ライブラリの追加はユーザーに相談。
 
-### 懐中電灯 `flashlight` — T-502
+### 懐中電灯 `flashlight` — T-502 — 実装済み
 
 - **既定**: 画面全体を白く塗る（明るさスライダー付き）。これはどの端末でも確実に動く。
 - **追加**: `MediaStreamTrack` の `torch` が使える端末（実質 Android Chrome）ではカメラライトも出す。
-- **決めごと**: トーチが使えない端末にトーチのボタンを出さない。
+- **決めごと**:
+  - 明るさは CSS の `filter: brightness()` を白い矩形にかけるだけ(20〜100%)。
+    100%が最大輝度(素の白)で、下げるほど暗くなる。
+  - トーチは既定では試さない(カメラ許可を勝手に求めない)。「カメラのライトを試す」ボタンを
+    押した(=ユーザー操作の中)ときだけ `getUserMedia` を呼び、取得したトラックの
+    `getCapabilities().torch` を見て対応判定する。**トーチが使えない/カメラを使えない
+    端末にはトーチのボタンを出さない**(非対応の案内文だけ出す)。
+- **検証**: `src/features/flashlight/flashlightEngine.test.ts`(明るさの範囲丸め、
+  トーチ対応判定)、`e2e/flashlight.spec.ts`(全白モードの表示、明るさスライダー、
+  `expectMobileFriendly`)。ブラウザAPIの薄いラッパー部分(実際のカメラ取得)は
+  ユニットテストの対象にしない。
 
-### 方位磁針 `compass` — T-503
+### 方位磁針 `compass` — T-503 — 実装済み
 
 - `DeviceOrientationEvent` を使う。**iOS 13+ は `DeviceOrientationEvent.requestPermission()` を
   ユーザーのタップの中から呼ぶ必要がある**。ページ読み込み時に呼んでも失敗する。
 - 許可前は「方角を表示するには許可が必要です」+ ボタンの画面を出す。
 - センサー非対応端末では、その旨を出して終わりにする。
+- **決めごと**:
+  - 方角(0〜360度、北=0)を出す計算は `headingFromEvent()` として純関数に切り出す。
+    iOS Safari は `webkitCompassHeading` を持ち、これは既に北からの角度そのものなので
+    そのまま使う。それ以外(Android Chrome 等)は `alpha` を使うが、`alpha` は反時計回りに
+    増えるため `360 - alpha` で変換する。
+  - 許可まわり(iOS の `requestPermission` 分岐)は `shared/device/motionPermission.ts` に
+    切り出し、`level` と共通で使う。
+- **検証**: `src/features/compass/compassEngine.test.ts`(`webkitCompassHeading`優先、
+  `alpha`からの変換、16方位のラベル、境界・正規化)、
+  `src/shared/device/motionPermission.test.ts`(iOS判定・許可結果の分岐・例外時はdenied扱い)、
+  `e2e/compass.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
 
-### 水平器 `level` — T-504
+### 水平器 `level` — T-504 — 実装済み
 
-- `DeviceMotionEvent` で傾きを取り、気泡で表示。許可の扱いは T-503 と共通のフックにまとめる。
-- 「較正」ボタンで現在の傾きを 0 とする補正を持てるとよい。
+- `DeviceMotionEvent` で傾きを取り、気泡で表示。許可の扱いは `shared/device/motionPermission.ts`
+  として `compass` と共通化した。
+- 「較正」ボタンで現在の傾きを 0 とする補正を持てる。
+- **決めごと**:
+  - `accelerationIncludingGravity`(重力を含む加速度)を使う。`acceleration`(重力を除いた値)は
+    静止時に0になり、水平器としては使えない。
+  - 傾きは `atan2(y, z)`(前後) / `atan2(x, z)`(左右) で角度を求め、較正はその角度からの
+    差分を取るだけの引き算にする(`calibrate()`)。
+  - 前後・左右とも ±2度以内を「水平」とみなし、気泡の器の枠と色を緑にする。
+- **検証**: `src/features/level/levelEngine.test.ts`(重力ベクトルからの角度計算、較正の
+  差分計算、水平判定のしきい値)、`e2e/level.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
 
 ---
 

@@ -258,19 +258,19 @@
   - [ ] E2E：生成タブの表示と非対応時のフォールバック、`expectMobileFriendly`
   - [ ] registry の `status` を `'ready'` に
 
-- [ ] **T-502 懐中電灯** `flashlight`
-  - [ ] 画面全白（明るさ最大）で確実に動くものを既定にする
-  - [ ] カメラのトーチが使える端末ではトーチも出す（Android のみ想定）
-  - [ ] E2E：全白モードの表示
+- [x] **T-502 懐中電灯** `flashlight`
+  - [x] 画面全白（明るさ最大）で確実に動くものを既定にする
+  - [x] カメラのトーチが使える端末ではトーチも出す（Android のみ想定）
+  - [x] E2E：全白モードの表示
 
-- [ ] **T-503 方位磁針** `compass`
-  - [ ] `DeviceOrientationEvent`。**iOS は `requestPermission()` をユーザー操作から呼ぶ必要がある**
-  - [ ] センサー非対応・許可拒否時の説明 UI
-  - [ ] E2E：許可前の説明画面、`expectMobileFriendly`
+- [x] **T-503 方位磁針** `compass`
+  - [x] `DeviceOrientationEvent`。**iOS は `requestPermission()` をユーザー操作から呼ぶ必要がある**
+  - [x] センサー非対応・許可拒否時の説明 UI
+  - [x] E2E：許可前の説明画面、`expectMobileFriendly`
 
-- [ ] **T-504 水平器** `level`
-  - [ ] `DeviceMotionEvent` で傾きを表示。許可の扱いは T-503 と共通化する
-  - [ ] E2E：許可前の説明画面
+- [x] **T-504 水平器** `level`
+  - [x] `DeviceMotionEvent` で傾きを表示。許可の扱いは T-503 と共通化する
+  - [x] E2E：許可前の説明画面
 
 ---
 
