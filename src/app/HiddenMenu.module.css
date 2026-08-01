@@ -1,0 +1,57 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--sp-4);
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-4));
+  background: rgb(0 0 0 / 0.5);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: var(--content-max);
+  padding: var(--sp-5);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  /* label 自体がタップ領域になる(中の checkbox は除外対象、e2e/helpers/mobile.ts 参照)。 */
+  min-height: var(--tap-min);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.note {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

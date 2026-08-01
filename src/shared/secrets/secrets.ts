@@ -11,7 +11,13 @@ export type SecretDefinition = {
   description: string;
 };
 
-export const SECRETS: SecretDefinition[] = [];
+export const SECRETS: SecretDefinition[] = [
+  {
+    id: 'hidden-menu',
+    name: '裏メニュー',
+    description: 'ホーム画面のロゴを一定時間内に5回連続タップすると開く、いたずら設定パネル。',
+  },
+];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };
 

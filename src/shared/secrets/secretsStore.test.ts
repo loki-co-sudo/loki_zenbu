@@ -22,4 +22,17 @@ describe('useSecrets', () => {
     useSecrets.getState().discoverSecret('loki-b');
     expect(useSecrets.getState().discoveredIds).toEqual(['loki-a', 'loki-b']);
   });
+
+  it('既定では全部有効', () => {
+    useSecrets.setState({ disabledIds: [] });
+    expect(useSecrets.getState().isSecretEnabled('loki-a')).toBe(true);
+  });
+
+  it('toggleSecretEnabled で無効化・再度有効化できる', () => {
+    useSecrets.setState({ disabledIds: [] });
+    useSecrets.getState().toggleSecretEnabled('loki-a');
+    expect(useSecrets.getState().isSecretEnabled('loki-a')).toBe(false);
+    useSecrets.getState().toggleSecretEnabled('loki-a');
+    expect(useSecrets.getState().isSecretEnabled('loki-a')).toBe(true);
+  });
 });

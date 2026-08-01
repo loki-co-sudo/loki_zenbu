@@ -6,6 +6,11 @@ type SecretsState = {
   /** 一度発見した id は何度呼んでも増えない。`SECRETS` に無い id を渡しても素直に記録する
    * (図鑑側の描画対象外になるだけで、記録自体を拒否する理由が無いため)。 */
   discoverSecret: (id: string) => void;
+
+  /** ここに入っている id は無効化されている(裏メニューでOFFにした)。既定は全部有効。 */
+  disabledIds: string[];
+  toggleSecretEnabled: (id: string) => void;
+  isSecretEnabled: (id: string) => boolean;
 };
 
 export const useSecrets = create<SecretsState>()(
@@ -16,11 +21,22 @@ export const useSecrets = create<SecretsState>()(
         if (get().discoveredIds.includes(id)) return;
         set({ discoveredIds: [...get().discoveredIds, id] });
       },
+
+      disabledIds: [],
+      toggleSecretEnabled: (id) => {
+        const { disabledIds } = get();
+        set({
+          disabledIds: disabledIds.includes(id)
+            ? disabledIds.filter((d) => d !== id)
+            : [...disabledIds, id],
+        });
+      },
+      isSecretEnabled: (id) => !get().disabledIds.includes(id),
     }),
     {
       featureId: 'secrets',
       version: 1,
-      partialize: (s) => ({ discoveredIds: s.discoveredIds }),
+      partialize: (s) => ({ discoveredIds: s.discoveredIds, disabledIds: s.disabledIds }),
     },
   ),
 );

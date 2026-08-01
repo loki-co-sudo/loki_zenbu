@@ -842,27 +842,40 @@
 
 ---
 
-## 隠し要素(いたずら機能) — T-700 — 基盤のみ実装済み
+## 隠し要素(いたずら機能) — T-700/T-701 — 実装中(フェーズ7)
 
 ロキ(北欧神話のトリックスター)にちなんだ、控えめな遊び心のある隠し機能群。
 ユーザーとの相談(2026-08-02)で方向性を決定。`docs/ROADMAP.md` フェーズ7を参照。
 
-- **図鑑の基盤**: `src/shared/secrets/secrets.ts` に全隠し要素を列挙する
+- **図鑑の基盤(T-700)**: `src/shared/secrets/secrets.ts` に全隠し要素を列挙する
   `SECRETS: SecretDefinition[]`(`id`/`name`/`description`)を持つ。`registry.ts` と
   同じ設計で、新しい隠し要素はここに1行足すだけで設定画面に反映される。
 - **発見の記録**: `src/shared/secrets/secretsStore.ts` の `useSecrets` が
   発見済み `id` を `persisted()` 経由で保存する。各いたずら機能は発動した瞬間に
   `discoverSecret(id)` を呼ぶ(重複しても増えない)。
 - **設定画面**: 「見つけた隠し要素」セクションで、未発見は「???」、発見済みは
-  名前 + 説明を表示する。`SECRETS` が空(現時点)のときは「まだありません。」。
+  名前 + 説明を表示する。`SECRETS` が空のときは「まだありません。」。
+- **ON/OFF切替(T-701)**: `useSecrets` は `disabledIds`/`toggleSecretEnabled`/
+  `isSecretEnabled` も持つ。既定は全部ON。将来の各いたずら機能は、発動前に
+  `isSecretEnabled(id)` を確認すること。
+- **裏メニュー(T-701)**: ホーム画面のロゴ(`HomePage.tsx`)を2秒以内に5回連続タップすると
+  `HiddenMenu`(`src/app/HiddenMenu.tsx`)が開く。連打判定は純関数
+  `recordRapidTap()`(`shared/secrets/rapidTaps.ts`)に切り出し、時間切れのタップは
+  数えない。開いた瞬間に `discoverSecret('hidden-menu')` を呼ぶ。中では `SECRETS` の
+  各項目をチェックボックスでON/OFFできる。
 - **決めごと**:
   - 全部ローカルの演出のみ。外部送信はしない(CLAUDE.md 守ることリスト7)。
   - `discoverSecret()` は `SECRETS` に無い `id` を渡しても素直に記録する
     (図鑑に出ないだけで、記録自体を拒否する理由が無いため)。
+  - ロゴの `<h1>` は見た目・アクセシビリティ上の役割(ページの見出し)を変えず、
+    `onClick` を足すだけにした(既存の `getByRole('heading', {name:'ぜんぶ'})` への
+    依存を壊さないため)。
 - **検証**: `src/shared/secrets/secrets.test.ts`(`buildSecretEntries()` の
   discovered フラグ付与・並び順)、`src/shared/secrets/secretsStore.test.ts`
-  (発見の記録・重複防止)、`e2e/settings.spec.ts`(現時点で空であることの表示)。
-- **今後**: T-701以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
+  (発見の記録・重複防止・ON/OFF切替)、`src/shared/secrets/rapidTaps.test.ts`
+  (規定回数への到達・時間切れの失効)、`e2e/settings.spec.ts`(図鑑の表示)、
+  `e2e/shell.spec.ts`(5回連続タップで開く/ゆっくりだと開かない)。
+- **今後**: T-702以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
 
 ---
 

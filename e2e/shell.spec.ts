@@ -56,4 +56,26 @@ test.describe('アプリの土台', () => {
     await page.goto('/t/nonexistent-tool');
     await expect(page.getByText('このツールはまだありません')).toBeVisible();
   });
+
+  test('ロゴを5回連続タップすると裏メニューが開く(T-701)', async ({ page }) => {
+    await page.goto('/');
+    const logo = page.getByTestId('home-logo');
+    for (let i = 0; i < 5; i++) await logo.click();
+
+    await expect(page.getByTestId('hidden-menu')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    await page.getByTestId('hidden-menu-close').click();
+    await expect(page.getByTestId('hidden-menu')).toBeHidden();
+  });
+
+  test('ゆっくり5回タップしても(2秒を超えると)裏メニューは開かない', async ({ page }) => {
+    await page.goto('/');
+    const logo = page.getByTestId('home-logo');
+    for (let i = 0; i < 3; i++) await logo.click();
+    await page.waitForTimeout(2200);
+    for (let i = 0; i < 2; i++) await logo.click();
+
+    await expect(page.getByTestId('hidden-menu')).toBeHidden();
+  });
 });

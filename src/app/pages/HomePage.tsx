@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CATEGORY_LABEL,
   CATEGORY_ORDER,
@@ -6,19 +6,40 @@ import {
   READY_TOOLS,
   searchTools,
 } from '@/features/registry';
+import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import { HiddenMenu } from '@/app/HiddenMenu';
 import { ToolGrid } from './ToolGrid';
 import styles from './HomePage.module.css';
 
+/** ロゴ連打で裏メニューを開く判定(T-701)。5回・2秒以内。 */
+const HIDDEN_MENU_REQUIRED_TAPS = 5;
+const HIDDEN_MENU_WINDOW_MS = 2000;
+
 export function HomePage() {
   const [query, setQuery] = useState('');
+  const [hiddenMenuOpen, setHiddenMenuOpen] = useState(false);
+  const tapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
 
   const ready = useMemo(() => searchTools(query, READY_TOOLS), [query]);
   const planned = useMemo(() => searchTools(query, PLANNED_TOOLS), [query]);
 
+  const handleLogoTap = () => {
+    const result = recordRapidTap(tapStateRef.current, Date.now(), HIDDEN_MENU_REQUIRED_TAPS, HIDDEN_MENU_WINDOW_MS);
+    tapStateRef.current = result.state;
+    if (result.triggered) {
+      setHiddenMenuOpen(true);
+      discoverSecret('hidden-menu');
+    }
+  };
+
   return (
     <div className={styles.page}>
       <header className={styles.head}>
-        <h1 className={styles.logo}>ぜんぶ</h1>
+        <h1 className={styles.logo} onClick={handleLogoTap} data-testid="home-logo">
+          ぜんぶ
+        </h1>
         <input
           className={styles.search}
           type="search"
@@ -51,6 +72,8 @@ export function HomePage() {
           <ToolGrid tools={planned} dimmed />
         </section>
       ) : null}
+
+      {hiddenMenuOpen ? <HiddenMenu onClose={() => setHiddenMenuOpen(false)} /> : null}
     </div>
   );
 }

@@ -13,7 +13,8 @@ test.describe('設定', () => {
     await expectMobileFriendly(page);
   });
 
-  test('見つけた隠し要素: まだ何も登録されていない(T-700時点)', async ({ page }) => {
-    await expect(page.getByTestId('secrets-empty')).toHaveText('まだありません。');
+  test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
+    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 1 発見');
+    await expect(page.getByTestId('secret-row')).toHaveText('???');
   });
 });
