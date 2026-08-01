@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bestOf, dailyResultOf, recentOf, useScores } from './scores';
+import { bestOf, dailyResultOf, isNewBest, recentOf, useScores } from './scores';
 
 describe('useScores: 記録と自己ベスト', () => {
   beforeEach(() => {
@@ -22,6 +22,23 @@ describe('useScores: 記録と自己ベスト', () => {
 
   it('記録が無ければ自己ベストは null', () => {
     expect(bestOf(useScores.getState().games['game-2048'])).toBeNull();
+  });
+
+  it('isNewBest: 記録が無い(初回)は自己ベスト更新とはみなさない(T-715)', () => {
+    expect(isNewBest(useScores.getState().games['game-reflex'], 300)).toBe(false);
+  });
+
+  it('isNewBest: 低いほど良いゲームで、前より速い(小さい)値は自己ベスト更新', () => {
+    useScores.getState().record('game-reflex', 'low', 300);
+    expect(isNewBest(useScores.getState().games['game-reflex'], 250)).toBe(true);
+    expect(isNewBest(useScores.getState().games['game-reflex'], 350)).toBe(false);
+    expect(isNewBest(useScores.getState().games['game-reflex'], 300)).toBe(false); // 同値は更新ではない
+  });
+
+  it('isNewBest: 高いほど良いゲームで、前より大きい値は自己ベスト更新', () => {
+    useScores.getState().record('game-2048', 'high', 300);
+    expect(isNewBest(useScores.getState().games['game-2048'], 400)).toBe(true);
+    expect(isNewBest(useScores.getState().games['game-2048'], 200)).toBe(false);
   });
 
   it('recentOf は新しい順に直近n件', () => {

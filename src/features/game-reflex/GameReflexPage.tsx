@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { dailyDateKey, dailySeed } from '@/shared/game/dailySeed';
 import { GameShell, type GameMode, type GamePhase } from '@/shared/game/GameShell';
-import { dailyResultOf, useScores } from '@/shared/game/scores';
+import { dailyResultOf, isNewBest, useScores } from '@/shared/game/scores';
 import { buildShareText, shareResult } from '@/shared/game/share';
 import { Button } from '@/shared/ui/Button';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
-import { ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import { LOGI_BEST_LINE, ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
 import styles from './GameReflexPage.module.css';
 
 const GAME_ID = 'game-reflex';
@@ -26,7 +27,11 @@ export default function GameReflexPage() {
   const [reactionTimes, setReactionTimes] = useState<number[]>([]);
   const [flashAtPerf, setFlashAtPerf] = useState<number | null>(null);
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
+  const [isNewBestResult, setIsNewBestResult] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const logiBestEnabled = useSecrets((s) => s.isSecretEnabled('logi-best'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
 
   const todayKey = dailyDateKey();
   const todaySeed = dailySeed();
@@ -66,6 +71,7 @@ export default function GameReflexPage() {
     setMode(m);
     setPhase('idle');
     setShareStatus(undefined);
+    setIsNewBestResult(false);
   };
 
   const handleStart = () => {
@@ -74,6 +80,7 @@ export default function GameReflexPage() {
     setReactionTimes([]);
     setAttemptIndex(0);
     setShareStatus(undefined);
+    setIsNewBestResult(false);
     startWaiting(s, 0);
   };
 
@@ -94,9 +101,12 @@ export default function GameReflexPage() {
 
     if (nextTimes.length >= ROUNDS) {
       setPhase('result');
-      useScores
-        .getState()
-        .record(GAME_ID, 'low', averageReactionMs(nextTimes), mode === 'daily' ? todayKey : undefined);
+      const average = averageReactionMs(nextTimes);
+      const scores = useScores.getState();
+      const newBest = isNewBest(scores.games[GAME_ID], average);
+      scores.record(GAME_ID, 'low', average, mode === 'daily' ? todayKey : undefined);
+      setIsNewBestResult(newBest);
+      if (newBest && logiBestEnabled) discoverSecret('logi-best');
       return;
     }
     startWaiting(seed, nextAttemptIndex);
@@ -140,9 +150,16 @@ export default function GameReflexPage() {
       onShare={handleShare}
       {...(shareStatus ? { shareStatus } : {})}
       resultSummary={
-        <p className={styles.resultScore} data-testid="game-reflex-result-score">
-          平均 {displayAverage ?? 0}ms
-        </p>
+        <>
+          <p className={styles.resultScore} data-testid="game-reflex-result-score">
+            平均 {displayAverage ?? 0}ms
+          </p>
+          {isNewBestResult ? (
+            <p className={styles.logiBestLine} data-testid="game-reflex-logi-best">
+              {LOGI_BEST_LINE}
+            </p>
+          ) : null}
+        </>
       }
     >
       <div className={styles.hud} data-testid="game-reflex-round">

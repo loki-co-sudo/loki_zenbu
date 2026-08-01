@@ -47,4 +47,37 @@ test.describe('反応速度', () => {
     await page.getByTestId('game-mode-free').click();
     await expect(page.getByTestId('game-reflex-start')).toBeVisible();
   });
+
+  test('ロギの俊足: 自己ベストを更新すると一言が出る(T-715)', async ({ page }) => {
+    // MAX_WAIT_MS(5000ms)より大きく進めれば、乱数の待ち時間によらず必ず光る。
+    const OVER_MAX_WAIT_MS = 5100;
+
+    await page.clock.install();
+    await page.getByTestId('game-mode-free').click();
+
+    // 1回目: わざと反応を遅らせて(2秒)最初の自己ベストを作る。まだ記録が無い
+    // 初回なので、これ自体は「更新」とはみなされず一言は出ない。
+    await page.getByTestId('game-reflex-start').click();
+    for (let round = 0; round < 5; round++) {
+      await page.clock.fastForward(OVER_MAX_WAIT_MS);
+      await expect(page.getByTestId('game-reflex-field')).toContainText('タップ');
+      await page.clock.fastForward(2000);
+      await page.getByTestId('game-reflex-field').click();
+    }
+    await expect(page.getByTestId('game-result')).toBeVisible();
+    await expect(page.getByTestId('game-reflex-logi-best')).toHaveCount(0);
+
+    // 2回目: 即座にタップして明確に自己ベストを更新する。
+    await page.getByTestId('game-retry').click();
+    for (let round = 0; round < 5; round++) {
+      await page.clock.fastForward(OVER_MAX_WAIT_MS);
+      await expect(page.getByTestId('game-reflex-field')).toContainText('タップ');
+      await page.getByTestId('game-reflex-field').click();
+    }
+    await expect(page.getByTestId('game-reflex-logi-best')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('ロギの俊足', { exact: true })).toBeVisible();
+  });
 });

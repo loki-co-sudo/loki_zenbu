@@ -35,3 +35,9 @@ export function averageReactionMs(reactionTimes: number[]): number {
   const sum = reactionTimes.reduce((a, b) => a + b, 0);
   return Math.round(sum / reactionTimes.length);
 }
+
+/**
+ * T-715(ユーザー提案): 自己ベスト更新時だけ添える一言。ウートガルザ・ロキ訪問譚で
+ * ロキが大食い競争を挑み、炎そのものの化身「ロギ」に手も足も出ず負けた逸話にちなむ。
+ */
+export const LOGI_BEST_LINE = 'その速さ、大食いのロギも一目置くだろう。';

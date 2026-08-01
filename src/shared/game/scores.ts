@@ -36,6 +36,16 @@ export function bestOf(log: GameScoreLog | undefined): number | null {
   );
 }
 
+/**
+ * この値を記録したら、記録前の自己ベストを更新するか(T-715で使用)。
+ * まだ記録が無い(初回)場合は「更新」ではなく「初回」なので false 扱いにする。
+ */
+export function isNewBest(log: GameScoreLog | undefined, value: number): boolean {
+  if (!log) return false;
+  const prev = bestOf(log);
+  return prev !== null && isBetter(log.direction, value, prev);
+}
+
 /** 直近 n 件を新しい順で返す。 */
 export function recentOf(log: GameScoreLog | undefined, n = 10): ScoreEntry[] {
   if (!log) return [];
