@@ -23,9 +23,11 @@ export const useTheme = create<ThemeState>()(
  * その一瞬に既定のダークが出てしまうのを防ぐため、解決後のテーマだけ
  * localStorage にも控えておき、index.html の同期スクリプトが先に反映する。
  *
- * **これがアプリ唯一の localStorage 直接利用。** 消えても再計算されるだけの
+ * **これは機能コードから見た唯一の localStorage 直接利用。** 消えても再計算されるだけの
  * キャッシュであり、本体のデータではないので ADR-0003 の例外として認めている。
- * 他の用途で localStorage を使わないこと。
+ * 機能側のコードでこれ以外に localStorage を使わないこと
+ * （`shared/storage/persist.ts` 内部だけは、pagehide 時のベストエフォート・
+ * フォールバックとして別途 localStorage を使っている。ADR-0015）。
  */
 export const THEME_HINT_KEY = 'zenbu:theme-hint';
 

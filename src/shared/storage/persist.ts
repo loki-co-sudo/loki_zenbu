@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { get, set, del, keys } from 'idb-keyval';
 import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware';
-import type { StateCreator } from 'zustand';
+import type { StateCreator, StoreApi } from 'zustand';
 
 /**
  * 永続化の唯一の入口。
@@ -10,16 +10,79 @@ import type { StateCreator } from 'zustand';
  * - 保存先は IndexedDB 一本。localStorage を直接触らないこと（容量と非同期性の都合）。
  * - key は必ず `zenbu:<機能ID>` の形。ADR-0003 参照。
  * - 各機能は `createPersistedStore` だけを使い、独自の保存処理を書かない。
+ * - 例外として、この場所（ここだけ）が pagehide 時のベストエフォート・フォールバックとして
+ *   localStorage を使う（ADR-0003 の唯一の例外を、ADR-0015 でこの2件目に広げた）。
+ *   機能側のコードから直接 localStorage に触れてよくなったわけではない。
  */
 
 export const STORAGE_PREFIX = 'zenbu:';
 
 export const storageKey = (featureId: string): string => `${STORAGE_PREFIX}${featureId}`;
 
+const fallbackKey = (name: string): string => `${name}:fallback`;
+const committedAtKey = (name: string): string => `${name}:committed-at`;
+
+/**
+ * IndexedDB への書き込みが完了する前にページが破棄されると、その変更が消える
+ * （ADR-0011）。IndexedDB は非同期なので、pagehide の中で確実に書き終えることはできない
+ * （途中の書き込みをそこでもう一度呼んでも、同じ非同期の競合が起きるだけ）。
+ * そこで、同期的に書ける localStorage を「最後の砦」として使う（ADR-0015）。
+ *
+ * - IndexedDB への書き込みが成功するたびに `committed-at` の時刻を更新する。
+ * - ページが隠れる/破棄される直前に、その時点の状態を `fallback` として控える。
+ * - 次回起動時、IndexedDB からの復元が終わった直後に
+ *   「fallback の方が committed-at より新しい」ときだけ fallback を状態に反映する
+ *   （`applyFallback`）。同じか古ければ何もしない
+ *   （すでに IndexedDB に無事書き終わっている、または fallback 自体が古い）。
+ *   反映されると通常の保存経路に乗って IndexedDB にも書き戻るため、
+ *   フラグは一度使ったら消してよい。
+ */
+type FallbackSource = { name: string; getFallbackState: () => unknown };
+const fallbackSources: FallbackSource[] = [];
+
+function flushFallbacks(): void {
+  for (const source of fallbackSources) {
+    try {
+      const snapshot = { savedAt: Date.now(), state: source.getFallbackState() };
+      localStorage.setItem(fallbackKey(source.name), JSON.stringify(snapshot));
+    } catch {
+      // 個別ストアの失敗が他のストアの保存を止めないようにする。
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushFallbacks);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushFallbacks();
+  });
+}
+
+function applyFallback<T>(name: string, api: StoreApi<T>): void {
+  try {
+    const raw = localStorage.getItem(fallbackKey(name));
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { savedAt: number; state: Partial<T> };
+    const committedAt = Number(localStorage.getItem(committedAtKey(name)) ?? 0);
+    if (parsed.savedAt > committedAt) {
+      api.setState(parsed.state);
+    }
+  } catch {
+    // 壊れた/読めないフォールバックは無視して、IndexedDB 側の値をそのまま使う。
+  } finally {
+    localStorage.removeItem(fallbackKey(name));
+  }
+}
+
 const idbStorage = createJSONStorage(() => ({
   getItem: async (name: string) => (await get<string>(name)) ?? null,
   setItem: async (name: string, value: string) => {
     await set(name, value);
+    try {
+      localStorage.setItem(committedAtKey(name), String(Date.now()));
+    } catch {
+      // 確認スタンプが残せなくても、次回起動時に fallback を再適用するだけで致命的ではない。
+    }
   },
   removeItem: async (name: string) => {
     await del(name);
@@ -54,17 +117,32 @@ export function persisted<T>(
   initializer: StateCreator<T, [], []>,
   options: PersistedStoreOptions<T>,
 ) {
+  const name = storageKey(options.featureId);
+  let storeApi: StoreApi<T> | undefined;
+
+  const wrappedInitializer: StateCreator<T, [], []> = (setState, getState, api) => {
+    storeApi = api;
+    fallbackSources.push({
+      name,
+      getFallbackState: () => (options.partialize ? options.partialize(api.getState()) : api.getState()),
+    });
+    return initializer(setState, getState, api);
+  };
+
   const config = {
-    name: storageKey(options.featureId),
+    name,
     version: options.version,
     storage: idbStorage,
     ...(options.migrate ? { migrate: options.migrate } : {}),
     ...(options.partialize ? { partialize: options.partialize } : {}),
+    onRehydrateStorage: () => () => {
+      if (storeApi) applyFallback(name, storeApi);
+    },
   } as PersistOptions<T, unknown>;
 
   // persist ミドルウェアは型に mutator を積むが、呼び出し側では素の
   // StateCreator として扱えれば十分なので、ここで一度だけ潰す。
-  return persist(initializer, config) as unknown as StateCreator<T, [], []>;
+  return persist(wrappedInitializer, config) as unknown as StateCreator<T, [], []>;
 }
 
 type StoreWithPersistApi = {
@@ -133,5 +211,13 @@ export async function clearAll(): Promise<void> {
   const all = await keys();
   for (const k of all) {
     if (typeof k === 'string' && k.startsWith(STORAGE_PREFIX)) await del(k);
+  }
+  // pagehide フォールバックの残骸（ADR-0015）も一緒に消す。残すと次回起動時に
+  // 消したはずのデータが復活してしまう。
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(STORAGE_PREFIX) && (k.endsWith(':fallback') || k.endsWith(':committed-at'))) {
+      localStorage.removeItem(k);
+    }
   }
 }
