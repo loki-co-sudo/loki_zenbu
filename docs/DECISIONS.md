@@ -902,3 +902,65 @@ advisor の提案どおり、まず再現するユニットテストを先に書
 `npm run verify`(typecheck→test→build→e2e、全件)が通過することを確認した。
 `e2e/chinchiro.spec.ts`・`e2e/dice.spec.ts` の両方が `Die` 共有化後も通ることを
 個別に確認済み。
+
+## ADR-0019: T-603(オフライン確認・更新通知) — `registerType: 'prompt'` と `clientsClaim`
+
+- **状態**: 採用
+- **日付**: 2026-08-02
+
+### 背景
+
+ADR-0014(「unexpected application error」の調査)で、更新通知の欠如が
+デプロイ直後のチャンク読み込み失敗を悪化させていたと分かっていた。T-603は
+その完成にあたる。
+
+`vite.config.ts` は元々 `registerType: 'autoUpdate'` で、自動生成された
+登録スクリプトが新しい Service Worker を検知すると**確認無しに**適用していた。
+これは「開きっぱなしのタブが気づかないうちに新しいビルドに切り替わり、
+旧ビルドのJSが存在しないハッシュのチャンクを要求して失敗する」という
+ADR-0014の事故そのものを引き起こしうる設計だった(「自動で直る」ことと
+「事故が起きない」ことは別)。
+
+### 決定
+
+- `registerType` を `'prompt'` に変更した。新しい Service Worker を検知しても
+  ユーザーが「更新する」を押すまで適用しない。開いているタブは、ユーザーが
+  能動的に更新するまで**常に自己完結した1つのビルドのまま**動き続けるため、
+  ADR-0014 の事故が起きる窓そのものが無くなる(ADR-0014 の `vite:preloadError`
+  対策は、それでも失敗したときの保険として残す)。
+- `injectRegister: null` にし、自動生成の登録スクリプトの代わりに
+  `src/app/UpdateToast.tsx` から `virtual:pwa-register/react` の
+  `useRegisterSW()` を直接使う。`needRefresh` が立ったら「新しいバージョンが
+  あります」+「更新する」ボタンを表示し、`offlineReady` が立ったら
+  「オフラインでも使えるようになりました」を一度だけ案内する。
+- `workbox.clientsClaim: true` を追加した。理由は副産物的に見つけたバグ:
+  初回インストール直後、Service Worker が `active` になった**直後**では
+  まだそのタブ自身が制御下に入っておらず(`navigator.serviceWorker.controller`
+  が null)、直後にオフラインへ切り替えてリロードするとネットワークに直行して
+  失敗する(`net::ERR_INTERNET_DISCONNECTED`)。`clientsClaim: true` で
+  activate 時に既存クライアントを即座に制御下へ置くようにした。
+  `skipWaiting` とは別物で、更新時に確認無しで適用してしまう挙動には影響しない
+  (`registerType: 'prompt'` の意図を壊さない)。
+
+### 比較した選択肢
+
+- `registerType: 'autoUpdate'` のまま `needRefresh` の表示だけ足す … 動作を
+  確認したところ、`autoUpdate` は検知した瞬間に内部で `updateServiceWorker(true)`
+  を呼んでしまうため、`needRefresh` が true になっている時間がほぼ無く、
+  実質バナーを表示する機会が無かった。「新しいバージョンがあります」という
+  ロードマップの要求を満たすには `'prompt'` への変更が必要だった。
+- `clientsClaim` を入れずオフライン確認テストの方を「初回はスキップ」等で
+  緩めることも考えたが、CLAUDE.md がテストを通すためのアサーション弱体化を
+  禁止しているため、原因(コントロール権が付くまでの遅延)を直す方を選んだ。
+
+### 検証
+
+`npm run verify`(typecheck→test→build→e2e、全件)が通過することを確認した。
+`e2e/pwa.spec.ts` に「Service Worker が登録される」(`reg.active` を
+ポーリングで待つよう修正)と「オフラインでもアプリが開ける」
+(`navigator.serviceWorker.controller` を待ってからオフライン化・リロード)を
+追加/修正した。`src/app/UpdateToast.test.tsx` で `virtual:pwa-register/react`
+をモックし、`needRefresh`/`offlineReady` それぞれの表示とボタン動作を検証した
+(実際の Service Worker 更新検知そのものをE2Eで再現するのは、意図的に
+別バージョンをビルドしてSWを差し替える必要がありコストに見合わないため、
+ADR-0014と同じ理由で対象外とした)。

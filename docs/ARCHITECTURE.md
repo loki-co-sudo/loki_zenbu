@@ -109,7 +109,12 @@ React も IndexedDB も起動せずにテストできる。ストアのメソッ
 - アイコンは `scripts/*.svg` から `npm run icons` で生成し、`public/` にコミットする。
   ビルド時には生成しない（ImageMagick への依存を Vercel に持ち込まないため）。
 - インストール要件（manifest の必須項目・192/512/maskable アイコン・SW 登録）は
-  `e2e/pwa.spec.ts` が機械的に守っている。
+  `e2e/pwa.spec.ts` が機械的に守っている（オフラインで開けることの確認も含む）。
+- `registerType: 'prompt'`（自動適用しない）+ `src/app/UpdateToast.tsx` の組で、
+  新しい Service Worker を検知したら「新しいバージョンがあります」を表示し、
+  ユーザーが押すまで更新しない。デプロイ直後、開きっぱなしのタブが気づかないうちに
+  新しいビルドへ切り替わってチャンク読み込みが失敗する事故(ADR-0014)を防ぐための
+  設計(ADR-0019)。`workbox.clientsClaim: true` も設定している(理由はADR-0019)。
 
 ## 検証パイプライン
 

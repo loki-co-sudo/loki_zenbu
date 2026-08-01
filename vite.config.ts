@@ -16,7 +16,14 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': 新しいバージョンを検知しても即座には適用せず、ユーザーが
+      // 「更新する」を押すまで待つ(UpdateToast.tsx)。開きっぱなしのタブが
+      // 気づかないうちに新しい Service Worker へ切り替わり、旧ビルドの JS が
+      // 存在しないハッシュ付きチャンクを要求して失敗する事故(ADR-0014)を防ぐ。
+      registerType: 'prompt',
+      // 自動生成される登録スクリプトの代わりに UpdateToast.tsx から
+      // `virtual:pwa-register/react` の `useRegisterSW()` を直接使う。
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Loki Zenbu',
@@ -38,6 +45,12 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
         cleanupOutdatedCaches: true,
+        // 初回インストール時、登録した直後の(まだ SW に制御されていない)タブも
+        // 即座にコントロール下に置く。これが無いと、初回訪問後すぐにオフラインで
+        // リロードした場合に「まだこのタブは誰にも制御されていない」ため
+        // オフライン表示に失敗することがある。`skipWaiting` とは別物で、
+        // 更新時の待機(registerType: 'prompt')には影響しない。
+        clientsClaim: true,
       },
       devOptions: {
         // dev では SW を無効にする。有効だと HMR とキャッシュが噛み合わず、

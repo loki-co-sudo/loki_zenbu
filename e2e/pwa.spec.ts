@@ -45,12 +45,30 @@ test.describe('PWA としての要件', () => {
 
   test('Service Worker が登録される（オフラインで開けるための前提）', async ({ page }) => {
     await page.goto('/');
-    const registered = await page.evaluate(async () => {
+    // `virtual:pwa-register/react` の登録は UpdateToast のマウント後(useEffect)に
+    // 走るため、`goto` 直後の1回きりの確認だと間に合わないことがある。ポーリングで待つ。
+    await page.waitForFunction(async () => {
       if (!('serviceWorker' in navigator)) return false;
       const reg = await navigator.serviceWorker.getRegistration();
       return Boolean(reg);
     });
-    expect(registered).toBe(true);
+  });
+
+  test('オフラインでもアプリが開ける', async ({ page, context }) => {
+    // Service Worker のプリキャッシュが効くまで、一度オンラインで開いておく。
+    await page.goto('/');
+    // `reg.active` になった直後はまだこのタブが Service Worker に制御されていない
+    // (`clientsClaim: true` の反映には一呼吸ある)。`navigator.serviceWorker.controller`
+    // まで確認しないと、次のオフラインリロードがネットワークに直行して失敗する。
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'ぜんぶ' })).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+    }
   });
 
   test('iOS 用のメタタグが入っている', async ({ page }) => {
