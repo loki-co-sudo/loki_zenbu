@@ -1,11 +1,10 @@
+import { forwardRef } from 'react';
 import styles from './ChinchiroPage.module.css';
 
 export interface DiceSpin {
   x: number;
   y: number;
   z: number;
-  /** 器の中を転がる経路の中継点(接地するたびに向きが変わって見えるように)。最後の点が最終的な静止位置。 */
-  waypoints: [x: number, y: number][];
 }
 
 const PIP_PATTERNS: Record<number, number[]> = {
@@ -57,21 +56,18 @@ export interface DieProps {
   delayMs: number;
 }
 
-export function Die({ value, rolling, spin, delayMs }: DieProps) {
+/**
+ * `ref` は器の中を転がる位置(横方向)を親(ChinchiroPage)の物理シミュレーションから
+ * 直接 DOM に書き込むためのフック。回転(このコンポーネント内)と位置(親の rAF ループ)を
+ * 分離することで、他のサイコロとの衝突判定を毎フレームの実位置で行えるようにしている。
+ */
+export const Die = forwardRef<HTMLDivElement, DieProps>(function Die(
+  { value, rolling, spin, delayMs },
+  ref,
+) {
   const base = BASE_ROTATION[value] ?? BASE_ROTATION[1]!;
   const fx = base.x + (rolling ? spin.x : 0);
   const fy = base.y + (rolling ? spin.y : 0);
-
-  const [w1, w2, w3] = spin.waypoints;
-  const unitStyle = {
-    '--dice-wx1': `${w1?.[0] ?? 0}px`,
-    '--dice-wy1': `${w1?.[1] ?? 0}px`,
-    '--dice-wx2': `${w2?.[0] ?? 0}px`,
-    '--dice-wy2': `${w2?.[1] ?? 0}px`,
-    '--dice-dx': `${w3?.[0] ?? 0}px`,
-    '--dice-dy': `${w3?.[1] ?? 0}px`,
-    animationDelay: `${delayMs}ms`,
-  } as React.CSSProperties;
 
   const dieStyle = {
     '--dice-fx': `${fx}deg`,
@@ -81,7 +77,7 @@ export function Die({ value, rolling, spin, delayMs }: DieProps) {
   } as React.CSSProperties;
 
   return (
-    <div className={`${styles.dieUnit} ${rolling ? styles.dieUnitRolling : ''}`} style={unitStyle}>
+    <div className={styles.dieUnit} ref={ref}>
       <div className={styles.dieScene}>
         <div
           className={`${styles.die} ${rolling ? styles.dieRolling : ''}`}
@@ -100,4 +96,4 @@ export function Die({ value, rolling, spin, delayMs }: DieProps) {
       />
     </div>
   );
-}
+});

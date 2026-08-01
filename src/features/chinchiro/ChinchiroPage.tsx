@@ -28,12 +28,21 @@ import { useChinchiroSettings } from './chinchiroStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { Die, type DiceSpin } from './Die';
+import { animateDiceCollision } from './diceCollisionPhysics';
 import styles from './ChinchiroPage.module.css';
+
+/** サイコロ(正方形)の一辺の半分(px)。ChinchiroPage.module.css の .dieUnit のサイズと合わせる。 */
+const DIE_HALF_EXTENT_PX = 30;
 
 type Phase = 'setup' | 'handoff' | 'rolling' | 'turn-result' | 'round-result' | 'game-over';
 
 const ROLL_ANIMATION_MS = 900;
 const SWIPE_DOWN_THRESHOLD_PX = 40;
+/** 役が決まってから結果画面に切り替わるまでの間、出た目を眺められる余韻の時間。 */
+const RESULT_REVEAL_DELAY_MS = 2000;
+/** ふる前、器に置かれているだけの状態の見た目(役に見えない組み合わせを選んでいる)。 */
+const IDLE_DICE_VALUES: [number, number, number] = [2, 3, 5];
+const IDLE_SPIN: DiceSpin = { x: 0, y: 0, z: 0 };
 
 /** 立方体を最低2回転はさせつつ、毎回向きが変わって見えるようにする(360度の倍数なので着地面は変わらない)。 */
 function randomSpinTurns(): number {
@@ -42,17 +51,11 @@ function randomSpinTurns(): number {
   return direction * fullTurns * 360;
 }
 
-/** 器(ステージ)の中を接地のたびに向きを変えながら動き回るように、独立乱数の中継点を作る。 */
-function randomWaypoint(): [number, number] {
-  return [Math.random() * 60 - 30, Math.random() * 36 - 18];
-}
-
 function randomDiceSpins(): DiceSpin[] {
   return [0, 1, 2].map(() => ({
     x: randomSpinTurns(),
     y: randomSpinTurns(),
     z: Math.random() * 8 - 4,
-    waypoints: [randomWaypoint(), randomWaypoint(), randomWaypoint()],
   }));
 }
 
@@ -116,13 +119,37 @@ export default function ChinchiroPage() {
   const rollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rollLockRef = useRef(false);
   const touchStartYRef = useRef<number | null>(null);
+  const bowlRef = useRef<HTMLButtonElement | null>(null);
+  const dieUnitRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const resultRevealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
       if (rollTimeoutRef.current) clearTimeout(rollTimeoutRef.current);
+      if (resultRevealTimeoutRef.current) clearTimeout(resultRevealTimeoutRef.current);
     },
     [],
   );
+
+  // isRolling が true になった「後」(= Die が実際に DOM にマウントされた後)に始めないと、
+  // ターン最初の1投目だけ ref が空で物理演算が空振りする。そのため handleRoll の中では
+  // 呼ばず、DOM 反映後に走る effect 側で始める。
+  useEffect(() => {
+    if (!isRolling || diceSpins.length === 0 || prefersReducedMotion()) return;
+
+    const bowlEl = bowlRef.current;
+    if (!bowlEl) return;
+
+    const rect = bowlEl.getBoundingClientRect();
+    const paddingX = parseFloat(getComputedStyle(bowlEl).paddingLeft) || 0;
+    const stageRadius = Math.max(50, rect.width / 2 - paddingX);
+
+    return animateDiceCollision(dieUnitRefs.current, {
+      stageRadius,
+      dieHalfExtent: DIE_HALF_EXTENT_PX,
+      durationMs: ROLL_ANIMATION_MS,
+    });
+  }, [isRolling, diceSpins]);
 
   const hydrated = useHydrated(useChinchiroSettings);
   if (!hydrated) return <HydrationPending />;
@@ -192,7 +219,9 @@ export default function ChinchiroPage() {
     }
     vibrate(hand.kind === 'pinzoro' ? [30, 40, 30, 40, 60] : hand.kind === 'hifumi' || hand.kind === 'menashi' ? 80 : 40);
 
-    setPhase('turn-result');
+    // 出た目を少し眺められる余韻を挟んでから結果画面へ(reduced-motionでは即座に切り替える)。
+    const revealDelay = prefersReducedMotion() ? 0 : RESULT_REVEAL_DELAY_MS;
+    resultRevealTimeoutRef.current = setTimeout(() => setPhase('turn-result'), revealDelay);
   };
 
   const handleRoll = () => {
@@ -385,25 +414,29 @@ export default function ChinchiroPage() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           data-testid="chinchiro-bowl"
+          ref={bowlRef}
         >
           <div className={styles.diceRow}>
             {[0, 1, 2].map((i) =>
               lastDice && diceSpins[i] ? (
                 <Die
                   key={i}
+                  ref={(el) => {
+                    dieUnitRefs.current[i] = el;
+                  }}
                   value={lastDice[i]!}
                   rolling={isRolling}
                   spin={diceSpins[i]!}
                   delayMs={i * 80}
                 />
               ) : (
-                <span key={i} className={styles.dieIdle}>
-                  🎲
-                </span>
+                <Die key={i} value={IDLE_DICE_VALUES[i]!} rolling={false} spin={IDLE_SPIN} delayMs={0} />
               ),
             )}
           </div>
-          <p className={styles.bowlHint}>タップ、または下にスワイプで振る</p>
+          <p className={`${styles.bowlHint} ${isRolling || turnHand !== null ? styles.bowlHintHidden : ''}`}>
+            タップ、または下にスワイプで振る
+          </p>
         </button>
         {currentRolls.length > 0 ? (
           <p className={styles.rollHistory} data-testid="chinchiro-roll-history">

@@ -144,42 +144,12 @@
   gap: var(--sp-4);
 }
 
-.dieIdle {
-  font-size: 48px;
-  line-height: 1;
-  width: 60px;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text);
-}
-
+/* 横方向の位置(器の中を転がる動き)は diceCollisionPhysics.ts が毎フレーム
+   style.transform に直接書き込む。ここでは要素のサイズと基準位置だけを決める。 */
 .dieUnit {
   position: relative;
   width: 60px;
   height: 60px;
-  transform: translateX(var(--dice-dx, 0px)) translateY(var(--dice-dy, 0px));
-}
-
-.dieUnitRolling {
-  animation: chinchiroDrift 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
-}
-
-@keyframes chinchiroDrift {
-  0% {
-    transform: translateX(0) translateY(0);
-  }
-  12% {
-    transform: translateX(var(--dice-wx1)) translateY(var(--dice-wy1));
-  }
-  46% {
-    transform: translateX(var(--dice-wx2)) translateY(var(--dice-wy2));
-  }
-  80%,
-  100% {
-    transform: translateX(var(--dice-dx)) translateY(var(--dice-dy));
-  }
 }
 
 .dieScene {
@@ -328,7 +298,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dieRolling,
-  .dieUnitRolling,
   .dieShadowBounce {
     animation: none !important;
   }
@@ -337,6 +306,12 @@
 .bowlHint {
   font-size: var(--fs-sm);
   color: var(--text-muted);
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+
+.bowlHintHidden {
+  opacity: 0;
 }
 
 .rollHistory {
