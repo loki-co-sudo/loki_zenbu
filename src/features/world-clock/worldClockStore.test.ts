@@ -45,6 +45,29 @@ describe('searchTimeZones', () => {
   it('一致しなければ空配列', () => {
     expect(searchTimeZones('xyz-nowhere', candidates)).toEqual([]);
   });
+
+  it('主要都市は漢字・カタカナの日本語名でも検索できる', () => {
+    expect(searchTimeZones('東京', candidates)).toEqual(['Asia/Tokyo']);
+    expect(searchTimeZones('ニューヨーク', candidates)).toEqual(['America/New_York']);
+    expect(searchTimeZones('ロサンゼルス', candidates)).toEqual(['America/Los_Angeles']);
+    expect(searchTimeZones('ソウル', candidates)).toEqual(['Asia/Seoul']);
+  });
+
+  it('日本語名の一致では候補に無いタイムゾーンを返さない', () => {
+    // candidates に Europe/London を含めていないので、"ロンドン" では何も返らない。
+    expect(searchTimeZones('ロンドン', candidates)).toEqual([]);
+  });
+
+  it('英語名の一致と日本語名の一致を両方拾い、重複させない', () => {
+    const withDupe = [...candidates, 'Europe/Paris'];
+    expect(searchTimeZones('paris', withDupe)).toEqual(['Europe/Paris']);
+    expect(searchTimeZones('パリ', withDupe)).toEqual(['Europe/Paris']);
+  });
+
+  it('正規のタイムゾーンID表記がICUバージョンで違っても、候補にある方でマッチする', () => {
+    expect(searchTimeZones('イスタンブール', ['Asia/Istanbul'])).toEqual(['Asia/Istanbul']);
+    expect(searchTimeZones('イスタンブール', ['Europe/Istanbul'])).toEqual(['Europe/Istanbul']);
+  });
 });
 
 describe('listTimeZones', () => {

@@ -109,6 +109,10 @@
   - 時刻の整形は `Intl.DateTimeFormat(locale, { timeZone })`。date-fns のタイムゾーン拡張を入れない。
   - 候補は `Intl.supportedValuesOf('timeZone')` から。非対応環境では主要都市の固定リスト
     (`FALLBACK_ZONES`)にフォールバック。
+  - 検索は英語都市名・タイムゾーンIDに加えて、主要都市は**漢字・カタカナの日本語名**でも
+    ヒットする(`CITY_ALIASES`、例: 「東京」「ニューヨーク」「倫敦」)。1つの都市に
+    ICU/CLDRバージョン違いの正規タイムゾーンID表記(`Asia/Kolkata`⇔`Asia/Calcutta`等)が
+    ある場合は両方を候補として持ち、実行環境に実在する方にマッチさせる。
   - 時差・日付ズレは `Intl.DateTimeFormat` の `formatToParts` / `en-CA` の `YYYY-MM-DD` 出力を
     使って求める(UTC オフセットの文字列表記はロケール・実装依存でパースがぶれるため、
     数値化してから計算する)。DST(夏時間)も自然に反映される。

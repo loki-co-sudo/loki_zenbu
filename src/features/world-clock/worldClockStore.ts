@@ -77,11 +77,142 @@ export function regionLabel(zone: string): string {
   return segments.length > 1 ? (segments[0] ?? '') : '';
 }
 
-/** 候補を検索語(都市名・タイムゾーンID)で絞り込む。大小文字・アンダースコアは無視する。 */
+/**
+ * 主要都市の日本語名(漢字・カタカナ)エイリアス。
+ *
+ * `zoneNames` は同じ都市の**判明している別名**を複数持てる。ICU/CLDR のバージョンにより
+ * 正規のタイムゾーンID表記が変わることがあるため(例: `Asia/Kolkata` ⇔ `Asia/Calcutta`、
+ * `Asia/Istanbul` ⇔ `Europe/Istanbul`)、どちらが実際の実行環境の候補一覧に
+ * 含まれていてもマッチできるようにしている。
+ */
+const CITY_ALIASES: { zoneNames: string[]; names: string[] }[] = [
+  { zoneNames: ['Asia/Tokyo'], names: ['東京', 'とうきょう'] },
+  { zoneNames: ['Asia/Seoul'], names: ['ソウル', '韓国'] },
+  { zoneNames: ['Asia/Shanghai'], names: ['上海', 'シャンハイ', '北京', 'ペキン', '中国'] },
+  { zoneNames: ['Asia/Taipei'], names: ['台北', 'タイペイ', '台湾'] },
+  { zoneNames: ['Asia/Hong_Kong'], names: ['香港', 'ホンコン'] },
+  { zoneNames: ['Asia/Singapore'], names: ['シンガポール'] },
+  { zoneNames: ['Asia/Bangkok'], names: ['バンコク', 'タイ'] },
+  { zoneNames: ['Asia/Jakarta'], names: ['ジャカルタ', 'インドネシア'] },
+  { zoneNames: ['Asia/Manila'], names: ['マニラ', 'フィリピン'] },
+  { zoneNames: ['Asia/Kuala_Lumpur'], names: ['クアラルンプール', 'マレーシア'] },
+  {
+    zoneNames: ['Asia/Ho_Chi_Minh', 'Asia/Saigon'],
+    names: ['ホーチミン', 'サイゴン', 'ベトナム'],
+  },
+  { zoneNames: ['Asia/Yangon', 'Asia/Rangoon'], names: ['ヤンゴン', 'ラングーン', 'ミャンマー'] },
+  { zoneNames: ['Asia/Dhaka'], names: ['ダッカ', 'バングラデシュ'] },
+  { zoneNames: ['Asia/Kathmandu', 'Asia/Katmandu'], names: ['カトマンズ', 'ネパール'] },
+  {
+    zoneNames: ['Asia/Kolkata', 'Asia/Calcutta'],
+    names: ['ニューデリー', 'デリー', 'コルカタ', 'カルカッタ', 'インド'],
+  },
+  { zoneNames: ['Asia/Karachi'], names: ['カラチ', 'パキスタン'] },
+  { zoneNames: ['Asia/Tashkent'], names: ['タシケント', 'ウズベキスタン'] },
+  { zoneNames: ['Asia/Almaty'], names: ['アルマトイ', 'カザフスタン'] },
+  { zoneNames: ['Asia/Ulaanbaatar'], names: ['ウランバートル', 'モンゴル'] },
+  { zoneNames: ['Asia/Vladivostok'], names: ['ウラジオストク'] },
+  { zoneNames: ['Asia/Yekaterinburg'], names: ['エカテリンブルク'] },
+  { zoneNames: ['Asia/Novosibirsk'], names: ['ノヴォシビルスク'] },
+  { zoneNames: ['Asia/Tehran'], names: ['テヘラン', 'イラン'] },
+  { zoneNames: ['Asia/Baghdad'], names: ['バグダッド', 'イラク'] },
+  { zoneNames: ['Asia/Riyadh'], names: ['リヤド', 'サウジアラビア'] },
+  { zoneNames: ['Asia/Dubai'], names: ['ドバイ', 'アラブ首長国連邦'] },
+  { zoneNames: ['Asia/Qatar'], names: ['ドーハ', 'カタール'] },
+  { zoneNames: ['Asia/Jerusalem'], names: ['エルサレム', 'イスラエル'] },
+  { zoneNames: ['Asia/Amman'], names: ['アンマン', 'ヨルダン'] },
+  { zoneNames: ['Asia/Beirut'], names: ['ベイルート', 'レバノン'] },
+  { zoneNames: ['Asia/Istanbul', 'Europe/Istanbul'], names: ['イスタンブール', 'トルコ'] },
+  { zoneNames: ['Europe/Moscow'], names: ['モスクワ', 'ロシア'] },
+  { zoneNames: ['Europe/Paris'], names: ['パリ', '巴里', 'フランス'] },
+  { zoneNames: ['Europe/Berlin'], names: ['ベルリン', 'ドイツ'] },
+  { zoneNames: ['Europe/London'], names: ['ロンドン', '倫敦', 'イギリス', '英国'] },
+  { zoneNames: ['Europe/Rome'], names: ['ローマ', 'イタリア'] },
+  { zoneNames: ['Europe/Madrid'], names: ['マドリード', 'スペイン'] },
+  { zoneNames: ['Europe/Lisbon'], names: ['リスボン', 'ポルトガル'] },
+  { zoneNames: ['Europe/Amsterdam'], names: ['アムステルダム', 'オランダ'] },
+  { zoneNames: ['Europe/Brussels'], names: ['ブリュッセル', 'ベルギー'] },
+  { zoneNames: ['Europe/Vienna'], names: ['ウィーン', 'オーストリア'] },
+  { zoneNames: ['Europe/Zurich'], names: ['チューリッヒ', 'スイス'] },
+  { zoneNames: ['Europe/Athens'], names: ['アテネ', 'ギリシャ'] },
+  { zoneNames: ['Europe/Warsaw'], names: ['ワルシャワ', 'ポーランド'] },
+  { zoneNames: ['Europe/Prague'], names: ['プラハ', 'チェコ'] },
+  { zoneNames: ['Europe/Budapest'], names: ['ブダペスト', 'ハンガリー'] },
+  { zoneNames: ['Europe/Bucharest'], names: ['ブカレスト', 'ルーマニア'] },
+  { zoneNames: ['Europe/Kiev', 'Europe/Kyiv'], names: ['キーウ', 'キエフ', 'ウクライナ'] },
+  { zoneNames: ['Europe/Helsinki'], names: ['ヘルシンキ', 'フィンランド'] },
+  { zoneNames: ['Europe/Stockholm'], names: ['ストックホルム', 'スウェーデン'] },
+  { zoneNames: ['Europe/Oslo'], names: ['オスロ', 'ノルウェー'] },
+  { zoneNames: ['Europe/Copenhagen'], names: ['コペンハーゲン', 'デンマーク'] },
+  { zoneNames: ['Europe/Dublin'], names: ['ダブリン', 'アイルランド'] },
+  { zoneNames: ['Africa/Cairo'], names: ['カイロ', 'エジプト'] },
+  { zoneNames: ['Africa/Johannesburg'], names: ['ヨハネスブルグ', '南アフリカ'] },
+  { zoneNames: ['Africa/Lagos'], names: ['ラゴス', 'ナイジェリア'] },
+  { zoneNames: ['Africa/Nairobi'], names: ['ナイロビ', 'ケニア'] },
+  { zoneNames: ['Africa/Casablanca'], names: ['カサブランカ', 'モロッコ'] },
+  { zoneNames: ['Africa/Algiers'], names: ['アルジェ', 'アルジェリア'] },
+  { zoneNames: ['Africa/Tunis'], names: ['チュニス', 'チュニジア'] },
+  { zoneNames: ['America/New_York'], names: ['ニューヨーク', '紐育'] },
+  { zoneNames: ['America/Chicago'], names: ['シカゴ'] },
+  { zoneNames: ['America/Denver'], names: ['デンバー'] },
+  { zoneNames: ['America/Los_Angeles'], names: ['ロサンゼルス', 'ロス', '桑港'] },
+  { zoneNames: ['America/Anchorage'], names: ['アンカレジ'] },
+  { zoneNames: ['America/Toronto'], names: ['トロント', 'カナダ'] },
+  { zoneNames: ['America/Vancouver'], names: ['バンクーバー'] },
+  { zoneNames: ['America/Halifax'], names: ['ハリファックス'] },
+  { zoneNames: ['America/Mexico_City'], names: ['メキシコシティ', 'メキシコ'] },
+  { zoneNames: ['America/Bogota'], names: ['ボゴタ', 'コロンビア'] },
+  { zoneNames: ['America/Lima'], names: ['リマ', 'ペルー'] },
+  { zoneNames: ['America/Santiago'], names: ['サンティアゴ', 'チリ'] },
+  { zoneNames: ['America/Buenos_Aires', 'America/Argentina/Buenos_Aires'], names: ['ブエノスアイレス', 'アルゼンチン'] },
+  { zoneNames: ['America/Montevideo'], names: ['モンテビデオ', 'ウルグアイ'] },
+  { zoneNames: ['America/Sao_Paulo'], names: ['サンパウロ', 'ブラジル'] },
+  { zoneNames: ['America/Caracas'], names: ['カラカス', 'ベネズエラ'] },
+  { zoneNames: ['America/Havana'], names: ['ハバナ', 'キューバ'] },
+  { zoneNames: ['America/Panama'], names: ['パナマ'] },
+  { zoneNames: ['Pacific/Honolulu'], names: ['ホノルル', 'ハワイ'] },
+  { zoneNames: ['Pacific/Auckland'], names: ['オークランド', 'ニュージーランド'] },
+  { zoneNames: ['Pacific/Fiji'], names: ['フィジー'] },
+  { zoneNames: ['Pacific/Guam'], names: ['グアム'] },
+  { zoneNames: ['Pacific/Tahiti'], names: ['タヒチ'] },
+  { zoneNames: ['Pacific/Noumea'], names: ['ヌメア', 'ニューカレドニア'] },
+  { zoneNames: ['Pacific/Port_Moresby'], names: ['ポートモレスビー', 'パプアニューギニア'] },
+  { zoneNames: ['Australia/Sydney'], names: ['シドニー'] },
+  { zoneNames: ['Australia/Melbourne'], names: ['メルボルン'] },
+  { zoneNames: ['Australia/Brisbane'], names: ['ブリスベン'] },
+  { zoneNames: ['Australia/Adelaide'], names: ['アデレード'] },
+  { zoneNames: ['Australia/Darwin'], names: ['ダーウィン'] },
+  { zoneNames: ['Australia/Perth'], names: ['パース', 'オーストラリア'] },
+];
+
+/** 検索語に部分一致する日本語名(漢字・カタカナ)を持つ都市の、実際に存在するタイムゾーンID。 */
+function matchByJapaneseName(query: string, candidates: string[]): string[] {
+  const matched: string[] = [];
+  for (const alias of CITY_ALIASES) {
+    if (!alias.names.some((name) => name.includes(query))) continue;
+    for (const zone of alias.zoneNames) {
+      if (candidates.includes(zone) && !matched.includes(zone)) matched.push(zone);
+    }
+  }
+  return matched;
+}
+
+/**
+ * 候補を検索語で絞り込む。都市名・タイムゾーンIDは大小文字・アンダースコアを無視し、
+ * 主要都市は日本語名(漢字・カタカナ、`CITY_ALIASES`)でも検索できる。
+ */
 export function searchTimeZones(query: string, candidates: string[] = listTimeZones()): string[] {
-  const q = query.trim().toLowerCase();
-  if (q === '') return [];
-  return candidates.filter((zone) => zone.toLowerCase().replace(/_/g, ' ').includes(q));
+  const trimmed = query.trim();
+  if (trimmed === '') return [];
+
+  const q = trimmed.toLowerCase();
+  const byName = candidates.filter((zone) => zone.toLowerCase().replace(/_/g, ' ').includes(q));
+
+  const result = [...byName];
+  for (const zone of matchByJapaneseName(trimmed, candidates)) {
+    if (!result.includes(zone)) result.push(zone);
+  }
+  return result;
 }
 
 export function formatZoneTime(zone: string, now: number, locale = 'ja-JP'): string {
