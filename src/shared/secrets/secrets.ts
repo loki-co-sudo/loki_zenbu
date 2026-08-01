@@ -39,6 +39,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'フェンリルの咆哮',
     description: 'ストップウォッチで24時間ぶんの連続計測に到達すると解放される。',
   },
+  {
+    id: 'jormungandr',
+    name: 'ヨルムンガンド',
+    description: '世界時計に時差の異なる都市を24種類登録すると、世界を取り巻く大蛇が姿を見せる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

@@ -3,9 +3,11 @@ import {
   FALLBACK_ZONES,
   cityLabel,
   dayOffset,
+  distinctOffsetHourCount,
   formatDayOffset,
   formatOffsetDiff,
   formatZoneTime,
+  hasCircledTheGlobe,
   listTimeZones,
   offsetDiffMinutes,
   offsetMinutesAt,
@@ -181,5 +183,23 @@ describe('useWorldClock', () => {
     useWorldClock.getState().moveUp(0);
     useWorldClock.getState().moveDown(2);
     expect(useWorldClock.getState().zones).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('distinctOffsetHourCount / hasCircledTheGlobe(T-706)', () => {
+  const now = Date.UTC(2026, 0, 15, 12, 0);
+
+  it('時間単位に切り捨てた重複無しの時差の数を数える', () => {
+    // Tokyo(+9) / Honolulu(-10) / Kolkata(+5:30→切り捨てて+5) の3種類。
+    expect(distinctOffsetHourCount(['Asia/Tokyo', 'Pacific/Honolulu', 'Asia/Kolkata'], now)).toBe(3);
+  });
+
+  it('同じ切り捨て時差の都市は重複して数えない', () => {
+    // Seoul は東京と同じ UTC+9。
+    expect(distinctOffsetHourCount(['Asia/Tokyo', 'Asia/Seoul'], now)).toBe(1);
+  });
+
+  it('24種類に届いていなければ世界一周とはみなさない', () => {
+    expect(hasCircledTheGlobe(['Asia/Tokyo', 'Pacific/Honolulu', 'Asia/Kolkata'], now)).toBe(false);
   });
 });

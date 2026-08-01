@@ -282,6 +282,23 @@ export function formatDayOffset(offset: number): string {
   return offset > 0 ? `${offset}日後` : `${Math.abs(offset)}日前`;
 }
 
+/**
+ * T-706「ヨルムンガンド」: 「世界を一周踏破した」とみなす基準。
+ * 登録した都市のUTCオフセット(時間単位に切り捨て)が24種類の異なる値を
+ * カバーしたら発見とする(地球を取り巻く大蛇にちなみ、24時間ぶん巡ったとみなす)。
+ */
+export const WORLD_TOUR_DISTINCT_HOURS = 24;
+
+/** 登録都市のUTCオフセットを時間単位(切り捨て)にした、重複無しの集合の大きさ。 */
+export function distinctOffsetHourCount(zones: readonly string[], now: number): number {
+  const hours = new Set(zones.map((z) => Math.floor(offsetMinutesAt(z, now) / 60)));
+  return hours.size;
+}
+
+export function hasCircledTheGlobe(zones: readonly string[], now: number): boolean {
+  return distinctOffsetHourCount(zones, now) >= WORLD_TOUR_DISTINCT_HOURS;
+}
+
 export const useWorldClock = create<WorldClockState>()(
   persisted<WorldClockState>(
     (set, get) => ({

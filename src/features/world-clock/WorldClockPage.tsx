@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTicker } from '@/shared/time/useTicker';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -8,6 +8,7 @@ import {
   formatDayOffset,
   formatOffsetDiff,
   formatZoneTime,
+  hasCircledTheGlobe,
   listTimeZones,
   offsetDiffMinutes,
   regionLabel,
@@ -16,6 +17,7 @@ import {
 } from './worldClockStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './WorldClockPage.module.css';
 
 const MAX_RESULTS = 20;
@@ -38,6 +40,13 @@ export default function WorldClockPage() {
   };
 
   const hydrated = useHydrated(useWorldClock);
+
+  const jormungandrEnabled = useSecrets((s) => s.isSecretEnabled('jormungandr'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  useEffect(() => {
+    if (jormungandrEnabled && hasCircledTheGlobe(zones, now)) discoverSecret('jormungandr');
+  }, [zones, now, jormungandrEnabled, discoverSecret]);
+
   if (!hydrated) return <HydrationPending />;
 
   return (

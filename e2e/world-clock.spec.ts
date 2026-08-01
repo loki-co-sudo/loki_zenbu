@@ -59,4 +59,48 @@ test.describe('世界時計', () => {
     await expect(page.getByTestId('world-clock-card')).toHaveCount(1);
     await expect(page.getByTestId('world-clock-card').getByText('Tokyo')).toBeVisible();
   });
+
+  test('ヨルムンガンド: 時差の異なる都市を24種類登録すると発見される(T-706)', async ({ page }) => {
+    // -11〜+12(切り捨て)の24通りを1つずつカバーする、夏時間の無い都市を選んでいる
+    // (日付に依存せず毎回同じ結果になるようにするため)。
+    const zones = [
+      'Pacific/Pago_Pago',
+      'Pacific/Honolulu',
+      'Pacific/Gambier',
+      'Pacific/Pitcairn',
+      'America/Phoenix',
+      'America/Regina',
+      'America/Bogota',
+      'America/Puerto_Rico',
+      'America/Buenos_Aires',
+      'America/Noronha',
+      'Atlantic/Cape_Verde',
+      'Africa/Abidjan',
+      'Africa/Lagos',
+      'Africa/Johannesburg',
+      'Africa/Nairobi',
+      'Asia/Dubai',
+      'Asia/Karachi',
+      'Asia/Dhaka',
+      'Asia/Bangkok',
+      'Asia/Shanghai',
+      'Asia/Tokyo',
+      'Australia/Brisbane',
+      'Pacific/Guadalcanal',
+      'Pacific/Tarawa',
+    ];
+
+    for (const zone of zones) {
+      // 検索欄はアンダースコアではなく空白で入力するのが自然な使い方
+      // (`searchTimeZones` はクエリ側の "_" を空白に変換しないため、
+      // ゾーンIDをそのまま検索語にすると一致しない)。
+      const query = (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
+      await page.getByTestId('world-clock-search').fill(query);
+      await page.getByText(zone, { exact: true }).click();
+    }
+    await expect(page.getByTestId('world-clock-card')).toHaveCount(zones.length);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('ヨルムンガンド', { exact: true })).toBeVisible();
+  });
 });
