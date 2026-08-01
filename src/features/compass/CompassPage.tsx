@@ -17,7 +17,10 @@ export default function CompassPage() {
 
   useEffect(() => {
     return () => {
-      if (listenerRef.current) window.removeEventListener('deviceorientation', listenerRef.current);
+      if (listenerRef.current) {
+        window.removeEventListener('deviceorientationabsolute', listenerRef.current);
+        window.removeEventListener('deviceorientation', listenerRef.current);
+      }
     };
   }, []);
 
@@ -27,7 +30,14 @@ export default function CompassPage() {
       if (h !== null) setHeading(h);
     };
     listenerRef.current = handler;
-    window.addEventListener('deviceorientation', handler);
+    // 通常の `deviceorientation` の `alpha` は「起動時の向き」を基準にした相対値の
+    // ことがあり、真の方角と一致しない端末がある(Android Chrome で顕著)。
+    // `deviceorientationabsolute` が使える場合はそちらを優先する
+    // (`alpha` が磁北基準であることが保証される)。iOS は `deviceorientationabsolute`
+    // が無いが、`webkitCompassHeading`(`compassEngine.ts` 側で優先利用)で
+    // 元から磁北基準の値が取れるため、`deviceorientation` のままでよい。
+    const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    window.addEventListener(eventName, handler as EventListener);
   };
 
   const handleEnable = async () => {

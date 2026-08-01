@@ -794,6 +794,12 @@
     増えるため `360 - alpha` で変換する。
   - 許可まわり(iOS の `requestPermission` 分岐)は `shared/device/motionPermission.ts` に
     切り出し、`level` と共通で使う。
+  - **`deviceorientationabsolute` が使える環境ではそちらを優先して購読する**
+    (`CompassPage.tsx`)。通常の `deviceorientation` の `alpha` は端末によっては
+    「起動時の向き」基準の相対値になり、磁北を指さないことがある(Android Chrome で
+    顕著)。`deviceorientationabsolute` は `alpha` が磁北基準であることが保証される。
+    iOS はこのイベントが無いが、`webkitCompassHeading` で元から磁北基準の値が
+    取れるため影響しない。ユーザー報告(2026-08-02)を受けて追加。
 - **検証**: `src/features/compass/compassEngine.test.ts`(`webkitCompassHeading`優先、
   `alpha`からの変換、16方位のラベル、境界・正規化)、
   `src/shared/device/motionPermission.test.ts`(iOS判定・許可結果の分岐・例外時はdenied扱い)、
@@ -810,6 +816,10 @@
   - 傾きは `atan2(y, z)`(前後) / `atan2(x, z)`(左右) で角度を求め、較正はその角度からの
     差分を取るだけの引き算にする(`calibrate()`)。
   - 前後・左右とも ±2度以内を「水平」とみなし、気泡の器の枠と色を緑にする。
+  - **気泡の画面上のオフセット計算は `bubbleOffset()` に切り出した。** CSS の Y 座標は
+    下方向が正だが、`frontBackDeg` は上端側(手前)が下がると負になるため、そのまま
+    使うと気泡が実物と逆方向(低い方)へ動くバグになる。Y だけ符号を反転して補正した
+    (X は CSS の右方向がそのまま正なので反転不要)。ユーザー報告で発覚(2026-08-02)。
 - **検証**: `src/features/level/levelEngine.test.ts`(重力ベクトルからの角度計算、較正の
   差分計算、水平判定のしきい値)、`e2e/level.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
 

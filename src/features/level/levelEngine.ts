@@ -36,3 +36,21 @@ export const LEVEL_THRESHOLD_DEG = 2;
 export function isLevel(tilt: Tilt): boolean {
   return Math.abs(tilt.frontBackDeg) <= LEVEL_THRESHOLD_DEG && Math.abs(tilt.leftRightDeg) <= LEVEL_THRESHOLD_DEG;
 }
+
+/**
+ * 傾きから、画面上の気泡のオフセット(px)を求める。
+ *
+ * 実物の水平器の泡は「高い方」へ寄る。CSS は右方向・下方向が正だが、
+ * `leftRightDeg`(右に傾くと負になる)は CSS の左右の符号とそのまま一致するのに対し、
+ * `frontBackDeg`(手前=上端側に傾くと負になる)は CSS の上下の符号と**逆**になる
+ * (上端が下がる=下端が相対的に高い→泡は画面下側=CSSのY正方向へ寄るべきだが、
+ * `frontBackDeg` 自体は負になるため)。Y だけ符号を反転して補正する。
+ */
+export function bubbleOffset(tilt: Tilt, degRange: number, maxOffsetPx: number): { x: number; y: number } {
+  // `+ 0` は -0 を +0 に正規化するため(`-frontBackDeg` が 0 のとき -0 になり得る)。
+  const clamp = (v: number) => Math.max(-maxOffsetPx, Math.min(maxOffsetPx, v)) + 0;
+  return {
+    x: clamp((tilt.leftRightDeg / degRange) * maxOffsetPx),
+    y: clamp((-tilt.frontBackDeg / degRange) * maxOffsetPx),
+  };
+}

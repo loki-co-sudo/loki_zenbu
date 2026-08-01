@@ -279,12 +279,17 @@
   - [x] `DeviceOrientationEvent`。**iOS は `requestPermission()` をユーザー操作から呼ぶ必要がある**
   - [x] センサー非対応・許可拒否時の説明 UI
   - [x] E2E：許可前の説明画面、`expectMobileFriendly`
+  - [x] ユーザー報告(2026-08-02)「正しい方向を示さない」を受け、`deviceorientationabsolute`
+        が使える環境ではそちらを優先購読するよう変更(ADR-0017)。実機未検証、要フォローアップ。
 
 - [x] **T-504 水平器** `level`
   - [x] `DeviceMotionEvent` で傾きを表示。許可の扱いは T-503 と共通化する
   - [x] E2E：許可前の説明画面
   - [x] センサー未取得(`rawTilt === null`)なのに水平(緑)と表示していたバグを修正。
         CompassPage と同じ「計測中…」パターンに合わせた(advisor レビューで指摘、2026-08-01)
+  - [x] ユーザー報告(2026-08-02)「うまく動作していない」を受けて調査。気泡が前後方向
+        だけ実物と逆に動くバグ(CSSのY座標反転の補正漏れ)を発見・修正し、
+        `bubbleOffset()` として純関数に切り出してテストを追加した(ADR-0017)。
 
 - [x] **(計画外) T-505 IndexedDB ハイドレーション競合の修正**
   - フェーズ5完了報告前の advisor レビューで、`e2e/habit.spec.ts` の間欠的失敗が

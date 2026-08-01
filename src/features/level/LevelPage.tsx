@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { needsExplicitPermission, requestSensorPermission, type SensorEventCtor } from '@/shared/device/motionPermission';
-import { calibrate, isLevel, tiltFromGravity, type Tilt } from './levelEngine';
+import { bubbleOffset, calibrate, isLevel, tiltFromGravity, type Tilt } from './levelEngine';
 import styles from './LevelPage.module.css';
 
 type Status = 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported';
@@ -94,8 +94,7 @@ export default function LevelPage() {
 
   const tilt = rawTilt ? calibrate(rawTilt, baseline) : ZERO_TILT;
   const level = rawTilt !== null && isLevel(tilt);
-  const offsetX = Math.max(-MAX_BUBBLE_OFFSET_PX, Math.min(MAX_BUBBLE_OFFSET_PX, (tilt.leftRightDeg / BUBBLE_DEG_RANGE) * MAX_BUBBLE_OFFSET_PX));
-  const offsetY = Math.max(-MAX_BUBBLE_OFFSET_PX, Math.min(MAX_BUBBLE_OFFSET_PX, (tilt.frontBackDeg / BUBBLE_DEG_RANGE) * MAX_BUBBLE_OFFSET_PX));
+  const { x: offsetX, y: offsetY } = bubbleOffset(tilt, BUBBLE_DEG_RANGE, MAX_BUBBLE_OFFSET_PX);
 
   return (
     <div className={styles.page}>
