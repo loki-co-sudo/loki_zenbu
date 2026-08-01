@@ -110,4 +110,24 @@ test.describe('カレンダー', () => {
 
     await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-dot"]')).toBeVisible();
   });
+
+  test('満月の夜: 今日が満月なら🌕マークが浮かび、発見される(T-710)', async ({ page }) => {
+    // 新月基準日(2000-01-06 18:14 UTC)から正午基準で丸めると、この近似式で
+    // 満月(月齢15)とみなされる日。
+    await page.clock.install({ time: new Date(2000, 0, 22, 12, 0) });
+    await page.goto('/t/calendar');
+
+    await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-moon"]')).toBeVisible();
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('満月の夜', { exact: true })).toBeVisible();
+  });
+
+  test('満月の夜以外は🌕マークが出ない', async ({ page }) => {
+    // 新月そのものの日。
+    await page.clock.install({ time: new Date(2000, 0, 6, 12, 0) });
+    await page.goto('/t/calendar');
+
+    await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-moon"]')).toHaveCount(0);
+  });
 });

@@ -59,6 +59,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'ラグナロク前夜',
     description: '4月1日だけ、アプリ名とテーマカラーが「変身」と同じ姿になる。',
   },
+  {
+    id: 'full-moon',
+    name: '満月の夜',
+    description: 'カレンダーで満月の夜に🌕マークが浮かぶ。化けやすい夜、という言い伝え。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

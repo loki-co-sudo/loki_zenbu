@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import { isFullMoon } from '@/shared/secrets/fullMoon';
 import { CalendarDaySheet } from './CalendarDaySheet';
 import {
   dateKeyOf,
@@ -22,16 +24,29 @@ function addMonths(year: number, month: number, delta: number): { year: number; 
   return { year: Math.floor(total / 12), month: (total % 12) + 1 };
 }
 
-function formatDateLabel(dateStr: string): string {
+function dateOf(dateStr: string): Date {
   const [y, m, d] = dateStr.split('-').map(Number);
-  const date = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-  return `${y}年${m}月${d}日(${WEEKDAY_JA[date.getDay()]})`;
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
+}
+
+function formatDateLabel(dateStr: string): string {
+  const date = dateOf(dateStr);
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日(${WEEKDAY_JA[date.getDay()]})`;
 }
 
 export default function CalendarPage() {
   const { settings, events, add, update, remove } = useCalendar();
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => dateKeyOf(today), [today]);
+
+  const fullMoonEnabled = useSecrets((s) => s.isSecretEnabled('full-moon'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  // グリッド上の🌕マーク(dateOf() で正午基準に判定する)と食い違わないよう、
+  // 発見判定も同じく「今日を正午基準にした瞬間」で揃える(現在時刻そのものを
+  // 使うと、日をまたぐ瞬間の前後で丸め方向がズレてマークと発見が食い違いうる)。
+  useEffect(() => {
+    if (fullMoonEnabled && isFullMoon(dateOf(todayKey))) discoverSecret('full-moon');
+  }, [fullMoonEnabled, discoverSecret, todayKey]);
 
   const [viewed, setViewed] = useState({ year: today.getFullYear(), month: today.getMonth() + 1 });
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -102,6 +117,7 @@ export default function CalendarPage() {
           const holidayName = holidays.get(cell.date);
           const hasEvents = eventDates.has(cell.date);
           const day = Number(cell.date.slice(-2));
+          const fullMoonNight = fullMoonEnabled && isFullMoon(dateOf(cell.date));
           return (
             <button
               key={cell.date}
@@ -113,6 +129,11 @@ export default function CalendarPage() {
               data-date={cell.date}
               data-today={isToday || undefined}
             >
+              {fullMoonNight ? (
+                <span className={styles.moon} aria-hidden="true" data-testid="calendar-moon">
+                  🌕
+                </span>
+              ) : null}
               <span className={styles.day}>{day}</span>
               {hasEvents ? <span className={styles.dot} data-testid="calendar-dot" /> : null}
             </button>
