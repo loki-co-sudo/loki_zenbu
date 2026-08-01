@@ -28,8 +28,14 @@ const committedAtKey = (name: string): string => `${name}:committed-at`;
  * （途中の書き込みをそこでもう一度呼んでも、同じ非同期の競合が起きるだけ）。
  * そこで、同期的に書ける localStorage を「最後の砦」として使う（ADR-0015）。
  *
- * - IndexedDB への書き込みが成功するたびに `committed-at` の時刻を更新する。
- * - ページが隠れる/破棄される直前に、その時点の状態を `fallback` として控える。
+ * - IndexedDB への書き込みが成功するたびに `committed-at` の時刻を更新し、`dirty` を戻す。
+ * - ハイドレーション完了**後**の状態変更だけを `dirty` として追跡する
+ *   （`fallbackSources` への登録自体を `onRehydrateStorage` の後まで遅らせる。
+ *   ハイドレーション前のデフォルト値を「新しい変更」として保存すると、
+ *   まだ何も読み込んでいないのに IndexedDB の実データを消してしまう事故になるため。
+ *   2026-08-02、advisor レビューで発覚・修正）。
+ * - ページが隠れる/破棄される直前、`dirty` なストアだけその時点の状態を
+ *   `fallback` として控える。
  * - 次回起動時、IndexedDB からの復元が終わった直後に
  *   「fallback の方が committed-at より新しい」ときだけ fallback を状態に反映する
  *   （`applyFallback`）。同じか古ければ何もしない
@@ -37,11 +43,12 @@ const committedAtKey = (name: string): string => `${name}:committed-at`;
  *   反映されると通常の保存経路に乗って IndexedDB にも書き戻るため、
  *   フラグは一度使ったら消してよい。
  */
-type FallbackSource = { name: string; getFallbackState: () => unknown };
+type FallbackSource = { name: string; getFallbackState: () => unknown; dirty: boolean };
 const fallbackSources: FallbackSource[] = [];
 
 function flushFallbacks(): void {
   for (const source of fallbackSources) {
+    if (!source.dirty) continue;
     try {
       const snapshot = { savedAt: Date.now(), state: source.getFallbackState() };
       localStorage.setItem(fallbackKey(source.name), JSON.stringify(snapshot));
@@ -83,6 +90,10 @@ const idbStorage = createJSONStorage(() => ({
     } catch {
       // 確認スタンプが残せなくても、次回起動時に fallback を再適用するだけで致命的ではない。
     }
+    // 無事コミットできたので、次の pagehide でこのストアをもう保存し直さなくてよい。
+    for (const source of fallbackSources) {
+      if (source.name === name) source.dirty = false;
+    }
   },
   removeItem: async (name: string) => {
     await del(name);
@@ -122,10 +133,6 @@ export function persisted<T>(
 
   const wrappedInitializer: StateCreator<T, [], []> = (setState, getState, api) => {
     storeApi = api;
-    fallbackSources.push({
-      name,
-      getFallbackState: () => (options.partialize ? options.partialize(api.getState()) : api.getState()),
-    });
     return initializer(setState, getState, api);
   };
 
@@ -136,7 +143,20 @@ export function persisted<T>(
     ...(options.migrate ? { migrate: options.migrate } : {}),
     ...(options.partialize ? { partialize: options.partialize } : {}),
     onRehydrateStorage: () => () => {
-      if (storeApi) applyFallback(name, storeApi);
+      if (!storeApi) return;
+      const api = storeApi;
+      const source: FallbackSource = {
+        name,
+        getFallbackState: () => (options.partialize ? options.partialize(api.getState()) : api.getState()),
+        dirty: false,
+      };
+      // ハイドレーションが終わった**後**の変更だけを dirty として追跡する
+      // （fallback の再適用が起点でも、以後の pagehide で守れるよう dirty のままにする）。
+      api.subscribe(() => {
+        source.dirty = true;
+      });
+      fallbackSources.push(source);
+      applyFallback(name, api);
     },
   } as PersistOptions<T, unknown>;
 
@@ -203,6 +223,15 @@ export async function importAll(data: Record<string, unknown>): Promise<void> {
   for (const [k, v] of Object.entries(data)) {
     if (!k.startsWith(STORAGE_PREFIX)) continue;
     await set(k, JSON.stringify(v));
+    // idb-keyval を直接呼んでいるため idbStorage.setItem の committed-at 更新を経由しない。
+    // 古い fallback が残っていると、リロード後にそれが「新しい」と誤判定されて
+    // 今まさに書き込んだインポート内容を上書きしてしまうため、ここで明示的に処理する。
+    try {
+      localStorage.removeItem(fallbackKey(k));
+      localStorage.setItem(committedAtKey(k), String(Date.now()));
+    } catch {
+      // ベストエフォート。失敗してもインポート自体は成功している。
+    }
   }
 }
 

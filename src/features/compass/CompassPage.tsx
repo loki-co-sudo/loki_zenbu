@@ -25,9 +25,13 @@ export default function CompassPage() {
   }, []);
 
   const startListening = () => {
+    let received = false;
     const handler = (e: DeviceOrientationEvent) => {
       const h = headingFromEvent(e);
-      if (h !== null) setHeading(h);
+      if (h !== null) {
+        received = true;
+        setHeading(h);
+      }
     };
     listenerRef.current = handler;
     // 通常の `deviceorientation` の `alpha` は「起動時の向き」を基準にした相対値の
@@ -36,8 +40,17 @@ export default function CompassPage() {
     // (`alpha` が磁北基準であることが保証される)。iOS は `deviceorientationabsolute`
     // が無いが、`webkitCompassHeading`(`compassEngine.ts` 側で優先利用)で
     // 元から磁北基準の値が取れるため、`deviceorientation` のままでよい。
-    const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
-    window.addEventListener(eventName, handler as EventListener);
+    const preferAbsolute = 'ondeviceorientationabsolute' in window;
+    window.addEventListener(preferAbsolute ? 'deviceorientationabsolute' : 'deviceorientation', handler as EventListener);
+    if (preferAbsolute) {
+      // `deviceorientationabsolute` はプロパティとして生えていても、磁気センサーが無い
+      // 機種では一度も発火しないことがある。「動かないのに動くように見える」
+      // (CLAUDE.md フェーズ5)を避けるため、一定時間たっても計測できていなければ
+      // 通常の `deviceorientation` にもフォールバックする。
+      window.setTimeout(() => {
+        if (!received) window.addEventListener('deviceorientation', handler as EventListener);
+      }, 2000);
+    }
   };
 
   const handleEnable = async () => {
