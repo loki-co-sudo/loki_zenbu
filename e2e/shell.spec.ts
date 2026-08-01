@@ -58,6 +58,49 @@ test.describe('アプリの土台', () => {
     await expect(page.getByText('このツールはまだありません')).toBeVisible();
   });
 
+  test('長押しドラッグでツールの並び順を変更でき、リロードしても保たれる(T-602)', async ({ page }) => {
+    await page.goto('/');
+    const grid = page.getByTestId('tool-grid').first();
+
+    const idsBefore = await grid
+      .locator('[data-tool]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
+    expect(idsBefore.length).toBeGreaterThanOrEqual(3);
+
+    const handles = grid.getByTestId('tool-drag-handle');
+    const firstBox = await handles.nth(0).boundingBox();
+    const thirdBox = await handles.nth(2).boundingBox();
+    if (!firstBox || !thirdBox) throw new Error('boundingBox が取れない');
+
+    const startX = firstBox.x + firstBox.width / 2;
+    const startY = firstBox.y + firstBox.height / 2;
+    const endX = thirdBox.x + thirdBox.width / 2;
+    const endY = thirdBox.y + thirdBox.height / 2;
+
+    // グリッドはDOM順で自動配置されるため、ドラッグ中に順序が変わるたびに
+    // 各タイルの画面位置も入れ替わる。中間地点を経由すると経由先で先に
+    // 並べ替わってしまい狙った位置に届かなくなるため、1回のジャンプで
+    // 目的地(3番目のタイルの元の位置)まで直接動かす。
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.waitForTimeout(500); // 長押しのしきい値(400ms)を超えるまで待つ
+    await page.mouse.move(endX, endY);
+    await page.mouse.up();
+
+    const idsAfterDrag = await grid
+      .locator('[data-tool]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
+    expect(idsAfterDrag[2]).toBe(idsBefore[0]);
+    expect(idsAfterDrag).not.toEqual(idsBefore);
+    await expectMobileFriendly(page);
+
+    await page.reload();
+    const idsAfterReload = await grid
+      .locator('[data-tool]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
+    expect(idsAfterReload).toEqual(idsAfterDrag);
+  });
+
   test('ロゴを5回連続タップすると裏メニューが開く(T-701)', async ({ page }) => {
     await page.goto('/');
     const logo = page.getByTestId('home-logo');
