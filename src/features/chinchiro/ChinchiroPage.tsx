@@ -15,7 +15,9 @@ import {
   handRank,
   isEliminated,
   isGameOver,
+  isLokiPlayerName,
   judgeDiceRoll,
+  LOKI_BLESSING_ROLL,
   nextParentIndex,
   rollThreeDice,
   settleRound,
@@ -25,6 +27,7 @@ import {
   type Player,
 } from './chinchiroEngine';
 import { useChinchiroSettings } from './chinchiroStore';
+import { useSecrets } from '@/shared/secrets/secretsStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { Die, randomDiceSpin, type DiceSpin } from '@/shared/ui/Die';
@@ -79,6 +82,8 @@ function buildChildOrder(players: Player[], parentIndex: number): Player[] {
 
 export default function ChinchiroPage() {
   const { settings, updateSettings } = useChinchiroSettings();
+  const isSecretEnabled = useSecrets((s) => s.isSecretEnabled);
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
 
   const [phase, setPhase] = useState<Phase>('setup');
   const [playerCount, setPlayerCount] = useState(3);
@@ -215,7 +220,15 @@ export default function ChinchiroPage() {
     rollLockRef.current = true;
     unlockAudio();
 
-    const dice = rollThreeDice();
+    // ユーザー提案の隠し要素(T-712「ロキの加護」): 名前が「ロキ」のプレイヤーの
+    // 3投目だけは、通常のランダムではなく必ず強い役(ピンゾロ)にする。
+    // 1・2投目は完全に通常通り(役が出れば打ち切りなので、そこで3投目に届かず発動しない)。
+    const isThirdRoll = currentRolls.length === MAX_ROLLS - 1;
+    const lokiBlessing =
+      isThirdRoll && isSecretEnabled('loki-blessing') && isLokiPlayerName(currentPlayer!.name);
+
+    const dice = lokiBlessing ? LOKI_BLESSING_ROLL : rollThreeDice();
+    if (lokiBlessing) discoverSecret('loki-blessing');
     setLastDice(dice);
     setDiceSpins(randomDiceSpins());
     setIsRolling(true);

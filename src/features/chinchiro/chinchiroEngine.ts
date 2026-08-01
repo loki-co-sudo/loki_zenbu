@@ -13,6 +13,21 @@ export function rollThreeDice(): DiceRoll {
   return [roll(), roll(), roll()];
 }
 
+/**
+ * ユーザー提案の隠し要素(T-712、「ロキの加護」): 名前が「ロキ」のプレイヤーの
+ * 3投目に必ず出す強い役(ピンゾロ)。`rollThreeDice()` 自体は変えず、
+ * 画面側(`ChinchiroPage.tsx`)がこの値と差し替えて使う。
+ */
+export const LOKI_BLESSING_ROLL: DiceRoll = [1, 1, 1];
+
+/**
+ * 名前を正規化して「ロキ」と一致するか判定する純関数。
+ * trim・`normalize('NFKC')`(全角/半角の表記ゆれを吸収)・小文字化(念のため)を行う。
+ */
+export function isLokiPlayerName(name: string): boolean {
+  return name.trim().normalize('NFKC').toLowerCase() === 'ロキ'.toLowerCase();
+}
+
 export type Hand =
   | { kind: 'pinzoro' }
   | { kind: 'arashi'; number: number }

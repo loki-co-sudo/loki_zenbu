@@ -69,6 +69,11 @@ export const SECRETS: SecretDefinition[] = [
     name: '悪戯シャッフル',
     description: 'スマホを振ると、数秒間だけホームのツールカードの色が入れ替わる。',
   },
+  {
+    id: 'loki-blessing',
+    name: 'ロキの加護',
+    description: 'チンチロで名前を「ロキ」にすると、3投目に必ずピンゾロが出る。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

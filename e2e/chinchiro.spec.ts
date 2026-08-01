@@ -73,4 +73,33 @@ test.describe('チンチロ', () => {
     await toggle.click();
     await expect(toggle).toHaveText('🔇 消音中');
   });
+
+  test('ロキの加護: 名前が「ロキ」だと3投目に必ずピンゾロが出る(T-712)', async ({ page }) => {
+    // 1・2投目は役の出ない出目(1,2,4)に固定する。ロキの加護は3投目にしか
+    // 発動しないため、そこに届かせる必要がある。3投目自体は Math.random を
+    // 使わずに強制上書きされるので、スタブはこの2回ぶんで足りる。
+    await page.evaluate(() => {
+      const seq = [0, 0.2, 0.55];
+      let i = 0;
+      Math.random = () => seq[i++ % seq.length] ?? 0;
+    });
+
+    await page.getByLabel('人数を減らす').click(); // 2人にする
+    await page.getByTestId('chinchiro-name-0').fill('ロキ');
+    await page.getByTestId('chinchiro-name-1').fill('じろう');
+    await page.getByTestId('chinchiro-start').click();
+
+    await expect(page.getByTestId('chinchiro-handoff-name')).toContainText('ロキ');
+    await page.getByTestId('chinchiro-handoff-ready').click();
+
+    for (let i = 0; i < 3; i++) {
+      await page.getByTestId('chinchiro-bowl').click();
+      await page.waitForTimeout(100);
+    }
+
+    await expect(page.getByTestId('chinchiro-turn-hand')).toHaveText('ピンゾロ');
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('ロキの加護', { exact: true })).toBeVisible();
+  });
 });

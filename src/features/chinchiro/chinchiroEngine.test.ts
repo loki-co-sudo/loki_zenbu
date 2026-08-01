@@ -5,7 +5,9 @@ import {
   compareHands,
   isEliminated,
   isGameOver,
+  isLokiPlayerName,
   judgeDiceRoll,
+  LOKI_BLESSING_ROLL,
   nextParentIndex,
   resolveTurn,
   rollThreeDice,
@@ -213,5 +215,31 @@ describe('脱落と終了判定', () => {
   it('1周しても生存者が現在の親しかいなければ同じ位置を返す', () => {
     const players = [mk('a', 10), mk('b', 0), mk('c', 0)];
     expect(nextParentIndex(players, 0)).toBe(0);
+  });
+});
+
+describe('isLokiPlayerName: 「ロキ」の名前判定(T-712)', () => {
+  it('完全一致すれば true', () => {
+    expect(isLokiPlayerName('ロキ')).toBe(true);
+  });
+
+  it('前後の空白は無視する', () => {
+    expect(isLokiPlayerName('  ロキ  ')).toBe(true);
+  });
+
+  it('半角カナは全角に正規化して一致させる', () => {
+    expect(isLokiPlayerName('ﾛｷ')).toBe(true);
+  });
+
+  it('別の名前は false', () => {
+    expect(isLokiPlayerName('プレイヤー1')).toBe(false);
+    expect(isLokiPlayerName('ろき')).toBe(false); // ひらがなは対象外
+    expect(isLokiPlayerName('')).toBe(false);
+  });
+});
+
+describe('LOKI_BLESSING_ROLL: 「ロキの加護」の強制ロール(T-712)', () => {
+  it('必ずピンゾロになる出目である', () => {
+    expect(judgeDiceRoll(LOKI_BLESSING_ROLL)).toEqual({ kind: 'pinzoro' });
   });
 });
