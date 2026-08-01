@@ -72,4 +72,13 @@ test.describe('メモ', () => {
 
     await expect(page.getByTestId('memo-card').getByText('書き換えた内容')).toBeVisible();
   });
+
+  test('暴言モード: 空状態を長押しすると毒舌な一言が数秒だけ表示される(T-708)', async ({ page }) => {
+    await page.getByTestId('memo-empty-state').click({ delay: 700 });
+
+    await expect(page.getByText('メモはまだありません')).toHaveCount(0);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('暴言モード', { exact: true })).toBeVisible();
+  });
 });

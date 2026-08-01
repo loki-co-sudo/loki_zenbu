@@ -4,6 +4,9 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { searchMemos, sortByUpdated, titleOf, useMemos } from './memoStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import { useLongPress } from '@/shared/secrets/useLongPress';
+import { LOKASENNA_DURATION_MS, randomLokasennaLine } from '@/shared/secrets/lokasenna';
 import styles from './MemoPage.module.css';
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -25,14 +28,27 @@ export default function MemoPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lokasennaLine, setLokasennaLine] = useState<string | null>(null);
+  const lokasennaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (lokasennaTimerRef.current) clearTimeout(lokasennaTimerRef.current);
     };
   }, []);
 
   const hydrated = useHydrated(useMemos);
+  const lokasennaEnabled = useSecrets((s) => s.isSecretEnabled('lokasenna'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  const emptyStateLongPress = useLongPress(() => {
+    if (!lokasennaEnabled) return;
+    if (lokasennaTimerRef.current) clearTimeout(lokasennaTimerRef.current);
+    setLokasennaLine(randomLokasennaLine());
+    discoverSecret('lokasenna');
+    lokasennaTimerRef.current = setTimeout(() => setLokasennaLine(null), LOKASENNA_DURATION_MS);
+  });
+
   if (!hydrated) return <HydrationPending />;
 
   const openEditor = (id: string, body: string) => {
@@ -145,7 +161,13 @@ export default function MemoPage() {
       </div>
 
       {items.length === 0 ? (
-        <EmptyState icon="📝" title="メモはまだありません" hint="「+ 新規」から書き始められます。" />
+        <div {...emptyStateLongPress} data-testid="memo-empty-state">
+          {lokasennaLine ? (
+            <EmptyState icon="📝" title={lokasennaLine} />
+          ) : (
+            <EmptyState icon="📝" title="メモはまだありません" hint="「+ 新規」から書き始められます。" />
+          )}
+        </div>
       ) : visible.length === 0 ? (
         <EmptyState icon="🔍" title="見つかりません" hint="検索語を変えてみてください。" />
       ) : (

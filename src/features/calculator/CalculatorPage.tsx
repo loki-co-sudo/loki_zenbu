@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import { useLongPress } from '@/shared/secrets/useLongPress';
+import { LOKASENNA_DURATION_MS, randomLokasennaLine } from '@/shared/secrets/lokasenna';
 import {
   appendDigit,
   appendDot,
@@ -33,8 +36,21 @@ const INITIAL: CalcState = { expr: '', error: false, justEvaluated: false };
 export default function CalculatorPage() {
   const [calc, setCalc] = useState<CalcState>(INITIAL);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [lokasennaLine, setLokasennaLine] = useState<string | null>(null);
+  const lokasennaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { history, add, clear } = useCalculator();
   const hydrated = useHydrated(useCalculator);
+
+  const lokasennaEnabled = useSecrets((s) => s.isSecretEnabled('lokasenna'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  const acLongPress = useLongPress(() => {
+    if (!lokasennaEnabled) return;
+    if (lokasennaTimerRef.current) clearTimeout(lokasennaTimerRef.current);
+    setLokasennaLine(randomLokasennaLine());
+    discoverSecret('lokasenna');
+    lokasennaTimerRef.current = setTimeout(() => setLokasennaLine(null), LOKASENNA_DURATION_MS);
+  });
+
   if (!hydrated) return <HydrationPending />;
 
   const press = (fn: () => void) => {
@@ -90,7 +106,7 @@ export default function CalculatorPage() {
     setHistoryOpen(false);
   };
 
-  const display = calc.error ? 'エラー' : calc.expr === '' ? '0' : calc.expr;
+  const display = lokasennaLine ?? (calc.error ? 'エラー' : calc.expr === '' ? '0' : calc.expr);
 
   return (
     <div className={styles.page}>
@@ -110,7 +126,7 @@ export default function CalculatorPage() {
       </div>
 
       <div className={styles.keypad}>
-        <Button className={styles.key} onClick={onClear} data-testid="calculator-key-ac">
+        <Button className={styles.key} onClick={onClear} data-testid="calculator-key-ac" {...acLongPress}>
           AC
         </Button>
         <Button className={styles.key} onClick={onSign} aria-label="符号切り替え">

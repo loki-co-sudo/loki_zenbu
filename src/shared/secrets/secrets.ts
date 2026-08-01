@@ -49,6 +49,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'スレイプニル',
     description: 'サイコロ(1個振り)で同じ目が8回連続で出ると、八本脚の馬が駆け抜ける。',
   },
+  {
+    id: 'lokasenna',
+    name: '暴言モード',
+    description: '電卓の「AC」やメモの空状態を長押しすると、数秒だけ毒舌な一言に切り替わる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

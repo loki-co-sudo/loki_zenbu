@@ -71,4 +71,13 @@ test.describe('電卓', () => {
 
     await expect(page.getByTestId('calculator-display')).toHaveText('12');
   });
+
+  test('暴言モード: ACを長押しすると毒舌な一言が数秒だけ表示される(T-708)', async ({ page }) => {
+    await page.getByTestId('calculator-key-ac').click({ delay: 700 });
+
+    await expect(page.getByTestId('calculator-display')).not.toHaveText('0');
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('暴言モード', { exact: true })).toBeVisible();
+  });
 });

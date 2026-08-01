@@ -8,6 +8,7 @@ import { SECRETS, buildSecretEntries } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
+import { useLongPress } from '@/shared/secrets/useLongPress';
 import styles from './SettingsPage.module.css';
 import home from './HomePage.module.css';
 
@@ -41,21 +42,11 @@ export function SettingsPage() {
   const discoverSecret = useSecrets((s) => s.discoverSecret);
   const transformEnabled = useSecrets((s) => s.isSecretEnabled('transform'));
   const activateTransform = useTransformMode((s) => s.activate);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleAppearanceTitlePress = () => {
+  const appearanceTitleLongPress = useLongPress(() => {
     if (!transformEnabled) return;
-    longPressTimerRef.current = setTimeout(() => {
-      activateTransform(TRANSFORM_DURATION_MS);
-      discoverSecret('transform');
-    }, TRANSFORM_LONG_PRESS_MS);
-  };
-  const cancelAppearanceTitlePress = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  };
+    activateTransform(TRANSFORM_DURATION_MS);
+    discoverSecret('transform');
+  }, TRANSFORM_LONG_PRESS_MS);
 
   const darkModeTapEnabled = useSecrets((s) => s.isSecretEnabled('dark-mode-tap'));
   const darkModeTapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
@@ -110,13 +101,7 @@ export function SettingsPage() {
       <h1 className={home.logo}>設定</h1>
 
       <Card>
-        <h2
-          className={styles.groupTitle}
-          onPointerDown={handleAppearanceTitlePress}
-          onPointerUp={cancelAppearanceTitlePress}
-          onPointerLeave={cancelAppearanceTitlePress}
-          data-testid="appearance-title"
-        >
+        <h2 className={styles.groupTitle} {...appearanceTitleLongPress} data-testid="appearance-title">
           外観
         </h2>
         {themeHydrated ? (
