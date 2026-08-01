@@ -1,0 +1,483 @@
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { Button } from '@/shared/ui/Button';
+import {
+  playDiceClick,
+  playHandConfirm,
+  playLoseSound,
+  playPinzoroFanfare,
+  unlockAudio,
+  vibrate,
+} from '@/shared/audio/sound';
+import {
+  MAX_ROLLS,
+  activePlayers,
+  applySettlement,
+  handRank,
+  isEliminated,
+  isGameOver,
+  judgeDiceRoll,
+  nextParentIndex,
+  rollThreeDice,
+  settleRound,
+  type ChildSettlement,
+  type DiceRoll,
+  type Hand,
+  type Player,
+} from './chinchiroEngine';
+import { useChinchiroSettings } from './chinchiroStore';
+import styles from './ChinchiroPage.module.css';
+
+type Phase = 'setup' | 'handoff' | 'rolling' | 'turn-result' | 'round-result' | 'game-over';
+
+const ROLL_ANIMATION_MS = 900;
+const SWIPE_DOWN_THRESHOLD_PX = 40;
+const DICE_GLYPH = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function handLabel(hand: Hand): string {
+  switch (hand.kind) {
+    case 'pinzoro':
+      return 'ピンゾロ';
+    case 'arashi':
+      return `アラシ(${hand.number})`;
+    case 'shigoro':
+      return 'シゴロ';
+    case 'me':
+      return `出目${hand.number}`;
+    case 'hifumi':
+      return 'ヒフミ';
+    case 'menashi':
+      return '目なし';
+  }
+}
+
+function buildChildOrder(players: Player[], parentIndex: number): Player[] {
+  const n = players.length;
+  const order: Player[] = [];
+  for (let step = 1; step <= n; step++) {
+    const idx = (parentIndex + step) % n;
+    const p = players[idx]!;
+    if (idx !== parentIndex && !isEliminated(p)) order.push(p);
+  }
+  return order;
+}
+
+export default function ChinchiroPage() {
+  const { settings, updateSettings } = useChinchiroSettings();
+
+  const [phase, setPhase] = useState<Phase>('setup');
+  const [playerCount, setPlayerCount] = useState(3);
+  const [names, setNames] = useState<string[]>(
+    Array.from({ length: 6 }, (_, i) => `プレイヤー${i + 1}`),
+  );
+
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [parentIndex, setParentIndex] = useState(0);
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [turnQueue, setTurnQueue] = useState<Player[]>([]);
+  const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
+  const [currentRolls, setCurrentRolls] = useState<DiceRoll[]>([]);
+  const [lastDice, setLastDice] = useState<DiceRoll | null>(null);
+  const [isRolling, setIsRolling] = useState(false);
+  const [turnHand, setTurnHand] = useState<Hand | null>(null);
+  const [turnResults, setTurnResults] = useState<{ playerId: string; hand: Hand }[]>([]);
+  const [roundSettlement, setRoundSettlement] = useState<{
+    childSettlements: ChildSettlement[];
+    parentDelta: number;
+  } | null>(null);
+
+  const rollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rollLockRef = useRef(false);
+  const touchStartYRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (rollTimeoutRef.current) clearTimeout(rollTimeoutRef.current);
+    },
+    [],
+  );
+
+  const handlePlayerCountChange = (delta: number) => {
+    setPlayerCount((prev) => Math.min(6, Math.max(2, prev + delta)));
+  };
+
+  const handleNameChange = (index: number, value: string) => {
+    setNames((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const beginRound = (roundPlayers: Player[], parentIdx: number) => {
+    const parent = roundPlayers[parentIdx]!;
+    setTurnQueue(buildChildOrder(roundPlayers, parentIdx));
+    setCurrentPlayer(parent);
+    setCurrentRolls([]);
+    setLastDice(null);
+    setTurnHand(null);
+    setTurnResults([]);
+    setRoundSettlement(null);
+    setPhase('handoff');
+  };
+
+  const handleStartGame = () => {
+    const initialPlayers: Player[] = names.slice(0, playerCount).map((name, i) => ({
+      id: `p${i}`,
+      name: name.trim() || `プレイヤー${i + 1}`,
+      score: settings.startingScore,
+    }));
+    setPlayers(initialPlayers);
+    setParentIndex(0);
+    setRoundNumber(1);
+    beginRound(initialPlayers, 0);
+  };
+
+  const handleHandoffReady = () => {
+    unlockAudio();
+    rollLockRef.current = false;
+    setPhase('rolling');
+  };
+
+  const finishRoll = (dice: DiceRoll) => {
+    setIsRolling(false);
+    const nextRolls = [...currentRolls, dice];
+    setCurrentRolls(nextRolls);
+    const judged = judgeDiceRoll(dice);
+    const isFinal = judged !== null || nextRolls.length >= MAX_ROLLS;
+
+    if (!isFinal) {
+      rollLockRef.current = false;
+      return;
+    }
+
+    const hand = judged ?? { kind: 'menashi' as const };
+    setTurnHand(hand);
+    setTurnResults((prev) => [...prev, { playerId: currentPlayer!.id, hand }]);
+
+    if (!settings.muted) {
+      if (hand.kind === 'pinzoro') playPinzoroFanfare();
+      else if (hand.kind === 'hifumi' || hand.kind === 'menashi') playLoseSound();
+      else playHandConfirm(Math.min(1, handRank(hand) / 900));
+    }
+    vibrate(hand.kind === 'pinzoro' ? [30, 40, 30, 40, 60] : hand.kind === 'hifumi' || hand.kind === 'menashi' ? 80 : 40);
+
+    setPhase('turn-result');
+  };
+
+  const handleRoll = () => {
+    if (phase !== 'rolling' || rollLockRef.current || currentRolls.length >= MAX_ROLLS) return;
+    rollLockRef.current = true;
+    unlockAudio();
+
+    const dice = rollThreeDice();
+    setLastDice(dice);
+    setIsRolling(true);
+
+    const reduced = prefersReducedMotion();
+    if (!settings.muted) {
+      playDiceClick();
+      if (!reduced) {
+        setTimeout(() => playDiceClick(), 250);
+        setTimeout(() => playDiceClick(), 500);
+      }
+    }
+
+    const animMs = reduced ? 0 : ROLL_ANIMATION_MS;
+    rollTimeoutRef.current = setTimeout(() => finishRoll(dice), animMs);
+  };
+
+  const handleTouchStart = (e: TouchEvent) => {
+    touchStartYRef.current = e.touches[0]?.clientY ?? null;
+  };
+  const handleTouchEnd = (e: TouchEvent) => {
+    const startY = touchStartYRef.current;
+    touchStartYRef.current = null;
+    const endY = e.changedTouches[0]?.clientY;
+    if (startY === null || endY === undefined) return;
+    if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) handleRoll();
+  };
+
+  const handleTurnResultNext = () => {
+    if (turnQueue.length > 0) {
+      const [next, ...rest] = turnQueue;
+      setTurnQueue(rest);
+      setCurrentPlayer(next!);
+      setCurrentRolls([]);
+      setLastDice(null);
+      setTurnHand(null);
+      setPhase('handoff');
+      return;
+    }
+
+    const parent = players[parentIndex]!;
+    const parentResult = turnResults.find((r) => r.playerId === parent.id)!.hand;
+    const childOutcomes = turnResults
+      .filter((r) => r.playerId !== parent.id)
+      .map((r) => ({ childId: r.playerId, hand: r.hand }));
+    const settlement = settleRound(parentResult, childOutcomes, settings.bet);
+    const updatedPlayers = applySettlement(players, parent.id, settlement.childSettlements, settlement.parentDelta);
+    setPlayers(updatedPlayers);
+    setRoundSettlement(settlement);
+    setPhase('round-result');
+  };
+
+  const handleRoundResultNext = () => {
+    if (isGameOver(players)) {
+      setPhase('game-over');
+      return;
+    }
+    const nextIdx = nextParentIndex(players, parentIndex);
+    setParentIndex(nextIdx);
+    setRoundNumber((n) => n + 1);
+    beginRound(players, nextIdx);
+  };
+
+  const handleRestart = () => {
+    setPlayers([]);
+    setPhase('setup');
+  };
+
+  if (phase === 'setup') {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <p className={styles.sectionLabel}>人数</p>
+          <div className={styles.stepper}>
+            <button
+              type="button"
+              className={styles.stepperButton}
+              onClick={() => handlePlayerCountChange(-1)}
+              aria-label="人数を減らす"
+              disabled={playerCount <= 2}
+            >
+              −
+            </button>
+            <span className={styles.stepperValue} data-testid="chinchiro-player-count">
+              {playerCount}人
+            </span>
+            <button
+              type="button"
+              className={styles.stepperButton}
+              onClick={() => handlePlayerCountChange(1)}
+              aria-label="人数を増やす"
+              disabled={playerCount >= 6}
+            >
+              +
+            </button>
+          </div>
+
+          <p className={styles.sectionLabel}>名前</p>
+          <div className={styles.nameList}>
+            {names.slice(0, playerCount).map((name, i) => (
+              <input
+                key={i}
+                type="text"
+                className={styles.nameInput}
+                value={name}
+                onChange={(e) => handleNameChange(i, e.target.value)}
+                placeholder={`プレイヤー${i + 1}`}
+                data-testid={`chinchiro-name-${i}`}
+              />
+            ))}
+          </div>
+
+          <p className={styles.sectionLabel}>設定</p>
+          <div className={styles.settingsRow}>
+            <label className={styles.settingsField}>
+              <span>持ち点</span>
+              <input
+                type="number"
+                className={styles.numberInput}
+                value={settings.startingScore}
+                min={10}
+                step={10}
+                onChange={(e) => updateSettings({ startingScore: Math.max(10, Number(e.target.value) || 0) })}
+                data-testid="chinchiro-starting-score"
+              />
+            </label>
+            <label className={styles.settingsField}>
+              <span>掛け金</span>
+              <input
+                type="number"
+                className={styles.numberInput}
+                value={settings.bet}
+                min={1}
+                step={1}
+                onChange={(e) => updateSettings({ bet: Math.max(1, Number(e.target.value) || 0) })}
+                data-testid="chinchiro-bet"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className={styles.muteToggle}
+            aria-pressed={settings.muted}
+            onClick={() => updateSettings({ muted: !settings.muted })}
+            data-testid="chinchiro-mute-toggle"
+          >
+            {settings.muted ? '🔇 消音中' : '🔊 音を鳴らす'}
+          </button>
+
+          <Button variant="primary" block onClick={handleStartGame} data-testid="chinchiro-start">
+            はじめる
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'handoff' && currentPlayer) {
+    const isParentTurn = currentPlayer.id === players[parentIndex]?.id;
+    return (
+      <div className={styles.page}>
+        <div className={styles.handoffCard}>
+          <p className={styles.roundLabel}>ラウンド {roundNumber}</p>
+          <p className={styles.handoffName} data-testid="chinchiro-handoff-name">
+            {currentPlayer.name} さんの番
+          </p>
+          <p className={styles.handoffRole}>{isParentTurn ? '親' : '子'}</p>
+          <p className={styles.handoffHint}>他の人に出目が見えないように端末を渡してください。</p>
+          <Button variant="primary" block onClick={handleHandoffReady} data-testid="chinchiro-handoff-ready">
+            ふりはじめる
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'rolling' && currentPlayer) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.roundLabel}>
+          {currentPlayer.name} さん・{currentRolls.length}/{MAX_ROLLS}投目
+        </p>
+        <button
+          type="button"
+          className={styles.bowl}
+          onClick={handleRoll}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          data-testid="chinchiro-bowl"
+        >
+          <div className={styles.diceRow}>
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={`${styles.die} ${isRolling ? styles.dieRolling : ''}`}
+                style={{ animationDelay: `${i * 80}ms` }}
+              >
+                {lastDice ? DICE_GLYPH[lastDice[i]!] : '🎲'}
+              </span>
+            ))}
+          </div>
+          <p className={styles.bowlHint}>タップ、または下にスワイプで振る</p>
+        </button>
+        {currentRolls.length > 0 ? (
+          <p className={styles.rollHistory} data-testid="chinchiro-roll-history">
+            これまで: {currentRolls.map((r) => `[${r.join(',')}] 役なし`).join(' → ')}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (phase === 'turn-result' && currentPlayer && turnHand) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <p className={styles.roundLabel}>{currentPlayer.name} さん</p>
+          <div className={styles.diceRow}>
+            {lastDice?.map((v, i) => (
+              <span key={i} className={styles.die}>
+                {DICE_GLYPH[v]}
+              </span>
+            ))}
+          </div>
+          <p
+            className={`${styles.handResult} ${turnHand.kind === 'pinzoro' ? styles.handPinzoro : ''}`}
+            data-testid="chinchiro-turn-hand"
+          >
+            {handLabel(turnHand)}
+          </p>
+          <Button variant="primary" block onClick={handleTurnResultNext} data-testid="chinchiro-turn-next">
+            つぎへ
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'round-result' && roundSettlement) {
+    const parent = players.find((_, i) => i === parentIndex)!;
+    const parentHand = turnResults.find((r) => r.playerId === parent.id)?.hand;
+    return (
+      <div className={styles.page}>
+        <div className={styles.card} data-testid="chinchiro-round-result">
+          <p className={styles.sectionLabel}>ラウンド{roundNumber} 精算</p>
+          <p className={styles.parentLine}>
+            親: {parent.name}({parentHand ? handLabel(parentHand) : ''})
+          </p>
+          <ul className={styles.settlementList}>
+            {roundSettlement.childSettlements.map((s) => {
+              const child = players.find((p) => p.id === s.childId)!;
+              const hand = turnResults.find((r) => r.playerId === s.childId)?.hand;
+              return (
+                <li key={s.childId} className={styles.settlementRow}>
+                  <span>
+                    {child.name}({hand ? handLabel(hand) : ''})
+                  </span>
+                  <span className={s.delta > 0 ? styles.deltaPlus : s.delta < 0 ? styles.deltaMinus : ''}>
+                    {s.delta > 0 ? `+${s.delta}` : s.delta}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={styles.sectionLabel}>持ち点</p>
+          <ul className={styles.scoreList}>
+            {players.map((p) => (
+              <li key={p.id} className={styles.scoreRow}>
+                <span>{p.name}</span>
+                <span>{isEliminated(p) ? '脱落' : `${p.score}点`}</span>
+              </li>
+            ))}
+          </ul>
+          <Button variant="primary" block onClick={handleRoundResultNext} data-testid="chinchiro-round-next">
+            {isGameOver(players) ? '結果を見る' : 'つぎのラウンドへ'}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'game-over') {
+    const winner = activePlayers(players)[0];
+    return (
+      <div className={styles.page}>
+        <div className={styles.card} data-testid="chinchiro-game-over">
+          <p className={styles.sectionLabel}>おわり</p>
+          <p className={styles.winnerName}>{winner ? `${winner.name} の勝ち！` : ''}</p>
+          <ul className={styles.scoreList}>
+            {[...players]
+              .sort((a, b) => b.score - a.score)
+              .map((p) => (
+                <li key={p.id} className={styles.scoreRow}>
+                  <span>{p.name}</span>
+                  <span>{isEliminated(p) ? '脱落' : `${p.score}点`}</span>
+                </li>
+              ))}
+          </ul>
+          <Button variant="primary" block onClick={handleRestart} data-testid="chinchiro-restart">
+            もう一度
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}

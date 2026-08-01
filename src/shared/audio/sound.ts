@@ -67,6 +67,59 @@ export function playTick(): void {
   scheduleBeep(ctx, ctx.currentTime, { freq: 660, durationSec: 0.05, volume: 0.12 });
 }
 
+/** サイコロ同士がぶつかる「カチッ」音。ノイズバースト + ハイパス + 急な減衰。 */
+export function playDiceClick(): void {
+  if (!ctx || ctx.state !== 'running') return;
+  const durationSec = 0.05;
+  const bufferSize = Math.floor(ctx.sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 3000;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.25, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + durationSec);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start();
+  noise.stop(ctx.currentTime + durationSec);
+}
+
+/** 役が確定した音。`strength`(0〜1)が高いほどピッチが上がる。 */
+export function playHandConfirm(strength: number): void {
+  if (!ctx || ctx.state !== 'running') return;
+  const freq = 440 + Math.max(0, Math.min(1, strength)) * 440;
+  scheduleBeep(ctx, ctx.currentTime, { freq, durationSec: 0.18, volume: 0.22 });
+}
+
+/** ピンゾロだけの特別な演出音。上昇するアルペジオ。 */
+export function playPinzoroFanfare(): void {
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime;
+  [660, 880, 1108, 1320].forEach((freq, i) => {
+    scheduleBeep(ctx!, start + i * 0.09, { freq, durationSec: 0.16, volume: 0.24 });
+  });
+}
+
+/** 負けの音（ヒフミ・目なし）。下降する短い音。 */
+export function playLoseSound(): void {
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime;
+  scheduleBeep(ctx, start, { freq: 330, durationSec: 0.1, volume: 0.18 });
+  scheduleBeep(ctx, start + 0.09, { freq: 220, durationSec: 0.16, volume: 0.18 });
+}
+
 /**
  * 触覚フィードバック。**iOS Safari は `vibrate` を持たない**ので必ずここを経由する。
  * 音を切っていてもバイブは残す方針（設定で音だけ消せる）。

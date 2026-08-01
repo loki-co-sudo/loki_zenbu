@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectMobileFriendly } from './helpers/mobile';
+
+/** ダイスの目は `Math.random()` なので、役が出るまでロールし直す(最大3回)。 */
+async function rollUntilResult(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    if (await page.getByTestId('chinchiro-turn-hand').isVisible().catch(() => false)) return;
+    await page.getByTestId('chinchiro-bowl').click();
+    await page.waitForTimeout(80);
+  }
+}
+
+async function playHandoffAndRoll(page: Page): Promise<void> {
+  await page.getByTestId('chinchiro-handoff-ready').click();
+  await rollUntilResult(page);
+  await expect(page.getByTestId('chinchiro-turn-hand')).toBeVisible();
+}
+
+test.describe('チンチロ', () => {
+  test.beforeEach(async ({ page }) => {
+    // サイコロの演出(0.9秒)はテストを不安定にするので飛ばす。
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/t/chinchiro');
+  });
+
+  test('人数選択の初期画面が出て、スマホで壊れていない', async ({ page }) => {
+    await expect(page.getByTestId('chinchiro-player-count')).toHaveText('3人');
+    await expect(page.getByTestId('chinchiro-start')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
+  test('人数を2〜6人の範囲で変更できる', async ({ page }) => {
+    const plus = page.getByLabel('人数を増やす');
+    const minus = page.getByLabel('人数を減らす');
+
+    await plus.click();
+    await plus.click();
+    await plus.click();
+    await expect(page.getByTestId('chinchiro-player-count')).toHaveText('6人');
+    await expect(plus).toBeDisabled(); // 上限
+
+    for (let i = 0; i < 4; i++) await minus.click();
+    await expect(page.getByTestId('chinchiro-player-count')).toHaveText('2人');
+    await expect(minus).toBeDisabled(); // 下限
+  });
+
+  test('人数選択→1ラウンド完走→結果表示', async ({ page }) => {
+    await page.getByLabel('人数を減らす').click(); // 2人にする
+    await page.getByTestId('chinchiro-name-0').fill('たろう');
+    await page.getByTestId('chinchiro-name-1').fill('じろう');
+    await page.getByTestId('chinchiro-start').click();
+
+    // 親(たろう)の番
+    await expect(page.getByTestId('chinchiro-handoff-name')).toContainText('たろう');
+    await playHandoffAndRoll(page);
+    await page.getByTestId('chinchiro-turn-next').click();
+
+    // 子(じろう)の番
+    await expect(page.getByTestId('chinchiro-handoff-name')).toContainText('じろう');
+    await playHandoffAndRoll(page);
+    await expectMobileFriendly(page);
+    await page.getByTestId('chinchiro-turn-next').click();
+
+    // ラウンド精算
+    await expect(page.getByTestId('chinchiro-round-result')).toBeVisible();
+    await expect(page.getByTestId('chinchiro-round-next')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
+  test('消音トグルを切り替えられる', async ({ page }) => {
+    const toggle = page.getByTestId('chinchiro-mute-toggle');
+    await expect(toggle).toHaveText('🔊 音を鳴らす');
+    await toggle.click();
+    await expect(toggle).toHaveText('🔇 消音中');
+  });
+});

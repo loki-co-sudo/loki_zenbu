@@ -260,8 +260,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '3つのサイコロで役を競う',
     icon: '🥣',
     category: 'game',
-    status: 'planned',
+    status: 'ready',
     keywords: ['chinchiro', 'ちんちろ', 'サイコロ', '丁半', 'ピンゾロ', 'game'],
+    component: lazy(() => import('./chinchiro/ChinchiroPage')),
   },
 
   // ---- 端末 ----

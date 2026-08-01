@@ -1,0 +1,232 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-4);
+}
+
+.card,
+.handoffCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  background: var(--surface-2);
+  border-radius: var(--r-lg);
+}
+
+.sectionLabel {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+}
+
+.stepperButton {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--r-full);
+  border: none;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-xl);
+  line-height: 1;
+}
+
+.stepperButton:disabled {
+  opacity: 0.4;
+}
+
+.stepperValue {
+  min-width: 4em;
+  text-align: center;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nameList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.nameInput,
+.numberInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.settingsRow {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.settingsField {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.numberInput {
+  width: 100%;
+}
+
+.muteToggle {
+  min-height: var(--tap-min);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.handoffCard {
+  align-items: center;
+  text-align: center;
+  padding: var(--sp-7) var(--sp-5);
+}
+
+.roundLabel {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.handoffName {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.handoffRole {
+  font-size: var(--fs-md);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.handoffHint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.bowl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  aspect-ratio: 1 / 1;
+  border: none;
+  border-radius: var(--r-full);
+  background: radial-gradient(ellipse at center, var(--surface-3), var(--surface-2));
+  touch-action: none;
+}
+
+.diceRow {
+  display: flex;
+  gap: var(--sp-4);
+  perspective: 400px;
+}
+
+.die {
+  font-size: 48px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.dieRolling {
+  animation: chinchiroSpin 0.9s ease-out both;
+}
+
+@keyframes chinchiroSpin {
+  0% {
+    transform: rotate3d(1, 1, 0, 0deg) translateY(-24px);
+    opacity: 0.6;
+  }
+  70% {
+    transform: rotate3d(1, 1, 0, 620deg) translateY(4px);
+  }
+  85% {
+    transform: rotate3d(1, 1, 0, 680deg) translateY(-2px);
+  }
+  100% {
+    transform: rotate3d(1, 1, 0, 720deg) translateY(0);
+    opacity: 1;
+  }
+}
+
+.bowlHint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.rollHistory {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.handResult {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  text-align: center;
+  color: var(--text);
+}
+
+.handPinzoro {
+  color: var(--warn);
+}
+
+.parentLine {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.settlementList,
+.scoreList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.settlementRow,
+.scoreRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.deltaPlus {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.deltaMinus {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.winnerName {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  text-align: center;
+  color: var(--warn);
+}
