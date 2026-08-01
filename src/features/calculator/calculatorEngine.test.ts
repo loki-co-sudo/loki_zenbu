@@ -5,8 +5,10 @@ import {
   appendOperator,
   applyPercent,
   applySign,
+  DIV_ZERO_LINES,
   evaluate,
   formatNumber,
+  randomDivZeroLine,
   tokenize,
 } from './calculatorEngine';
 
@@ -47,12 +49,20 @@ describe('evaluate: 連続演算', () => {
 });
 
 describe('evaluate: ゼロ除算', () => {
-  it('10÷0 はエラー', () => {
-    expect(evaluate('10÷0')).toBe('error');
+  it('10÷0 は他のエラーと区別できる div-zero を返す(T-713)', () => {
+    expect(evaluate('10÷0')).toBe('div-zero');
   });
 
-  it('式の途中のゼロ除算もエラー', () => {
-    expect(evaluate('5+10÷0')).toBe('error');
+  it('式の途中のゼロ除算も div-zero', () => {
+    expect(evaluate('5+10÷0')).toBe('div-zero');
+  });
+});
+
+describe('randomDivZeroLine: ゼロ除算の一言(T-713)', () => {
+  it('文言集の中から1つを返す', () => {
+    for (let i = 0; i < 20; i++) {
+      expect(DIV_ZERO_LINES).toContain(randomDivZeroLine());
+    }
   });
 });
 

@@ -66,9 +66,11 @@ function roundResult(n: number): number {
 
 /**
  * 式を評価する。演算子の優先順位を守る(× ÷ を先に畳み込んでから + − を計算する)。
- * ゼロ除算・空の数値・非有限の結果は `'error'` を返す(呼び出し側で「エラー」表示にする)。
+ * 空の数値・非有限の結果は `'error'` を返す(呼び出し側で「エラー」表示にする)。
+ * **ゼロ除算だけは `'div-zero'`** を返し区別する(T-713、画面側でロキ的な
+ * 一言を添える演出に使う。エラー表示や以降の操作自体は変えない)。
  */
-export function evaluate(expr: string): number | 'error' {
+export function evaluate(expr: string): number | 'error' | 'div-zero' {
   const tokens = tokenize(expr);
   const first = tokens[0];
   if (typeof first !== 'number' || Number.isNaN(first)) return 'error';
@@ -81,7 +83,7 @@ export function evaluate(expr: string): number | 'error' {
     if (Number.isNaN(num)) return 'error';
     if (op === '×' || op === '÷') {
       const prev = stage1[stage1.length - 1] as number;
-      if (op === '÷' && num === 0) return 'error';
+      if (op === '÷' && num === 0) return 'div-zero';
       stage1[stage1.length - 1] = op === '×' ? prev * num : prev / num;
     } else {
       stage1.push(op, num);
@@ -159,4 +161,22 @@ export function applyPercent(expr: string): string {
   const value = Number(segment);
   if (Number.isNaN(value)) return expr;
   return prefix + String(value / 100);
+}
+
+/**
+ * T-713(ユーザー提案): ゼロ除算をしたときだけ表示する、ロキ的な皮肉の一言集。
+ * 演出用の文言のみで、`evaluate()` の `'div-zero'` 判定自体はここでは変えない。
+ */
+export const DIV_ZERO_LINES = [
+  '無を無限に割っても、出てくるのはやはり無だ。',
+  'ゼロで割ろうとは、境界を試したいのか？付き合ってやろう。',
+  '答えは出ない。世界にはそういう問いもある。',
+] as const;
+
+/** 切り替わって見えている時間(ms)。lokasenna と同じ長さに揃えた。 */
+export const DIV_ZERO_LINE_DURATION_MS = 3000;
+
+export function randomDivZeroLine(): string {
+  const index = Math.floor(Math.random() * DIV_ZERO_LINES.length);
+  return DIV_ZERO_LINES[index] ?? DIV_ZERO_LINES[0];
 }

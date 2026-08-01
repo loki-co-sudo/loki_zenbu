@@ -74,6 +74,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'ロキの加護',
     description: 'チンチロで名前を「ロキ」にすると、3投目に必ずピンゾロが出る。',
   },
+  {
+    id: 'div-zero-taunt',
+    name: '境界を試す者',
+    description: '電卓でゼロ除算をすると、数秒だけロキ的な皮肉の一言が表示される。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

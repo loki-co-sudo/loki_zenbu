@@ -13,8 +13,10 @@ import {
   appendOperator,
   applyPercent,
   applySign,
+  DIV_ZERO_LINE_DURATION_MS,
   evaluate,
   formatNumber,
+  randomDivZeroLine,
   type Op,
 } from './calculatorEngine';
 import { useCalculator } from './calculatorStore';
@@ -38,10 +40,13 @@ export default function CalculatorPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [lokasennaLine, setLokasennaLine] = useState<string | null>(null);
   const lokasennaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [divZeroLine, setDivZeroLine] = useState<string | null>(null);
+  const divZeroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { history, add, clear } = useCalculator();
   const hydrated = useHydrated(useCalculator);
 
   const lokasennaEnabled = useSecrets((s) => s.isSecretEnabled('lokasenna'));
+  const divZeroEnabled = useSecrets((s) => s.isSecretEnabled('div-zero-taunt'));
   const discoverSecret = useSecrets((s) => s.discoverSecret);
   const acLongPress = useLongPress(() => {
     if (!lokasennaEnabled) return;
@@ -92,6 +97,15 @@ export default function CalculatorPage() {
       setCalc((s) => {
         if (s.error || s.justEvaluated) return s;
         const result = evaluate(s.expr);
+        if (result === 'div-zero') {
+          if (divZeroEnabled) {
+            if (divZeroTimerRef.current) clearTimeout(divZeroTimerRef.current);
+            setDivZeroLine(randomDivZeroLine());
+            discoverSecret('div-zero-taunt');
+            divZeroTimerRef.current = setTimeout(() => setDivZeroLine(null), DIV_ZERO_LINE_DURATION_MS);
+          }
+          return { expr: s.expr, error: true, justEvaluated: false };
+        }
         if (result === 'error') return { expr: s.expr, error: true, justEvaluated: false };
         const resultStr = formatNumber(result);
         add(s.expr, resultStr);
@@ -120,9 +134,16 @@ export default function CalculatorPage() {
         >
           🕘
         </button>
-        <p className={styles.display} data-testid="calculator-display" aria-live="polite">
-          {display}
-        </p>
+        <div className={styles.displayColumn}>
+          {divZeroLine ? (
+            <p className={styles.divZeroCaption} data-testid="calculator-div-zero-taunt">
+              {divZeroLine}
+            </p>
+          ) : null}
+          <p className={styles.display} data-testid="calculator-display" aria-live="polite">
+            {display}
+          </p>
+        </div>
       </div>
 
       <div className={styles.keypad}>

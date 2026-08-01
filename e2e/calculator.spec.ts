@@ -80,4 +80,19 @@ test.describe('電卓', () => {
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByText('暴言モード', { exact: true })).toBeVisible();
   });
+
+  test('境界を試す者: ゼロ除算をすると、メイン表示は「エラー」のまま一言だけ添えられる(T-713)', async ({ page }) => {
+    await page.getByRole('button', { name: '5' }).click();
+    await page.getByRole('button', { name: '÷' }).click();
+    await page.getByRole('button', { name: '0' }).click();
+    await page.getByTestId('calculator-key-equals').click();
+
+    // 既存の「ゼロ除算はエラー表示になる」という挙動自体は変えない。
+    await expect(page.getByTestId('calculator-display')).toHaveText('エラー');
+    await expect(page.getByTestId('calculator-div-zero-taunt')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('境界を試す者', { exact: true })).toBeVisible();
+  });
 });
