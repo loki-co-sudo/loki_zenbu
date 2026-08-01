@@ -83,7 +83,7 @@ type StoreWithPersistApi = {
  *
  * マウント直後に書き込みが起きると、後から届く IndexedDB の読み込み結果で
  * メモリ上の状態が上書きされてデータが消える（zustand persist の既知の競合、ADR-0011）。
- * 各ツールの画面はこれが true になるまで本体を出さないこと（`HydrationGate` 参照）。
+ * 各ツールの画面はこれが true になるまで本体を出さないこと（`HydrationPending` 参照）。
  */
 export function useHydrated(useStore: unknown): boolean {
   const persistApi = (useStore as StoreWithPersistApi).persist;

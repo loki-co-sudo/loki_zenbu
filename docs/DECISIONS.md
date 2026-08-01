@@ -386,6 +386,19 @@ JSX を返す前に `if (!hydrated) return <HydrationPending />;` を置く。
 喪失)。この effect には `hydrated`(`useGame2048` と `useScores` 両方)を
 依存配列に加え、ハイドレーション前は no-op にした。
 
+この「保存データ自体が消える」という一番強い主張は、`game2048Store.ts` の
+`ensureDaily` と同じロジックを使った再現スクリプトで実際に確認した:
+スコア240の実在するセーブを IndexedDB 役の遅延ストレージに入れておき、
+ハイドレーション前に(ガード無しの)`ensureDaily` を呼ぶと、ストレージの中身が
+新品の盤面(スコア0)で恒久的に上書きされる(メモリ上はハイドレーションの
+`merge` でたまたま正しいスコア240に戻って見えるが、それは表示だけで、
+IndexedDB 自体は score:0 のまま)ことを確認した。
+
+`ToolRoute.tsx` の☆ボタン(`useFavorites`)と `SettingsPage.tsx` の外観切替
+(`useTheme`)も同じ書き込みパターンだったため、同様に `useHydrated` でガードした
+(前者は advisor レビューで「全20画面」の宣言から漏れていると指摘され、後者は
+その横展開として合わせて直した)。
+
 一方、alarm/game-clock/pomodoro/workout-timer にも「クリックを介さない」
 自動書き込みの mount effect があるが、いずれもハイドレーション前のデフォルト値
 (`alarms: []` / `running: false` / `endAt: null` / `resting: false`)では

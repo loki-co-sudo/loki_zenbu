@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTheme, type ThemeMode } from '@/app/theme';
-import { clearAll, exportAll, importAll } from '@/shared/storage/persist';
+import { clearAll, exportAll, importAll, useHydrated } from '@/shared/storage/persist';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import styles from './SettingsPage.module.css';
@@ -16,6 +17,9 @@ export function SettingsPage() {
   const mode = useTheme((s) => s.mode);
   const setMode = useTheme((s) => s.setMode);
   const [message, setMessage] = useState<string | null>(null);
+  // マウント直後にタップされると、後から届く IndexedDB の読み込み結果で
+  // 選んだ外観が消えることがある。ハイドレーション完了までボタンを出さない(ADR-0011)。
+  const themeHydrated = useHydrated(useTheme);
 
   const handleExport = async () => {
     const data = await exportAll();
@@ -52,20 +56,24 @@ export function SettingsPage() {
 
       <Card>
         <h2 className={styles.groupTitle}>外観</h2>
-        <div className={styles.segmented} role="radiogroup" aria-label="外観">
-          {MODES.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              role="radio"
-              aria-checked={mode === m.value}
-              className={`${styles.segment} ${mode === m.value ? styles.segmentOn : ''}`}
-              onClick={() => setMode(m.value)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        {themeHydrated ? (
+          <div className={styles.segmented} role="radiogroup" aria-label="外観">
+            {MODES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                role="radio"
+                aria-checked={mode === m.value}
+                className={`${styles.segment} ${mode === m.value ? styles.segmentOn : ''}`}
+                onClick={() => setMode(m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <HydrationPending />
+        )}
       </Card>
 
       <Card>

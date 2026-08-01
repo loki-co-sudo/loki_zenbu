@@ -280,10 +280,13 @@
     「既知の flaky テスト」ではなく zustand persist の実データ喪失バグだと判明。
     詳細は [ADR-0011](DECISIONS.md) を参照。
   - [x] `shared/storage/persist.ts` に `useHydrated()` を追加
-  - [x] `persisted()` を使う全20画面に `HydrationGate`(`useHydrated` + 早期 return)を適用
+  - [x] `persisted()` を使う全20画面に `useHydrated` + 早期 return(`HydrationPending`)を適用
   - [x] `game-2048` の mount effect(`ensureDaily`/`ensureFree`)がハイドレーション前に
-        空盤面を保存してしまう別バグも合わせて修正
-  - [x] `npm run verify` を連続2回グリーンで確認(2026-08-01)
+        空盤面を保存してしまう別バグも合わせて修正。実際のストア関数を使った再現
+        スクリプトで「保存データ自体が消える」ことまで確認済み
+  - [x] `ToolRoute` の☆ボタン(お気に入り)と `SettingsPage` の外観切替も同じ書き込み
+        パターンだったため合わせてガード(advisor レビューで指摘)
+  - [x] `npm run verify` を連続3回グリーンで確認(2026-08-01)
   - [ ] **未解決**: `habit.spec.ts:42`(チェック直後にリロード)が約3割の頻度で失敗し続ける。
         診断の結果、原因は別種の競合(`setItem()` が fire-and-forget のため、
         IndexedDB のコミット前にリロードが起きると書き込みが消える)と判明。
