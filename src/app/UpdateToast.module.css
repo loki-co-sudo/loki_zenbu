@@ -1,18 +1,19 @@
+/*
+ * `position: fixed` のオーバーレイではなく、通常のレイアウトの一部として置く
+ * (AppShell.tsx 参照)。ページ側の短いコンテンツと重なってタップを奪う事故を
+ * 防ぐため。表示中は `main` の実効高さが自然に縮む。
+ */
 .toast {
-  position: fixed;
-  left: var(--sp-4);
-  right: var(--sp-4);
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-3));
-  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--sp-3) max(var(--sp-4), var(--safe-right)) var(--sp-3) max(var(--sp-4), var(--safe-left));
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
+  border-top: 1px solid var(--border);
 }
 
 .text {

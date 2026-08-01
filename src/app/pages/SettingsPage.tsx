@@ -7,6 +7,7 @@ import { Card } from '@/shared/ui/Card';
 import { SECRETS, buildSecretEntries } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
+import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
 import styles from './SettingsPage.module.css';
 import home from './HomePage.module.css';
 
@@ -19,6 +20,10 @@ const MODES: { value: ThemeMode; label: string }[] = [
 /** T-703「変身」: 見出しをこれだけ長押しすると発動する。 */
 const TRANSFORM_LONG_PRESS_MS = 600;
 const TRANSFORM_DURATION_MS = 5000;
+
+/** T-704「化かし合い」: バージョン表記をこの回数・時間内に連続タップすると発動する。 */
+const DARK_MODE_TAP_REQUIRED_TAPS = 3;
+const DARK_MODE_TAP_WINDOW_MS = 1200;
 
 export function SettingsPage() {
   const mode = useTheme((s) => s.mode);
@@ -50,6 +55,25 @@ export function SettingsPage() {
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+  };
+
+  const darkModeTapEnabled = useSecrets((s) => s.isSecretEnabled('dark-mode-tap'));
+  const darkModeTapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
+
+  const handleVersionTap = () => {
+    if (!darkModeTapEnabled) return;
+    const result = recordRapidTap(
+      darkModeTapStateRef.current,
+      Date.now(),
+      DARK_MODE_TAP_REQUIRED_TAPS,
+      DARK_MODE_TAP_WINDOW_MS,
+    );
+    darkModeTapStateRef.current = result.state;
+    if (!result.triggered) return;
+    // 現在の解決済みテーマ(system指定時も含めて実際に見えている方)を見て、反対に切り替える。
+    const resolved = document.documentElement.dataset['theme'];
+    setMode(resolved === 'light' ? 'dark' : 'light');
+    discoverSecret('dark-mode-tap');
   };
 
   const handleExport = async () => {
@@ -182,7 +206,9 @@ export function SettingsPage() {
         </p>
       ) : null}
 
-      <p className={styles.version}>Loki Zenbu v{__APP_VERSION__}</p>
+      <p className={styles.version} onClick={handleVersionTap} data-testid="version-text">
+        Loki Zenbu v{__APP_VERSION__}
+      </p>
     </div>
   );
 }

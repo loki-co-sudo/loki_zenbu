@@ -14,7 +14,7 @@ test.describe('設定', () => {
   });
 
   test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
-    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 3 発見');
+    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 4 発見');
     await expect(page.getByTestId('secret-row').first()).toHaveText('???');
   });
 
@@ -25,7 +25,7 @@ test.describe('設定', () => {
     await expect(page.getByTestId('home-logo')).toHaveText('ウトガルザ・ロキぜんぶ');
 
     // 「変身」の行が発見済み表示(???ではなく名前)になっていることを確認する。
-    // 集計件数(N/3)は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
+    // 集計件数(N/4)は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
     // ため、アサーションには使わない(flakyになる)。
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByText('変身', { exact: true })).toBeVisible();
@@ -40,5 +40,27 @@ test.describe('設定', () => {
 
     await page.getByRole('link', { name: 'ホーム' }).click();
     await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ');
+  });
+
+  test('化かし合い: バージョン表記を素早く3回タップするとダーク/ライトが切り替わる(T-704)', async ({ page }) => {
+    await page.getByRole('radio', { name: 'ライト' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    const version = page.getByTestId('version-text');
+    for (let i = 0; i < 3; i++) await version.click();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('化かし合い: ゆっくり3回タップしても切り替わらない', async ({ page }) => {
+    await page.getByRole('radio', { name: 'ライト' }).click();
+
+    const version = page.getByTestId('version-text');
+    await version.click();
+    await page.waitForTimeout(1400);
+    await version.click();
+    await version.click();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

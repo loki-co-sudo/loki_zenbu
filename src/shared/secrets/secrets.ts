@@ -29,6 +29,11 @@ export const SECRETS: SecretDefinition[] = [
     description:
       '設定画面の「外観」を長押しすると、アプリ名とテーマカラーが数秒だけ別バージョンになる。',
   },
+  {
+    id: 'dark-mode-tap',
+    name: '化かし合い',
+    description: '設定画面のバージョン表記を素早く3回タップすると、ダーク/ライトが切り替わる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

@@ -5,7 +5,6 @@ import { FavoritesPage } from './pages/FavoritesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ToolRoute } from './pages/ToolRoute';
 import { RouteErrorPage } from './pages/RouteErrorPage';
-import { UpdateToast } from './UpdateToast';
 
 /**
  * ルート定義。ツールは全部 `/t/:toolId` の1本で捌くので、
@@ -31,10 +30,5 @@ const router = createBrowserRouter([
 ]);
 
 export function App() {
-  return (
-    <>
-      <RouterProvider router={router} />
-      <UpdateToast />
-    </>
-  );
+  return <RouterProvider router={router} />;
 }
