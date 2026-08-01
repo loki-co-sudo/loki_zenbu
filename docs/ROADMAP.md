@@ -488,10 +488,27 @@
   - [x] E2Eは`page.clock.install({ time })`で近似式が満月とみなす具体的な日時に
         設定して検証した
 
-- [ ] **T-711 シェイクジェスチャー**
-  - [ ] `devicemotion` で急激な加速度変化を検知（iOS は `compass`/`level` と同じ
-        `requestPermission()` 許可フローに乗せる）
-  - [ ] 検知後、数秒間だけ全ツールカードのテーマカラーをシャッフルして元に戻す
+- [x] **T-711 シェイクジェスチャー**（2026-08-02）
+  - [x] `devicemotion` の加速度ベクトルの大きさが閾値(20 m/s²)を超えたらシェイクと
+        みなす(`isShakeMagnitude()`、`shared/secrets/shakeDetector.ts`)
+  - [x] 検知後、3秒間だけ全ツールカードの `--tile-accent` を
+        `shuffledColorFor(toolId, seed, colors)` で疑似ランダムに入れ替え、時間経過で
+        自動的に元へ戻す(`shared/secrets/shakeShuffle.ts`、`useShakeShuffle` は
+        非永続化ストア。リロード後もシャッフルされたままでは意味が無いため)
+  - [x] **許可フローの設計判断**: `compass`/`level` は専用画面で常に「許可する」
+        ボタンを踏ませる作りだが、シェイクはアンビエントな隠し機能なので、毎回
+        許可画面を挟むと「隠し」の趣旨に反する。そこで: 明示的な許可が不要な環境
+        (Android等、`DeviceMotionEvent.requestPermission` 自体が無い)は
+        アプリ起動時(`main.tsx` の `bindShakeDetector()`)に即座に待ち受けを開始し、
+        iOS など許可が要る環境だけ、裏メニューの「シェイクジェスチャー」行に出る
+        「センサーを有効にする」ボタン(ユーザー操作)から `requestShakePermission()`
+        を呼ぶ形にした。許可状態は永続化しない(iOS のセンサー許可はリロードで
+        失効するため、保存すると「許可済みのはずが動かない」状態になりかねない)
+  - [x] ユニットテスト: `isShakeMagnitude`(閾値の境界値・null座標)、
+        `shuffledColorFor`(同じ seed では再現し、seed が変われば変わりうる)
+  - [x] E2Eは実機の代わりに `new DeviceMotionEvent('devicemotion', {...})` を
+        `page.evaluate()` から dispatch して検証した(Chromium には iOS 固有の許可API
+        が無いため、許可フローを経ず最初から待ち受けている前提)
 
 - [ ] **T-712 チンチロ: 名前が「ロキ」だと3投目に必ず強い役（ユーザー提案、2026-08-02）**
   - [ ] `Player.name`（`chinchiroEngine.ts`）を正規化（trim・大文字小文字・全角半角を吸収）して

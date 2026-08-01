@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { bindThemeToDocument } from './app/theme';
 import { bindTransformModeToDocument } from './shared/secrets/transformMode';
+import { bindShakeDetector } from './shared/secrets/shakeDetector';
 import './shared/styles/global.css';
 
 bindThemeToDocument();
 bindTransformModeToDocument();
+bindShakeDetector();
 
 /**
  * デプロイ直後、PWA が古いビルドの JS を実行したまま「まだ開いていないツール」を

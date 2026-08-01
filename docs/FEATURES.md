@@ -842,7 +842,7 @@
 
 ---
 
-## 隠し要素(いたずら機能) — T-700〜T-710 — 実装中(フェーズ7)
+## 隠し要素(いたずら機能) — T-700〜T-711 — 実装中(フェーズ7)
 
 ロキ(北欧神話のトリックスター)にちなんだ、控えめな遊び心のある隠し機能群。
 ユーザーとの相談(2026-08-02)で方向性を決定。`docs/ROADMAP.md` フェーズ7を参照。
@@ -960,7 +960,27 @@
     (実装中に発見)。発見判定も同じ `dateOf(todayKey)` に揃えて解消した。
   - E2Eは `page.clock.install({ time })` で近似式が満月とみなす具体的な日時に
     設定して検証した。
-- **今後**: T-711以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
+- **悪戯シャッフル(T-711、シェイクジェスチャー)**: `shared/secrets/shakeDetector.ts` が
+  `devicemotion` イベントの `accelerationIncludingGravity` の大きさ(閾値20 m/s²、
+  `isShakeMagnitude()`)を見て、超えたら `shared/secrets/shakeShuffle.ts` の
+  `triggerShakeShuffle()` を呼ぶ。これは非永続化の zustand ストア `useShakeShuffle`
+  (`seed`/`active`)を更新し、`ToolGrid.tsx` の各タイルが `active` の間だけ
+  `shuffledColorFor(toolId, seed, colors)` で `--tile-accent` を疑似ランダムな
+  カテゴリ色に差し替える(3秒後に自動で元へ戻る)。連続発火を防ぐため2秒の不応期を設けた。
+  - **許可フローの設計判断**: `compass`/`level` は専用画面として毎回「許可する」
+    ボタンを踏ませるが、シェイクはアンビエントな隠し機能なので同じ作りにすると
+    「隠し」の趣旨を損なう。そこで、明示的な許可が要らない環境
+    (`DeviceMotionEvent.requestPermission` 自体が無いAndroid等)はアプリ起動時
+    (`main.tsx` の `bindShakeDetector()`)に即座に待ち受けを始め、iOSなど許可が
+    要る環境だけ、裏メニューの「悪戯シャッフル」行に出る「センサーを有効にする」
+    ボタン(ユーザー操作)から `requestShakePermission()` を呼ぶ形にした。
+  - 許可済みかどうかは永続化しない。iOSのモーションセンサー許可はリロードで
+    失効するため、フラグだけ保存すると「許可済みのはずが動かない」
+    (CLAUDE.mdフェーズ5が戒める「動かないのに動くように見える」状態)になりうる。
+  - E2Eは実機の代わりに `new DeviceMotionEvent('devicemotion', {...})` を
+    `page.evaluate()` から dispatch して検証した(Chromiumには iOS 固有の許可API
+    が無く、許可フローを経ず最初から待ち受けている前提)。
+- **今後**: T-712以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
 
 ---
 

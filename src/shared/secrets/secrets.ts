@@ -64,6 +64,11 @@ export const SECRETS: SecretDefinition[] = [
     name: '満月の夜',
     description: 'カレンダーで満月の夜に🌕マークが浮かぶ。化けやすい夜、という言い伝え。',
   },
+  {
+    id: 'shake',
+    name: '悪戯シャッフル',
+    description: 'スマホを振ると、数秒間だけホームのツールカードの色が入れ替わる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

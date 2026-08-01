@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { SECRETS } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
+import { needsShakePermissionRequest, requestShakePermission } from '@/shared/secrets/shakeDetector';
 import styles from './HiddenMenu.module.css';
+
+type ShakePermission = 'idle' | 'granted' | 'denied' | 'unsupported';
 
 /**
  * ロゴを5回連続タップすると開く裏メニュー(T-701)。各隠し要素のON/OFFを切り替えられる。
@@ -12,6 +16,12 @@ export function HiddenMenu({ onClose }: { onClose: () => void }) {
   const toggle = useSecrets((s) => s.toggleSecretEnabled);
   const tricksterIconChancePercent = useSecrets((s) => s.tricksterIconChancePercent);
   const setTricksterIconChancePercent = useSecrets((s) => s.setTricksterIconChancePercent);
+  const [shakePermission, setShakePermission] = useState<ShakePermission>('idle');
+
+  const handleRequestShakePermission = async () => {
+    const result = await requestShakePermission();
+    setShakePermission(result);
+  };
 
   return (
     <div className={styles.overlay} role="dialog" aria-label="いたずら設定" data-testid="hidden-menu">
@@ -46,6 +56,21 @@ export function HiddenMenu({ onClose }: { onClose: () => void }) {
                     />
                     %
                   </label>
+                ) : null}
+                {s.id === 'shake' && needsShakePermissionRequest() ? (
+                  <p className={styles.percentLabel}>
+                    {shakePermission === 'granted' ? (
+                      '有効になっています'
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        onClick={handleRequestShakePermission}
+                        data-testid="hidden-menu-shake-permission"
+                      >
+                        {shakePermission === 'denied' ? '許可されませんでした(再試行)' : 'センサーを有効にする'}
+                      </Button>
+                    )}
+                  </p>
                 ) : null}
               </li>
             ))}

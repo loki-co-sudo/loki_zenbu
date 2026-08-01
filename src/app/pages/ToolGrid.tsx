@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORY_VAR, toolPath, type ToolDefinition } from '@/features/registry';
 import { rollTricksterIcon, TRICKSTER_ICON_DURATION_MS } from '@/shared/secrets/tricksterIcon';
+import { useShakeShuffle, shuffledColorFor } from '@/shared/secrets/shakeShuffle';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './ToolGrid.module.css';
+
+const CATEGORY_COLORS = Object.values(CATEGORY_VAR);
 
 type Props = {
   tools: ToolDefinition[];
@@ -33,6 +36,8 @@ function ToolTile({ tool, dimmed }: { tool: ToolDefinition; dimmed: boolean }) {
   const chancePercent = useSecrets((s) => s.tricksterIconChancePercent);
   const discoverSecret = useSecrets((s) => s.discoverSecret);
   const [tricksterIcon, setTricksterIcon] = useState<string | null>(null);
+  const shuffleActive = useShakeShuffle((s) => s.active);
+  const shuffleSeed = useShakeShuffle((s) => s.seed);
 
   useEffect(() => {
     // タイルが表示された瞬間に1回だけ判定する(表示中に確率やON/OFF設定が
@@ -65,12 +70,17 @@ function ToolTile({ tool, dimmed }: { tool: ToolDefinition; dimmed: boolean }) {
     );
   }
 
+  const accent = shuffleActive
+    ? shuffledColorFor(tool.id, shuffleSeed, CATEGORY_COLORS)
+    : CATEGORY_VAR[tool.category];
+
   return (
     <Link
       to={toolPath(tool.id)}
       className={styles.tile}
       data-tool={tool.id}
-      style={{ '--tile-accent': CATEGORY_VAR[tool.category] } as React.CSSProperties}
+      data-shake-shuffle={shuffleActive || undefined}
+      style={{ '--tile-accent': accent } as React.CSSProperties}
     >
       {inner}
     </Link>
