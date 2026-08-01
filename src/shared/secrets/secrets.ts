@@ -44,6 +44,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'ヨルムンガンド',
     description: '世界時計に時差の異なる都市を24種類登録すると、世界を取り巻く大蛇が姿を見せる。',
   },
+  {
+    id: 'sleipnir',
+    name: 'スレイプニル',
+    description: 'サイコロ(1個振り)で同じ目が8回連続で出ると、八本脚の馬が駆け抜ける。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

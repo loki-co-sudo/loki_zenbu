@@ -86,4 +86,18 @@ test.describe('サイコロ・抽選', () => {
     await page.getByRole('tab', { name: 'くじ引き' }).click();
     await expect(page.getByTestId('lottery-list').getByRole('listitem')).toHaveCount(3);
   });
+
+  test('スレイプニル: 1個振りで同じ目が8回連続出ると発見される(T-707)', async ({ page }) => {
+    // Math.random を固定し、毎回同じ出目(1)が出るようにする。
+    await page.evaluate(() => {
+      Math.random = () => 0;
+    });
+
+    for (let i = 0; i < 8; i++) {
+      await page.getByTestId('dice-roll').click();
+    }
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('スレイプニル', { exact: true })).toBeVisible();
+  });
 });

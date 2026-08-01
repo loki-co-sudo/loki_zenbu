@@ -31,3 +31,22 @@ export function drawLottery(choices: string[]): string | null {
   const index = Math.floor(Math.random() * choices.length);
   return choices[index] ?? null;
 }
+
+/**
+ * T-707「スレイプニル」: サイコロ(1個振り)で同じ目が連続何回出ているかの追跡。
+ * `dice` モード以外(複数個・コイン等)に切り替えたら呼ばずにリセットすること。
+ */
+export type DiceStreak = { value: number | null; count: number };
+
+export const INITIAL_DICE_STREAK: DiceStreak = { value: null, count: 0 };
+
+/** 8連続で同じ目が出たとみなす閾値。 */
+export const SLEIPNIR_STREAK_THRESHOLD = 8;
+
+export function updateDiceStreak(streak: DiceStreak, newValue: number): DiceStreak {
+  return streak.value === newValue ? { value: newValue, count: streak.count + 1 } : { value: newValue, count: 1 };
+}
+
+export function hasSleipnirStreak(streak: DiceStreak): boolean {
+  return streak.count >= SLEIPNIR_STREAK_THRESHOLD;
+}

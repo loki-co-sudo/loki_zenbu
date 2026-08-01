@@ -6,7 +6,18 @@ import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { Die, randomDiceSpin, type DiceSpin } from '@/shared/ui/Die';
 import { prefersReducedMotion } from '@/shared/ui/prefersReducedMotion';
-import { drawLottery, flipCoin, randomInRange, rollDice, type CoinFace } from './diceEngine';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import {
+  INITIAL_DICE_STREAK,
+  drawLottery,
+  flipCoin,
+  hasSleipnirStreak,
+  randomInRange,
+  rollDice,
+  updateDiceStreak,
+  type CoinFace,
+  type DiceStreak,
+} from './diceEngine';
 import { useDice } from './diceStore';
 import styles from './DicePage.module.css';
 
@@ -32,6 +43,7 @@ export default function DicePage() {
   const [diceSpins, setDiceSpins] = useState<DiceSpin[]>([]);
   const [isDiceRolling, setIsDiceRolling] = useState(false);
   const diceRollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const diceStreakRef = useRef<DiceStreak>(INITIAL_DICE_STREAK);
 
   const [coinResult, setCoinResult] = useState<CoinFace | null>(null);
   const [coinRotation, setCoinRotation] = useState(0);
@@ -49,6 +61,8 @@ export default function DicePage() {
   const lotteryScrambleRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const hydrated = useHydrated(useDice);
+  const sleipnirEnabled = useSecrets((s) => s.isSecretEnabled('sleipnir'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
 
   useEffect(
     () => () => {
@@ -67,6 +81,15 @@ export default function DicePage() {
     setDiceResult(result);
     setDiceSpin((s) => s + 1);
     setDiceSpins(result.map(() => randomDiceSpin()));
+
+    // T-707「スレイプニル」: 1個振りのときだけ連続記録を追う(複数個では「同じ目」の
+    // 対象がぶれるため)。個数を切り替えたらリセットする。
+    if (diceCount === 1 && result[0] !== undefined) {
+      diceStreakRef.current = updateDiceStreak(diceStreakRef.current, result[0]);
+      if (sleipnirEnabled && hasSleipnirStreak(diceStreakRef.current)) discoverSecret('sleipnir');
+    } else {
+      diceStreakRef.current = INITIAL_DICE_STREAK;
+    }
 
     if (diceRollTimeoutRef.current) clearTimeout(diceRollTimeoutRef.current);
     if (prefersReducedMotion()) {

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
+import { SECRETS } from '../src/shared/secrets/secrets';
 
 test.describe('設定', () => {
   test.beforeEach(async ({ page }) => {
@@ -14,7 +15,9 @@ test.describe('設定', () => {
   });
 
   test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
-    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 6 発見');
+    // SECRETS の件数はフェーズ7のタスクが進むたびに増えるため、ハードコードせず
+    // アプリ側の定義(src/shared/secrets/secrets.ts)から直接参照する。
+    await expect(page.getByTestId('secrets-progress')).toHaveText(`0 / ${SECRETS.length} 発見`);
     await expect(page.getByTestId('secret-row').first()).toHaveText('???');
   });
 
@@ -25,7 +28,7 @@ test.describe('設定', () => {
     await expect(page.getByTestId('home-logo')).toHaveText('ウトガルザ・ロキぜんぶ');
 
     // 「変身」の行が発見済み表示(???ではなく名前)になっていることを確認する。
-    // 集計件数(N/6)は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
+    // 集計件数は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
     // ため、アサーションには使わない(flakyになる)。
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByText('変身', { exact: true })).toBeVisible();

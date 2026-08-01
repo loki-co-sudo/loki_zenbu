@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { drawLottery, flipCoin, randomInRange, rollDice } from './diceEngine';
+import {
+  INITIAL_DICE_STREAK,
+  drawLottery,
+  flipCoin,
+  hasSleipnirStreak,
+  randomInRange,
+  rollDice,
+  updateDiceStreak,
+} from './diceEngine';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -80,5 +88,32 @@ describe('drawLottery: 選択肢0件で落ちない', () => {
     for (let i = 0; i < 100; i++) {
       expect(choices).toContain(drawLottery(choices));
     }
+  });
+});
+
+describe('updateDiceStreak / hasSleipnirStreak(T-707)', () => {
+  it('同じ目が続く限り連続回数が積み上がる', () => {
+    let streak = INITIAL_DICE_STREAK;
+    for (let i = 0; i < 8; i++) streak = updateDiceStreak(streak, 6);
+    expect(streak).toEqual({ value: 6, count: 8 });
+  });
+
+  it('違う目が出ると1にリセットされる', () => {
+    let streak = updateDiceStreak(INITIAL_DICE_STREAK, 3);
+    streak = updateDiceStreak(streak, 3);
+    streak = updateDiceStreak(streak, 5);
+    expect(streak).toEqual({ value: 5, count: 1 });
+  });
+
+  it('8回未満なら発見条件を満たさない', () => {
+    let streak = INITIAL_DICE_STREAK;
+    for (let i = 0; i < 7; i++) streak = updateDiceStreak(streak, 1);
+    expect(hasSleipnirStreak(streak)).toBe(false);
+  });
+
+  it('8回に達すると発見条件を満たす', () => {
+    let streak = INITIAL_DICE_STREAK;
+    for (let i = 0; i < 8; i++) streak = updateDiceStreak(streak, 1);
+    expect(hasSleipnirStreak(streak)).toBe(true);
   });
 });

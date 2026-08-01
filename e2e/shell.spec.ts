@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
+import { SECRETS } from '../src/shared/secrets/secrets';
 
 test.describe('アプリの土台', () => {
   test('ホームが開き、ツールが並び、スマホで崩れていない', async ({ page }) => {
@@ -92,8 +93,10 @@ test.describe('アプリの土台', () => {
     await page.getByRole('link', { name: '設定' }).click();
     await page.getByRole('link', { name: 'ホーム' }).click();
 
-    // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため 2/6。
+    // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため2件。
+    // 総数はフェーズ7のタスクが進むたびに増えるため、ハードコードせずアプリ側の
+    // 定義(src/shared/secrets/secrets.ts)から直接参照する。
     await page.getByRole('link', { name: '設定' }).click();
-    await expect(page.getByTestId('secrets-progress')).toHaveText('2 / 6 発見');
+    await expect(page.getByTestId('secrets-progress')).toHaveText(`2 / ${SECRETS.length} 発見`);
   });
 });
