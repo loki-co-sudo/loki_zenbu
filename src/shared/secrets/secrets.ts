@@ -94,7 +94,26 @@ export const SECRETS: SecretDefinition[] = [
     name: '真実を曲げる神',
     description: '方位磁針が真北を指した瞬間だけ、数秒だけ皮肉な一言が表示される。',
   },
+  {
+    id: 'collection-complete',
+    name: '図鑑コンプリート',
+    description: '他の隠し要素を全て見つけると解放される、締めの一言。',
+  },
 ];
+
+/**
+ * T-717(ユーザー提案): `selfId` 自身を除いた全ての隠し要素を発見し終えたか。
+ * `selfId`(このコンプリート演出自身)を対象から除くのは、そうしないと
+ * 「全部発見したら発見できる」自己矛盾になるため。
+ */
+export function isCollectionComplete(
+  secrets: readonly SecretDefinition[],
+  discoveredIds: readonly string[],
+  selfId: string,
+): boolean {
+  const others = secrets.filter((s) => s.id !== selfId);
+  return others.length > 0 && others.every((s) => discoveredIds.includes(s.id));
+}
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };
 

@@ -35,6 +35,17 @@
   margin-bottom: var(--sp-3);
 }
 
+.collectionComplete {
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+}
+
 .actions {
   display: flex;
   flex-direction: column;

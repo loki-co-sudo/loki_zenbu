@@ -66,4 +66,42 @@ test.describe('設定', () => {
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
+
+  test('図鑑コンプリート: 残り1つを除く全てを発見済みにすると、コンプリート演出が出る(T-717)', async ({ page }) => {
+    // 全ての隠し要素を実際にプレイして発見するのは非現実的なため、永続化層
+    // (idb-keyval、DB名'keyval-store'・ストア名'keyval'、既定のスキーマ)へ
+    // 直接「コンプリート演出自身を除く全ID」を書き込んで再現する。
+    const otherIds = SECRETS.filter((s) => s.id !== 'collection-complete').map((s) => s.id);
+
+    await page.evaluate((ids) => {
+      return new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('keyval-store');
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore('keyval');
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('keyval', 'readwrite');
+          const store = tx.objectStore('keyval');
+          const value = JSON.stringify({
+            state: { discoveredIds: ids, disabledIds: [], tricksterIconChancePercent: 1 },
+            version: 1,
+          });
+          store.put(value, 'zenbu:secrets');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }, otherIds);
+
+    await page.reload();
+    await expect(page.getByTestId('secrets-progress')).toHaveText(`${SECRETS.length} / ${SECRETS.length} 発見`);
+    await expect(page.getByTestId('secrets-complete-banner')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    // 締めの演出として「変身」を長め(8秒)に借りている。
+    await page.getByRole('link', { name: 'ホーム' }).click();
+    await expect(page.getByTestId('home-logo')).toHaveText('ウトガルザ・ロキぜんぶ');
+  });
 });
