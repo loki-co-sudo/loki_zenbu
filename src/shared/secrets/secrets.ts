@@ -54,6 +54,11 @@ export const SECRETS: SecretDefinition[] = [
     name: '暴言モード',
     description: '電卓の「AC」やメモの空状態を長押しすると、数秒だけ毒舌な一言に切り替わる。',
   },
+  {
+    id: 'april-fools',
+    name: 'ラグナロク前夜',
+    description: '4月1日だけ、アプリ名とテーマカラーが「変身」と同じ姿になる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

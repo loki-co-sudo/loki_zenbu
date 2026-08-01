@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CATEGORY_LABEL,
   CATEGORY_ORDER,
@@ -9,6 +9,7 @@ import {
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
+import { isAprilFirst } from '@/shared/secrets/aprilFools';
 import { HiddenMenu } from '@/app/HiddenMenu';
 import { ToolGrid } from './ToolGrid';
 import styles from './HomePage.module.css';
@@ -17,7 +18,7 @@ import styles from './HomePage.module.css';
 const HIDDEN_MENU_REQUIRED_TAPS = 5;
 const HIDDEN_MENU_WINDOW_MS = 2000;
 
-/** T-703「変身」中だけ出す別バージョンのロゴ名。 */
+/** T-703「変身」中・T-709(4月1日)に出す別バージョンのロゴ名。 */
 const TRANSFORMED_LOGO = 'ウトガルザ・ロキぜんぶ';
 
 export function HomePage() {
@@ -25,7 +26,13 @@ export function HomePage() {
   const [hiddenMenuOpen, setHiddenMenuOpen] = useState(false);
   const tapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
   const discoverSecret = useSecrets((s) => s.discoverSecret);
-  const transformActive = useTransformMode((s) => s.active);
+  const transformModeActive = useTransformMode((s) => s.active);
+  const aprilFoolsEnabled = useSecrets((s) => s.isSecretEnabled('april-fools'));
+  const transformActive = transformModeActive || isAprilFirst();
+
+  useEffect(() => {
+    if (aprilFoolsEnabled && isAprilFirst()) discoverSecret('april-fools');
+  }, [aprilFoolsEnabled, discoverSecret]);
 
   const ready = useMemo(() => searchTools(query, READY_TOOLS), [query]);
   const planned = useMemo(() => searchTools(query, PLANNED_TOOLS), [query]);

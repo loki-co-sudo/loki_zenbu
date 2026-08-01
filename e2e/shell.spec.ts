@@ -99,4 +99,23 @@ test.describe('アプリの土台', () => {
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByTestId('secrets-progress')).toHaveText(`2 / ${SECRETS.length} 発見`);
   });
+
+  test('4月1日限定演出: ロゴとテーマカラーが「変身」と同じ姿になる(T-709)', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 3, 1, 12, 0) });
+    await page.goto('/');
+
+    await expect(page.getByTestId('home-logo')).toHaveText('ウトガルザ・ロキぜんぶ');
+    await expect(page.locator('html')).toHaveAttribute('data-transform', 'true');
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('ラグナロク前夜', { exact: true })).toBeVisible();
+  });
+
+  test('4月1日以外は普段どおりのロゴのまま', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 3, 2, 12, 0) });
+    await page.goto('/');
+
+    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ');
+    await expect(page.locator('html')).not.toHaveAttribute('data-transform', 'true');
+  });
 });
