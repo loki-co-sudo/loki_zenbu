@@ -14,7 +14,9 @@
   --border: #333848;
   --text: #eef0f6;
   --text-muted: #9aa1b4;
-  --text-faint: #6b7288;
+  /* T-604: 元の #6b7288 は surface-2 上で contrast 3.31 と WCAG AA(4.5:1)未達だった
+     (背景色の中で最も暗い surface-3 でも 4.5:1 以上を確保できるよう明るくした)。 */
+  --text-faint: #9297a9;
 
   /* --- アクセント --- */
   --accent: #6ea8ff;
@@ -92,10 +94,18 @@
   --border: #d3d7e3;
   --text: #14161d;
   --text-muted: #5c6377;
-  --text-faint: #868ea3;
-  --accent: #2f6fe4;
+  /* T-604: 元の #868ea3 は surface-2 上で contrast 2.87 と WCAG AA(4.5:1)未達だった。 */
+  --text-faint: #5d657a;
+  /* T-604: 元の #2f6fe4 は TabBar のアクティブタブ表示(10px)で contrast 4.31 と
+     僅かに未達だった。ダーク版と違いライト版の --danger/--warn/--ok は元々
+     ダーク向けの値をそのまま流用しており(#ff6b6b 等)、白背景では
+     2〜3程度しか無くAAを大きく下回っていたため、ここで初めて上書きする。 */
+  --accent: #1c5fd8;
   --accent-strong: #2259c4;
   --accent-ink: #ffffff;
+  --danger: #cc0000;
+  --warn: #965400;
+  --ok: #1f724c;
   --shadow-1: 0 1px 2px rgb(20 22 29 / 0.08);
   --shadow-2: 0 6px 20px rgb(20 22 29 / 0.12);
 }
