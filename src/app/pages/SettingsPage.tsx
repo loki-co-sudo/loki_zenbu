@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTheme, type ThemeMode } from '@/app/theme';
 import { clearAll, exportAll, importAll, useHydrated } from '@/shared/storage/persist';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { SECRETS, buildSecretEntries } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
+import { useTransformMode } from '@/shared/secrets/transformMode';
 import styles from './SettingsPage.module.css';
 import home from './HomePage.module.css';
 
@@ -14,6 +15,10 @@ const MODES: { value: ThemeMode; label: string }[] = [
   { value: 'dark', label: 'ダーク' },
   { value: 'light', label: 'ライト' },
 ];
+
+/** T-703「変身」: 見出しをこれだけ長押しすると発動する。 */
+const TRANSFORM_LONG_PRESS_MS = 600;
+const TRANSFORM_DURATION_MS = 5000;
 
 export function SettingsPage() {
   const mode = useTheme((s) => s.mode);
@@ -27,6 +32,25 @@ export function SettingsPage() {
   const secretsHydrated = useHydrated(useSecrets);
   const secretEntries = buildSecretEntries(SECRETS, discoveredIds);
   const discoveredCount = secretEntries.filter((e) => e.discovered).length;
+
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  const transformEnabled = useSecrets((s) => s.isSecretEnabled('transform'));
+  const activateTransform = useTransformMode((s) => s.activate);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleAppearanceTitlePress = () => {
+    if (!transformEnabled) return;
+    longPressTimerRef.current = setTimeout(() => {
+      activateTransform(TRANSFORM_DURATION_MS);
+      discoverSecret('transform');
+    }, TRANSFORM_LONG_PRESS_MS);
+  };
+  const cancelAppearanceTitlePress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
 
   const handleExport = async () => {
     const data = await exportAll();
@@ -62,7 +86,15 @@ export function SettingsPage() {
       <h1 className={home.logo}>設定</h1>
 
       <Card>
-        <h2 className={styles.groupTitle}>外観</h2>
+        <h2
+          className={styles.groupTitle}
+          onPointerDown={handleAppearanceTitlePress}
+          onPointerUp={cancelAppearanceTitlePress}
+          onPointerLeave={cancelAppearanceTitlePress}
+          data-testid="appearance-title"
+        >
+          外観
+        </h2>
         {themeHydrated ? (
           <div className={styles.segmented} role="radiogroup" aria-label="外観">
             {MODES.map((m) => (

@@ -8,6 +8,7 @@ import {
 } from '@/features/registry';
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
 import { useSecrets } from '@/shared/secrets/secretsStore';
+import { useTransformMode } from '@/shared/secrets/transformMode';
 import { HiddenMenu } from '@/app/HiddenMenu';
 import { ToolGrid } from './ToolGrid';
 import styles from './HomePage.module.css';
@@ -16,11 +17,15 @@ import styles from './HomePage.module.css';
 const HIDDEN_MENU_REQUIRED_TAPS = 5;
 const HIDDEN_MENU_WINDOW_MS = 2000;
 
+/** T-703「変身」中だけ出す別バージョンのロゴ名。 */
+const TRANSFORMED_LOGO = 'ウトガルザ・ロキぜんぶ';
+
 export function HomePage() {
   const [query, setQuery] = useState('');
   const [hiddenMenuOpen, setHiddenMenuOpen] = useState(false);
   const tapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
   const discoverSecret = useSecrets((s) => s.discoverSecret);
+  const transformActive = useTransformMode((s) => s.active);
 
   const ready = useMemo(() => searchTools(query, READY_TOOLS), [query]);
   const planned = useMemo(() => searchTools(query, PLANNED_TOOLS), [query]);
@@ -38,7 +43,7 @@ export function HomePage() {
     <div className={styles.page}>
       <header className={styles.head}>
         <h1 className={styles.logo} onClick={handleLogoTap} data-testid="home-logo">
-          ぜんぶ
+          {transformActive ? TRANSFORMED_LOGO : 'ぜんぶ'}
         </h1>
         <input
           className={styles.search}

@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { bindThemeToDocument } from './app/theme';
+import { bindTransformModeToDocument } from './shared/secrets/transformMode';
 import './shared/styles/global.css';
 
 bindThemeToDocument();
+bindTransformModeToDocument();
 
 /**
  * デプロイ直後、PWA が古いビルドの JS を実行したまま「まだ開いていないツール」を

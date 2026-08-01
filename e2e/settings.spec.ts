@@ -14,7 +14,31 @@ test.describe('設定', () => {
   });
 
   test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
-    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 2 発見');
+    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 3 発見');
     await expect(page.getByTestId('secret-row').first()).toHaveText('???');
+  });
+
+  test('変身: 外観の見出しを長押しするとロゴが数秒だけ別バージョンになり、自動で戻る(T-703)', async ({ page }) => {
+    await page.getByTestId('appearance-title').click({ delay: 700 });
+
+    await page.getByRole('link', { name: 'ホーム' }).click();
+    await expect(page.getByTestId('home-logo')).toHaveText('ウトガルザ・ロキぜんぶ');
+
+    // 「変身」の行が発見済み表示(???ではなく名前)になっていることを確認する。
+    // 集計件数(N/3)は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
+    // ため、アサーションには使わない(flakyになる)。
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('変身', { exact: true })).toBeVisible();
+
+    // 5秒(TRANSFORM_DURATION_MS)経つと自動で元に戻る。
+    await page.getByRole('link', { name: 'ホーム' }).click();
+    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ', { timeout: 8000 });
+  });
+
+  test('変身: 短いタップでは発動しない', async ({ page }) => {
+    await page.getByTestId('appearance-title').click();
+
+    await page.getByRole('link', { name: 'ホーム' }).click();
+    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ');
   });
 });

@@ -23,6 +23,12 @@ export const SECRETS: SecretDefinition[] = [
     description:
       'ツールカードの絵文字が、ごくまれに一瞬だけ牝馬・鮭・ハエ・老婆にすり替わる。ロキが化けた姿にちなむ。',
   },
+  {
+    id: 'transform',
+    name: '変身',
+    description:
+      '設定画面の「外観」を長押しすると、アプリ名とテーマカラーが数秒だけ別バージョンになる。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

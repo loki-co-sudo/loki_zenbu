@@ -842,7 +842,7 @@
 
 ---
 
-## 隠し要素(いたずら機能) — T-700〜T-702 — 実装中(フェーズ7)
+## 隠し要素(いたずら機能) — T-700〜T-703 — 実装中(フェーズ7)
 
 ロキ(北欧神話のトリックスター)にちなんだ、控えめな遊び心のある隠し機能群。
 ユーザーとの相談(2026-08-02)で方向性を決定。`docs/ROADMAP.md` フェーズ7を参照。
@@ -869,23 +869,36 @@
   牝馬🐴/鮭🐟/ハエ🪰/老婆👵のいずれかに0.4秒だけ差し替えて `discoverSecret()` を呼ぶ。
   発生確率は `useSecrets.tricksterIconChancePercent`(既定1%)で、裏メニューの
   数値入力(`hidden-menu-trickster-icon-chance`)から0〜100の範囲で変更できる。
+- **変身(T-703)**: 設定画面「外観」の見出し(`appearance-title`)を0.6秒
+  長押しすると、`useTransformMode`(`shared/secrets/transformMode.ts`)が
+  `active: true` になり、5秒後に自動で `false` に戻る。ホーム画面のロゴは
+  active中「ウトガルザ・ロキぜんぶ」を表示し、`<html data-transform="true">`が
+  付いて `tokens.css` のアクセントカラーが炎色に変わる。**このストアだけ
+  `persisted()` を使わない**(その場かぎりの演出で、保存する意味が無いため)。
 - **決めごと**:
   - 全部ローカルの演出のみ。外部送信はしない(CLAUDE.md 守ることリスト7)。
   - `discoverSecret()` は `SECRETS` に無い `id` を渡しても素直に記録する
     (図鑑に出ないだけで、記録自体を拒否する理由が無いため)。
   - ロゴの `<h1>` は見た目・アクセシビリティ上の役割(ページの見出し)を変えず、
-    `onClick` を足すだけにした(既存の `getByRole('heading', {name:'ぜんぶ'})` への
-    依存を壊さないため)。
+    `onClick`/条件付きテキストを足すだけにした(既存の
+    `getByRole('heading', {name:'ぜんぶ'})` への依存を壊さないため)。
   - 確率判定(`rollTricksterIcon()`)は乱数源を引数で注入できるようにし、
     確率そのものの正しさを決定的にユニットテストできるようにした。
+  - 「変身」のテーマカラー上書きは `--accent` 系だけに留め、背景・文字色などの
+    可読性に関わるトークンは変えない。
 - **検証**: `src/shared/secrets/secrets.test.ts`(`buildSecretEntries()` の
   discovered フラグ付与・並び順)、`src/shared/secrets/secretsStore.test.ts`
   (発見の記録・重複防止・ON/OFF切替・確率設定のクランプ)、
   `src/shared/secrets/rapidTaps.test.ts`(規定回数への到達・時間切れの失効)、
   `src/shared/secrets/tricksterIcon.test.ts`(確率判定・候補選択)、
-  `e2e/settings.spec.ts`(図鑑の表示)、`e2e/shell.spec.ts`(5回連続タップで開く/
-  ゆっくりだと開かない、確率100%で必ず発見される)。
-- **今後**: T-703以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
+  `src/shared/secrets/transformMode.test.ts`(フェイクタイマーで発動と自動復帰)、
+  `e2e/settings.spec.ts`(図鑑の表示、長押しでの変身と自動復帰、短いタップでは
+  発動しないこと)、`e2e/shell.spec.ts`(5回連続タップで開く/ゆっくりだと開かない、
+  確率100%で必ず発見される)。
+  - **注意**: 変身のE2Eでは、集計件数(`N / 3 発見`)ではなく「変身」という
+    テキストの有無で判定している。ホーム画面を経由するとT-702(化けの皮、既定1%)が
+    偶発的に発見されることがあり、集計件数で判定するとその分だけflakyになるため。
+- **今後**: T-704以降の各タスクが実装されるたびに `SECRETS` へエントリが増える。
 
 ---
 
