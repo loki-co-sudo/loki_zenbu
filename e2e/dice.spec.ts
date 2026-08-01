@@ -3,15 +3,19 @@ import { expectMobileFriendly } from './helpers/mobile';
 
 test.describe('サイコロ・抽選', () => {
   test.beforeEach(async ({ page }) => {
+    // サイコロ・コイン・数の範囲・くじ引きの演出(最大1秒)はテストを不安定にするので飛ばす。
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/t/dice');
   });
 
-  test('サイコロ: 振ると1〜面数の出目が出る', async ({ page }) => {
+  test('サイコロ: 振ると1〜面数の出目が出る(6面はダイスの実物描画で表示)', async ({ page }) => {
     await page.getByTestId('dice-sides').selectOption('6');
     await page.getByTestId('dice-roll').click();
 
-    const text = await page.getByTestId('dice-result').textContent();
-    const value = Number(text);
+    // 6面はチンチロと同じ3D立方体で描画するため、可視テキストの代わりに
+    // 読み上げ用の aria-label(「出目 N」)で出目を検証する。
+    const label = await page.getByTestId('dice-result').getAttribute('aria-label');
+    const value = Number(label?.replace('出目 ', ''));
     expect(value).toBeGreaterThanOrEqual(1);
     expect(value).toBeLessThanOrEqual(6);
     await expectMobileFriendly(page);
@@ -23,16 +27,29 @@ test.describe('サイコロ・抽選', () => {
     await expect(page.getByTestId('dice-count')).toHaveText('3');
 
     await page.getByTestId('dice-roll').click();
+    const label = await page.getByTestId('dice-result').getAttribute('aria-label');
+    expect(label?.replace('出目 ', '').trim().split(' ')).toHaveLength(3);
+  });
+
+  test('サイコロ: 6面以外は数値そのままの表示になる', async ({ page }) => {
+    await page.getByTestId('dice-sides').selectOption('20');
+    await page.getByTestId('dice-roll').click();
+
     const text = await page.getByTestId('dice-result').textContent();
-    expect(text?.trim().split(' ')).toHaveLength(3);
+    const value = Number(text);
+    expect(value).toBeGreaterThanOrEqual(1);
+    expect(value).toBeLessThanOrEqual(20);
   });
 
   test('コイン: 投げると表か裏が出る', async ({ page }) => {
     await page.getByRole('tab', { name: 'コイン' }).click();
     await page.getByTestId('coin-flip').click();
 
-    const text = await page.getByTestId('coin-result').textContent();
-    expect(['表', '裏']).toContain(text);
+    // 表裏どちらの面も回転で入れ替わるだけで常にDOM上に存在するため、
+    // textContent ではなく結果を明示する data-result 属性で検証する。
+    const result = await page.getByTestId('coin-result').getAttribute('data-result');
+    expect(['heads', 'tails']).toContain(result);
+    await expectMobileFriendly(page);
   });
 
   test('数の範囲: 指定した範囲に収まる', async ({ page }) => {

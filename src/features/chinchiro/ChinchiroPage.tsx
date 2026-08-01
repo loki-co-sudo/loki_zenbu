@@ -27,11 +27,12 @@ import {
 import { useChinchiroSettings } from './chinchiroStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
-import { Die, type DiceSpin } from './Die';
+import { Die, randomDiceSpin, type DiceSpin } from '@/shared/ui/Die';
+import { prefersReducedMotion } from '@/shared/ui/prefersReducedMotion';
 import { animateDiceCollision } from './diceCollisionPhysics';
 import styles from './ChinchiroPage.module.css';
 
-/** サイコロ(正方形)の一辺の半分(px)。ChinchiroPage.module.css の .dieUnit のサイズと合わせる。 */
+/** サイコロ(正方形)の一辺の半分(px)。`shared/ui/Die.module.css` の .dieUnit のサイズと合わせる。 */
 const DIE_HALF_EXTENT_PX = 30;
 
 type Phase = 'setup' | 'handoff' | 'rolling' | 'turn-result' | 'round-result' | 'game-over';
@@ -44,23 +45,8 @@ const RESULT_REVEAL_DELAY_MS = 2000;
 const IDLE_DICE_VALUES: [number, number, number] = [2, 3, 5];
 const IDLE_SPIN: DiceSpin = { x: 0, y: 0, z: 0 };
 
-/** 立方体を最低2回転はさせつつ、毎回向きが変わって見えるようにする(360度の倍数なので着地面は変わらない)。 */
-function randomSpinTurns(): number {
-  const direction = Math.random() < 0.5 ? -1 : 1;
-  const fullTurns = 2 + Math.floor(Math.random() * 2);
-  return direction * fullTurns * 360;
-}
-
 function randomDiceSpins(): DiceSpin[] {
-  return [0, 1, 2].map(() => ({
-    x: randomSpinTurns(),
-    y: randomSpinTurns(),
-    z: Math.random() * 8 - 4,
-  }));
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return [0, 1, 2].map(() => randomDiceSpin());
 }
 
 function handLabel(hand: Hand): string {

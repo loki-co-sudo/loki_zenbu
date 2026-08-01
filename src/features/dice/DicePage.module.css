@@ -164,3 +164,53 @@
     opacity: 1;
   }
 }
+
+.dieRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5) 0;
+}
+
+.coinScene {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-5) 0;
+  perspective: 400px;
+}
+
+.coin {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.32, 0.04, 0.35, 1);
+}
+
+.coinFace {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 3px var(--accent),
+    inset 0 3px 6px rgb(0 0 0 / 0.15);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--text);
+  backface-visibility: hidden;
+}
+
+.coinBack {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin {
+    transition: none;
+  }
+}

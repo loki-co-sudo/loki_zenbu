@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { Die, randomDiceSpin, type DiceSpin } from '@/shared/ui/Die';
+import { prefersReducedMotion } from '@/shared/ui/prefersReducedMotion';
 import { drawLottery, flipCoin, randomInRange, rollDice, type CoinFace } from './diceEngine';
 import { useDice } from './diceStore';
 import styles from './DicePage.module.css';
@@ -12,6 +14,14 @@ type Mode = 'dice' | 'coin' | 'range' | 'lottery';
 
 const SIDE_OPTIONS = [4, 6, 8, 10, 12, 20, 100];
 
+/** `shared/ui/Die` の CSS アニメーション(0.9秒)と揃える。 */
+const DIE_ROLL_ANIMATION_MS = 900;
+/** コインが回転する見た目の長さ。 */
+const COIN_FLIP_ANIMATION_MS = 800;
+/** 数の範囲・くじ引きで、結果を出す前に高速でスクロールして見せる長さ。 */
+const SCRAMBLE_ANIMATION_MS = 1000;
+const SCRAMBLE_TICK_MS = 50;
+
 export default function DicePage() {
   const [mode, setMode] = useState<Mode>('dice');
 
@@ -19,33 +29,66 @@ export default function DicePage() {
   const [sides, setSides] = useState(6);
   const [diceResult, setDiceResult] = useState<number[] | null>(null);
   const [diceSpin, setDiceSpin] = useState(0);
+  const [diceSpins, setDiceSpins] = useState<DiceSpin[]>([]);
+  const [isDiceRolling, setIsDiceRolling] = useState(false);
+  const diceRollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [coinResult, setCoinResult] = useState<CoinFace | null>(null);
-  const [coinSpin, setCoinSpin] = useState(0);
+  const [coinRotation, setCoinRotation] = useState(0);
 
   const [rangeMin, setRangeMin] = useState('1');
   const [rangeMax, setRangeMax] = useState('100');
   const [rangeResult, setRangeResult] = useState<number | null>(null);
-  const [rangeSpin, setRangeSpin] = useState(0);
+  const [rangeDisplay, setRangeDisplay] = useState<number | null>(null);
+  const rangeScrambleRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { choices, addChoice, removeChoice } = useDice();
   const [choiceInput, setChoiceInput] = useState('');
   const [lotteryResult, setLotteryResult] = useState<string | null>(null);
-  const [lotterySpin, setLotterySpin] = useState(0);
+  const [lotteryDisplay, setLotteryDisplay] = useState<string | null>(null);
+  const lotteryScrambleRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const hydrated = useHydrated(useDice);
+
+  useEffect(
+    () => () => {
+      if (diceRollTimeoutRef.current) clearTimeout(diceRollTimeoutRef.current);
+      if (rangeScrambleRef.current) clearInterval(rangeScrambleRef.current);
+      if (lotteryScrambleRef.current) clearInterval(lotteryScrambleRef.current);
+    },
+    [],
+  );
+
   if (!hydrated) return <HydrationPending />;
 
   const rollTheDice = () => {
     vibrate(20);
-    setDiceResult(rollDice(diceCount, sides));
+    const result = rollDice(diceCount, sides);
+    setDiceResult(result);
     setDiceSpin((s) => s + 1);
+    setDiceSpins(result.map(() => randomDiceSpin()));
+
+    if (diceRollTimeoutRef.current) clearTimeout(diceRollTimeoutRef.current);
+    if (prefersReducedMotion()) {
+      setIsDiceRolling(false);
+      return;
+    }
+    setIsDiceRolling(true);
+    diceRollTimeoutRef.current = setTimeout(() => setIsDiceRolling(false), DIE_ROLL_ANIMATION_MS);
   };
 
   const flip = () => {
     vibrate(20);
-    setCoinResult(flipCoin());
-    setCoinSpin((s) => s + 1);
+    const result = flipCoin();
+    setCoinResult(result);
+    const targetParity = result === 'tails' ? 180 : 0;
+    if (prefersReducedMotion()) {
+      // 演出は飛ばすが、結果に対応する面(0=表/180=裏)には必ず合わせる。
+      setCoinRotation(targetParity);
+      return;
+    }
+    const turns = 4 + Math.floor(Math.random() * 3);
+    setCoinRotation((prev) => Math.ceil(prev / 360) * 360 + turns * 360 + targetParity);
   };
 
   const pickRange = () => {
@@ -53,14 +96,48 @@ export default function DicePage() {
     const max = Number(rangeMax);
     if (!Number.isFinite(min) || !Number.isFinite(max)) return;
     vibrate(20);
-    setRangeResult(randomInRange(Math.trunc(min), Math.trunc(max)));
-    setRangeSpin((s) => s + 1);
+    const lo = Math.min(Math.trunc(min), Math.trunc(max));
+    const hi = Math.max(Math.trunc(min), Math.trunc(max));
+    const result = randomInRange(lo, hi);
+    setRangeResult(result);
+
+    if (rangeScrambleRef.current) clearInterval(rangeScrambleRef.current);
+    if (prefersReducedMotion()) {
+      setRangeDisplay(result);
+      return;
+    }
+    const startedAt = Date.now();
+    rangeScrambleRef.current = setInterval(() => {
+      if (Date.now() - startedAt >= SCRAMBLE_ANIMATION_MS) {
+        if (rangeScrambleRef.current) clearInterval(rangeScrambleRef.current);
+        setRangeDisplay(result);
+        return;
+      }
+      setRangeDisplay(lo + Math.floor(Math.random() * (hi - lo + 1)));
+    }, SCRAMBLE_TICK_MS);
   };
 
   const draw = () => {
+    if (choices.length === 0) return;
     vibrate(20);
-    setLotteryResult(drawLottery(choices.map((c) => c.label)));
-    setLotterySpin((s) => s + 1);
+    const labels = choices.map((c) => c.label);
+    const result = drawLottery(labels);
+    setLotteryResult(result);
+
+    if (lotteryScrambleRef.current) clearInterval(lotteryScrambleRef.current);
+    if (prefersReducedMotion()) {
+      setLotteryDisplay(result);
+      return;
+    }
+    const startedAt = Date.now();
+    lotteryScrambleRef.current = setInterval(() => {
+      if (Date.now() - startedAt >= SCRAMBLE_ANIMATION_MS) {
+        if (lotteryScrambleRef.current) clearInterval(lotteryScrambleRef.current);
+        setLotteryDisplay(result);
+        return;
+      }
+      setLotteryDisplay(labels[Math.floor(Math.random() * labels.length)] ?? null);
+    }, SCRAMBLE_TICK_MS);
   };
 
   return (
@@ -111,9 +188,24 @@ export default function DicePage() {
               </select>
             </label>
           </div>
-          <p key={diceSpin} className={styles.result} data-testid="dice-result">
-            {diceResult ? diceResult.join(' ') : '?'}
-          </p>
+
+          {sides === 6 && diceResult ? (
+            <div
+              className={styles.dieRow}
+              data-testid="dice-result"
+              role="img"
+              aria-label={`出目 ${diceResult.join(' ')}`}
+            >
+              {diceResult.map((value, i) => (
+                <Die key={i} value={value} rolling={isDiceRolling} spin={diceSpins[i] ?? { x: 0, y: 0, z: 0 }} delayMs={i * 80} />
+              ))}
+            </div>
+          ) : (
+            <p key={diceSpin} className={styles.result} data-testid="dice-result">
+              {diceResult ? diceResult.join(' ') : '?'}
+            </p>
+          )}
+
           <Button variant="primary" block onClick={rollTheDice} data-testid="dice-roll">
             振る
           </Button>
@@ -122,9 +214,17 @@ export default function DicePage() {
 
       {mode === 'coin' ? (
         <div className={styles.body}>
-          <p key={coinSpin} className={styles.result} data-testid="coin-result">
-            {coinResult === null ? '?' : coinResult === 'heads' ? '表' : '裏'}
-          </p>
+          <div className={styles.coinScene}>
+            <div
+              className={styles.coin}
+              style={{ transform: `rotateY(${coinRotation}deg)`, transitionDuration: `${COIN_FLIP_ANIMATION_MS}ms` }}
+              data-testid="coin-result"
+              data-result={coinResult ?? undefined}
+            >
+              <div className={`${styles.coinFace} ${styles.coinFront}`}>表</div>
+              <div className={`${styles.coinFace} ${styles.coinBack}`}>裏</div>
+            </div>
+          </div>
           <Button variant="primary" block onClick={flip} data-testid="coin-flip">
             投げる
           </Button>
@@ -154,8 +254,8 @@ export default function DicePage() {
               data-testid="range-max"
             />
           </div>
-          <p key={rangeSpin} className={styles.result} data-testid="range-result">
-            {rangeResult ?? '?'}
+          <p className={styles.result} data-testid="range-result">
+            {rangeDisplay ?? rangeResult ?? '?'}
           </p>
           <Button variant="primary" block onClick={pickRange} data-testid="range-pick">
             決める
@@ -206,8 +306,8 @@ export default function DicePage() {
             </ul>
           )}
 
-          <p key={lotterySpin} className={styles.result} data-testid="lottery-result">
-            {lotteryResult ?? '?'}
+          <p className={styles.result} data-testid="lottery-result">
+            {lotteryDisplay ?? lotteryResult ?? '?'}
           </p>
           <Button variant="primary" block onClick={draw} disabled={choices.length === 0} data-testid="lottery-draw">
             引く

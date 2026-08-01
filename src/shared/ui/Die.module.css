@@ -1,0 +1,156 @@
+.dieUnit {
+  position: relative;
+  width: 60px;
+  height: 60px;
+}
+
+.dieScene {
+  width: 100%;
+  height: 100%;
+  perspective: 260px;
+}
+
+.die {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--dice-fx, 0deg)) rotateY(var(--dice-fy, 0deg)) rotateZ(var(--dice-fz, 0deg));
+  will-change: transform;
+}
+
+.dieRolling {
+  animation: dieTumble 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
+}
+
+@keyframes dieTumble {
+  0% {
+    transform: translateY(-30px) scale(0.82) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  12% {
+    transform: translateY(1px) scale(1.05) rotateX(calc(var(--dice-fx) * 0.22)) rotateY(calc(var(--dice-fy) * 0.24))
+      rotateZ(calc(var(--dice-fz) * 0.2));
+  }
+  28% {
+    transform: translateY(-18px) scale(0.92) rotateX(calc(var(--dice-fx) * 0.48)) rotateY(calc(var(--dice-fy) * 0.5))
+      rotateZ(calc(var(--dice-fz) * 0.4));
+  }
+  46% {
+    transform: translateY(2px) scale(1.04) rotateX(calc(var(--dice-fx) * 0.7)) rotateY(calc(var(--dice-fy) * 0.72))
+      rotateZ(calc(var(--dice-fz) * 0.6));
+  }
+  64% {
+    transform: translateY(-8px) scale(0.97) rotateX(calc(var(--dice-fx) * 0.86)) rotateY(calc(var(--dice-fy) * 0.88))
+      rotateZ(calc(var(--dice-fz) * 0.8));
+  }
+  80% {
+    transform: translateY(2px) scale(1.02) rotateX(calc(var(--dice-fx) * 0.96)) rotateY(calc(var(--dice-fy) * 0.97))
+      rotateZ(calc(var(--dice-fz) * 0.94));
+  }
+  100% {
+    transform: translateY(0) scale(1) rotateX(var(--dice-fx)) rotateY(var(--dice-fy)) rotateZ(var(--dice-fz));
+  }
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 9px;
+  gap: 2px;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 3px 6px rgb(0 0 0 / 0.15);
+  backface-visibility: hidden;
+}
+
+.faceFront {
+  transform: translateZ(30px);
+}
+.faceBack {
+  transform: rotateY(180deg) translateZ(30px);
+}
+.faceTop {
+  transform: rotateX(90deg) translateZ(30px);
+}
+.faceBottom {
+  transform: rotateX(-90deg) translateZ(30px);
+}
+.faceRight {
+  transform: rotateY(90deg) translateZ(30px);
+}
+.faceLeft {
+  transform: rotateY(-90deg) translateZ(30px);
+}
+
+.pip {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--text);
+  place-self: center;
+}
+
+.pipEmpty {
+  visibility: hidden;
+}
+
+.dieShadow {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 70%;
+  height: 10px;
+  margin-left: -35%;
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.4);
+  filter: blur(2px);
+  opacity: 0.45;
+  transform: scale(0.9);
+}
+
+.dieShadowBounce {
+  animation: dieShadowBounce 0.9s cubic-bezier(0.32, 0.04, 0.35, 1) both;
+}
+
+@keyframes dieShadowBounce {
+  0% {
+    opacity: 0.22;
+    transform: scale(0.55);
+  }
+  12% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  28% {
+    opacity: 0.28;
+    transform: scale(0.72);
+  }
+  46% {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  64% {
+    opacity: 0.33;
+    transform: scale(0.8);
+  }
+  80% {
+    opacity: 0.48;
+    transform: scale(0.93);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dieRolling,
+  .dieShadowBounce {
+    animation: none !important;
+  }
+}
