@@ -14,7 +14,7 @@ test.describe('設定', () => {
   });
 
   test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
-    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 1 発見');
-    await expect(page.getByTestId('secret-row')).toHaveText('???');
+    await expect(page.getByTestId('secrets-progress')).toHaveText('0 / 2 発見');
+    await expect(page.getByTestId('secret-row').first()).toHaveText('???');
   });
 });

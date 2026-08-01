@@ -17,6 +17,12 @@ export const SECRETS: SecretDefinition[] = [
     name: '裏メニュー',
     description: 'ホーム画面のロゴを一定時間内に5回連続タップすると開く、いたずら設定パネル。',
   },
+  {
+    id: 'trickster-icon',
+    name: '化けの皮',
+    description:
+      'ツールカードの絵文字が、ごくまれに一瞬だけ牝馬・鮭・ハエ・老婆にすり替わる。ロキが化けた姿にちなむ。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

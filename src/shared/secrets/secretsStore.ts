@@ -11,7 +11,13 @@ type SecretsState = {
   disabledIds: string[];
   toggleSecretEnabled: (id: string) => void;
   isSecretEnabled: (id: string) => boolean;
+
+  /** T-702「化けの皮」の発生確率(%)。裏メニューで調整できる。既定1%。 */
+  tricksterIconChancePercent: number;
+  setTricksterIconChancePercent: (percent: number) => void;
 };
+
+const DEFAULT_TRICKSTER_ICON_CHANCE_PERCENT = 1;
 
 export const useSecrets = create<SecretsState>()(
   persisted<SecretsState>(
@@ -32,11 +38,19 @@ export const useSecrets = create<SecretsState>()(
         });
       },
       isSecretEnabled: (id) => !get().disabledIds.includes(id),
+
+      tricksterIconChancePercent: DEFAULT_TRICKSTER_ICON_CHANCE_PERCENT,
+      setTricksterIconChancePercent: (percent) =>
+        set({ tricksterIconChancePercent: Math.max(0, Math.min(100, percent)) }),
     }),
     {
       featureId: 'secrets',
       version: 1,
-      partialize: (s) => ({ discoveredIds: s.discoveredIds, disabledIds: s.disabledIds }),
+      partialize: (s) => ({
+        discoveredIds: s.discoveredIds,
+        disabledIds: s.disabledIds,
+        tricksterIconChancePercent: s.tricksterIconChancePercent,
+      }),
     },
   ),
 );

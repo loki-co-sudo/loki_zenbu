@@ -35,4 +35,18 @@ describe('useSecrets', () => {
     useSecrets.getState().toggleSecretEnabled('loki-a');
     expect(useSecrets.getState().isSecretEnabled('loki-a')).toBe(true);
   });
+
+  it('tricksterIconChancePercent の既定値は1で、setで変更できる', () => {
+    useSecrets.setState({ tricksterIconChancePercent: 1 });
+    expect(useSecrets.getState().tricksterIconChancePercent).toBe(1);
+    useSecrets.getState().setTricksterIconChancePercent(10);
+    expect(useSecrets.getState().tricksterIconChancePercent).toBe(10);
+  });
+
+  it('setTricksterIconChancePercent は 0〜100 にクランプする', () => {
+    useSecrets.getState().setTricksterIconChancePercent(-5);
+    expect(useSecrets.getState().tricksterIconChancePercent).toBe(0);
+    useSecrets.getState().setTricksterIconChancePercent(500);
+    expect(useSecrets.getState().tricksterIconChancePercent).toBe(100);
+  });
 });

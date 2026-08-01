@@ -78,4 +78,22 @@ test.describe('アプリの土台', () => {
 
     await expect(page.getByTestId('hidden-menu')).toBeHidden();
   });
+
+  test('化けの皮: 発生確率を100%にすると必ず発見される(T-702)', async ({ page }) => {
+    await page.goto('/');
+    const logo = page.getByTestId('home-logo');
+    for (let i = 0; i < 5; i++) await logo.click();
+    await page.getByTestId('hidden-menu-trickster-icon-chance').fill('100');
+    await page.getByTestId('hidden-menu-close').click();
+
+    // フルリロードはしない: 確率設定はすでにメモリ上のストアに反映されているので、
+    // 画面遷移でツール一覧を再マウントさせるだけでよい
+    // (リロードするとハイドレーション待ちの間だけ既定値(1%)で判定されるレースが起きうる)。
+    await page.getByRole('link', { name: '設定' }).click();
+    await page.getByRole('link', { name: 'ホーム' }).click();
+
+    // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため 2/2。
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByTestId('secrets-progress')).toHaveText('2 / 2 発見');
+  });
 });

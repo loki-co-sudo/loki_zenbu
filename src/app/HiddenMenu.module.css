@@ -36,8 +36,9 @@
 
 .row {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
 }
 
 .rowLabel {
@@ -49,6 +50,27 @@
   min-height: var(--tap-min);
   font-size: var(--fs-sm);
   color: var(--text);
+}
+
+.percentLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: calc(var(--tap-min) + var(--sp-2));
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.percentInput {
+  width: 56px;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
 }
 
 .note {

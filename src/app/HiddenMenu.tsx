@@ -10,6 +10,8 @@ import styles from './HiddenMenu.module.css';
 export function HiddenMenu({ onClose }: { onClose: () => void }) {
   const disabledIds = useSecrets((s) => s.disabledIds);
   const toggle = useSecrets((s) => s.toggleSecretEnabled);
+  const tricksterIconChancePercent = useSecrets((s) => s.tricksterIconChancePercent);
+  const setTricksterIconChancePercent = useSecrets((s) => s.setTricksterIconChancePercent);
 
   return (
     <div className={styles.overlay} role="dialog" aria-label="いたずら設定" data-testid="hidden-menu">
@@ -30,6 +32,21 @@ export function HiddenMenu({ onClose }: { onClose: () => void }) {
                   />
                   <span>{s.name}</span>
                 </label>
+                {s.id === 'trickster-icon' ? (
+                  <label className={styles.percentLabel}>
+                    発生確率
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={tricksterIconChancePercent}
+                      onChange={(e) => setTricksterIconChancePercent(Number(e.target.value))}
+                      className={styles.percentInput}
+                      data-testid="hidden-menu-trickster-icon-chance"
+                    />
+                    %
+                  </label>
+                ) : null}
               </li>
             ))}
           </ul>
