@@ -745,11 +745,11 @@
 
 ### QRコード `qr` — T-501 — 実装済み
 
-- **生成**: テキスト/URL → QR 画像（Canvas 描画）。長押しで保存できる形にする。
-- **読み取り**: `BarcodeDetector` があればカメラで読む。**iOS Safari は未対応**なので、
-  非対応時は読み取りタブ自体を「この端末では使えません」と説明して出す。
+- **生成のみ**: テキスト/URL → QR 画像（Canvas 描画）。長押しで保存できる形にする。
+- **読み取り(カメラでのスキャン)は削除済み**(2026-08-02、[ADR-0016](DECISIONS.md))。
+  `BarcodeDetector` を使う設計だったが、iOS Safari が一貫して未対応と判明したため、
+  このアプリが優先する iOS で機能しない画面を残す意味が無いと判断した。
 - **決めごと**:
-  - カメラ許可が拒否されたときの案内を必ず作る。
   - **QRコード生成には `qrcode-generator` を依存として追加した**(ユーザーに相談のうえ決定、
     2026-08-01)。依存ゼロ・MITライセンスの軽量ライブラリで、誤り訂正符号の計算だけを任せ、
     実際の Canvas 描画はアプリ側で行う(`buildQrMatrix()` が返す `boolean[][]` を
@@ -761,15 +761,9 @@
   - 生成した Canvas はそのまま画面に置かず、`toDataURL()` で `<img>` に変換してから
     表示する。`<canvas>` は長押しで保存できないブラウザが多いが、`<img>` にすれば
     iOS/Android とも標準の「画像を保存」導線に乗る。
-  - `BarcodeDetector` の型は TypeScript の標準 DOM lib に無いため、
-    `src/features/qr/barcodeDetector.d.ts` に最小限のアンビエント宣言を置く。
-  - 読み取りに成功したら、`https://`/`http://` で始まる場合だけ「開く」ボタンを出す
-    (任意のテキストを無条件に `window.open` しない)。
 - **検証**: `src/features/qr/qrEngine.test.ts`(空文字/長すぎる文字列で `null`、
-  生成される配列が正方形であること、決定性、`BarcodeDetector` 対応判定のモック)、
-  `e2e/qr.spec.ts`(生成タブの既定表示、入力するとQR画像が出ること、
-  `BarcodeDetector` 非対応環境での読み取りタブのフォールバック、`expectMobileFriendly`)。
-  実際に読み取れるかは `jsQR` を使った手動デコードで別途確認した(自動テストには含めない)。
+  生成される配列が正方形であること、決定性)、
+  `e2e/qr.spec.ts`(未入力の案内表示、入力するとQR画像が出ること、`expectMobileFriendly`)。
 
 ### 懐中電灯 `flashlight` — T-502 — 実装済み
 

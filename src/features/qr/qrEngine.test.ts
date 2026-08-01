@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildQrMatrix, hasBarcodeDetector } from './qrEngine';
+import { describe, expect, it } from 'vitest';
+import { buildQrMatrix } from './qrEngine';
 
 describe('buildQrMatrix', () => {
   it('空文字は null', () => {
@@ -36,20 +36,5 @@ describe('buildQrMatrix', () => {
   it('符号化できないほど長い文字列は null(例外を投げない)', () => {
     const huge = 'x'.repeat(20000);
     expect(buildQrMatrix(huge)).toBeNull();
-  });
-});
-
-describe('hasBarcodeDetector', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('window.BarcodeDetector が無ければ false(既定のテスト環境)', () => {
-    expect(hasBarcodeDetector()).toBe(false);
-  });
-
-  it('window.BarcodeDetector があれば true', () => {
-    vi.stubGlobal('BarcodeDetector', class {});
-    expect(hasBarcodeDetector()).toBe(true);
   });
 });

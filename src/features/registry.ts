@@ -289,7 +289,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'qr',
     name: 'QRコード',
-    description: '読み取りと生成',
+    description: 'テキスト/URLから生成',
     icon: '🔳',
     category: 'device',
     status: 'ready',

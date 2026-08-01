@@ -33,8 +33,3 @@ export function buildQrMatrix(text: string): QrMatrix | null {
     return null;
   }
 }
-
-/** `BarcodeDetector`(カメラでのQR読み取り)に対応しているか。iOS Safari は非対応。 */
-export function hasBarcodeDetector(): boolean {
-  return typeof window !== 'undefined' && 'BarcodeDetector' in window;
-}

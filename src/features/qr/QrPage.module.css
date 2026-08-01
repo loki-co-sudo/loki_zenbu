@@ -4,28 +4,6 @@
   gap: var(--sp-4);
 }
 
-.tabs {
-  display: flex;
-  gap: var(--sp-2);
-}
-
-.tab {
-  flex: 1;
-  min-height: var(--tap-min);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: var(--fs-md);
-  font-weight: 700;
-}
-
-.tab[aria-selected='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
 .card {
   display: flex;
   flex-direction: column;
@@ -78,25 +56,4 @@
   font-size: var(--fs-sm);
   color: var(--text-muted);
   text-align: center;
-}
-
-.resultText {
-  font-size: var(--fs-md);
-  color: var(--text);
-  word-break: break-all;
-  text-align: center;
-}
-
-.resultActions {
-  display: flex;
-  gap: var(--sp-2);
-}
-
-.video {
-  width: 100%;
-  max-width: 320px;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--r-md);
-  background: #000000;
-  object-fit: cover;
 }
