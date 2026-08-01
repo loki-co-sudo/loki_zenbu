@@ -5,6 +5,8 @@
   --wheel-visible: 5;
 
   position: relative;
+  /* .highlight を確実に列の数字より下に沈めるためのスタッキングコンテキスト */
+  z-index: 0;
   display: flex;
   justify-content: center;
   gap: var(--sp-2);
@@ -14,9 +16,11 @@
   padding: var(--sp-2) var(--sp-3);
 }
 
-/* 中央の「選択中」の帯 */
+/* 中央の「選択中」の帯。position:absolute のままだと z-index を指定しない限り
+   通常配置の列(数字)より前面に描画され、数字を覆い隠してしまう。 */
 .highlight {
   position: absolute;
+  z-index: -1;
   left: var(--sp-3);
   right: var(--sp-3);
   top: 50%;
