@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardinalOf, headingFromEvent } from './compassEngine';
+import { cardinalOf, headingFromEvent, isTrueNorth } from './compassEngine';
 
 describe('headingFromEvent', () => {
   it('webkitCompassHeading があればそれをそのまま使う(iOS)', () => {
@@ -38,5 +38,32 @@ describe('cardinalOf: 16方位', () => {
   it('360度以上/負の値も正規化して扱う', () => {
     expect(cardinalOf(360)).toBe('北');
     expect(cardinalOf(-90)).toBe('西');
+  });
+});
+
+describe('isTrueNorth: 真北判定(T-716)', () => {
+  it('ちょうど0度は true', () => {
+    expect(isTrueNorth(0)).toBe(true);
+  });
+
+  it('許容誤差(既定2度)の範囲内は true(0度側)', () => {
+    expect(isTrueNorth(1.5)).toBe(true);
+    expect(isTrueNorth(2)).toBe(true);
+  });
+
+  it('許容誤差の範囲内は true(360度側、境界をまたぐ)', () => {
+    expect(isTrueNorth(358.5)).toBe(true);
+    expect(isTrueNorth(358)).toBe(true);
+  });
+
+  it('許容誤差を超えると false', () => {
+    expect(isTrueNorth(3)).toBe(false);
+    expect(isTrueNorth(357)).toBe(false);
+    expect(isTrueNorth(180)).toBe(false);
+  });
+
+  it('許容誤差を指定できる', () => {
+    expect(isTrueNorth(5, 10)).toBe(true);
+    expect(isTrueNorth(5, 1)).toBe(false);
   });
 });

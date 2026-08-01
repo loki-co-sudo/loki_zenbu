@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { needsExplicitPermission, requestSensorPermission, type SensorEventCtor } from '@/shared/device/motionPermission';
-import { cardinalOf, headingFromEvent } from './compassEngine';
+import { useSecrets } from '@/shared/secrets/secretsStore';
+import {
+  cardinalOf,
+  headingFromEvent,
+  isTrueNorth,
+  TRUE_NORTH_LINE,
+  TRUE_NORTH_LINE_DURATION_MS,
+} from './compassEngine';
 import styles from './CompassPage.module.css';
 
 type Status = 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported';
@@ -13,7 +20,10 @@ function getCtor(): (typeof DeviceOrientationEvent & SensorEventCtor) | undefine
 export default function CompassPage() {
   const [status, setStatus] = useState<Status>('idle');
   const [heading, setHeading] = useState<number | null>(null);
+  const [northLine, setNorthLine] = useState<string | null>(null);
   const listenerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
+  const northTriggeredRef = useRef(false);
+  const northLineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -21,6 +31,7 @@ export default function CompassPage() {
         window.removeEventListener('deviceorientationabsolute', listenerRef.current);
         window.removeEventListener('deviceorientation', listenerRef.current);
       }
+      if (northLineTimerRef.current) clearTimeout(northLineTimerRef.current);
     };
   }, []);
 
@@ -31,6 +42,23 @@ export default function CompassPage() {
       if (h !== null) {
         received = true;
         setHeading(h);
+
+        // T-716(ユーザー提案): 真北を向いた瞬間だけ一言を出す。向いたままの間に
+        // 何度も出さないよう、離れて戻ってくるまでは再発動しない(立ち上がりのみ)。
+        if (isTrueNorth(h)) {
+          if (!northTriggeredRef.current) {
+            northTriggeredRef.current = true;
+            const secrets = useSecrets.getState();
+            if (secrets.isSecretEnabled('true-north')) {
+              secrets.discoverSecret('true-north');
+              setNorthLine(TRUE_NORTH_LINE);
+              if (northLineTimerRef.current) clearTimeout(northLineTimerRef.current);
+              northLineTimerRef.current = setTimeout(() => setNorthLine(null), TRUE_NORTH_LINE_DURATION_MS);
+            }
+          }
+        } else {
+          northTriggeredRef.current = false;
+        }
       }
     };
     listenerRef.current = handler;
@@ -114,6 +142,11 @@ export default function CompassPage() {
       <p className={styles.heading} data-testid="compass-heading">
         {heading === null ? '計測中…' : `${Math.round(displayHeading)}° ${cardinalOf(displayHeading)}`}
       </p>
+      {northLine ? (
+        <p className={styles.northLine} data-testid="compass-true-north-line">
+          {northLine}
+        </p>
+      ) : null}
     </div>
   );
 }

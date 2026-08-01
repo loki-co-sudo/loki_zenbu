@@ -89,6 +89,11 @@ export const SECRETS: SecretDefinition[] = [
     name: 'ロギの俊足',
     description: '反応速度で自己ベストを更新すると、大食い競争で負けた炎の巨人「ロギ」にちなむ一言が出る。',
   },
+  {
+    id: 'true-north',
+    name: '真実を曲げる神',
+    description: '方位磁針が真北を指した瞬間だけ、数秒だけ皮肉な一言が表示される。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };
