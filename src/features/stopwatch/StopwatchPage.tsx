@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTicker } from '@/shared/time/useTicker';
 import { formatStopwatch } from '@/shared/time/format';
 import { Button } from '@/shared/ui/Button';
@@ -5,7 +6,11 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { elapsedOf, lapSplits, useStopwatch } from './stopwatchStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './StopwatchPage.module.css';
+
+/** T-705「フェンリルの咆哮」: 24時間ぶんの連続計測で解放される。 */
+const FENRIR_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 /**
  * ストップウォッチ画面。
@@ -22,6 +27,13 @@ export default function StopwatchPage() {
   const splits = lapSplits(laps);
 
   const hydrated = useHydrated(useStopwatch);
+
+  const fenrirEnabled = useSecrets((s) => s.isSecretEnabled('fenrir'));
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  useEffect(() => {
+    if (fenrirEnabled && elapsed >= FENRIR_THRESHOLD_MS) discoverSecret('fenrir');
+  }, [elapsed, fenrirEnabled, discoverSecret]);
+
   if (!hydrated) return <HydrationPending />;
 
   return (

@@ -46,4 +46,16 @@ test.describe('ストップウォッチ', () => {
 
     await expect(page.getByTestId('stopwatch-display')).toHaveText('00:00.00');
   });
+
+  test('フェンリルの咆哮: 24時間ぶんの連続計測で発見される(T-705)', async ({ page }) => {
+    // 実時間では24時間待てないので、Playwrightの仮想クロックで一気に進める。
+    await page.clock.install();
+    await page.goto('/t/stopwatch');
+    await page.getByTestId('stopwatch-toggle').click();
+
+    await page.clock.fastForward(24 * 60 * 60 * 1000 + 1000);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('フェンリルの咆哮', { exact: true })).toBeVisible();
+  });
 });

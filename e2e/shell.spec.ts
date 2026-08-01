@@ -92,8 +92,8 @@ test.describe('アプリの土台', () => {
     await page.getByRole('link', { name: '設定' }).click();
     await page.getByRole('link', { name: 'ホーム' }).click();
 
-    // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため 2/4。
+    // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため 2/5。
     await page.getByRole('link', { name: '設定' }).click();
-    await expect(page.getByTestId('secrets-progress')).toHaveText('2 / 4 発見');
+    await expect(page.getByTestId('secrets-progress')).toHaveText('2 / 5 発見');
   });
 });

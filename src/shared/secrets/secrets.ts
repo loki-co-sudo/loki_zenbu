@@ -34,6 +34,11 @@ export const SECRETS: SecretDefinition[] = [
     name: '化かし合い',
     description: '設定画面のバージョン表記を素早く3回タップすると、ダーク/ライトが切り替わる。',
   },
+  {
+    id: 'fenrir',
+    name: 'フェンリルの咆哮',
+    description: 'ストップウォッチで24時間ぶんの連続計測に到達すると解放される。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };
