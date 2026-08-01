@@ -47,4 +47,25 @@ test.describe('割り勘', () => {
     await expect(page.getByTestId('split-bill-per-person')).toHaveCount(0);
     await expect(page.getByTestId('split-bill-host')).toHaveText('¥5,000');
   });
+
+  test('公平は退屈: 端数調整なしで全員ぴったり同額だと皮肉な一言が出る(T-714)', async ({ page }) => {
+    await page.getByTestId('split-bill-total').fill('10000');
+    await page.getByRole('button', { name: '人数を増やす' }).click();
+    await page.getByRole('button', { name: '人数を増やす' }).click(); // 2人→4人
+
+    await expect(page.getByTestId('split-bill-per-person')).toHaveText('¥2,500');
+    await expect(page.getByTestId('split-bill-host')).toHaveText('¥2,500');
+    await expect(page.getByTestId('split-bill-even-taunt')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('公平は退屈', { exact: true })).toBeVisible();
+  });
+
+  test('端数調整が入る割り勘では一言が出ない', async ({ page }) => {
+    await page.getByTestId('split-bill-total').fill('10000');
+    await page.getByRole('button', { name: '人数を増やす' }).click(); // 2人→3人
+
+    await expect(page.getByTestId('split-bill-even-taunt')).toHaveCount(0);
+  });
 });

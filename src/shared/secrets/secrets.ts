@@ -79,6 +79,11 @@ export const SECRETS: SecretDefinition[] = [
     name: '境界を試す者',
     description: '電卓でゼロ除算をすると、数秒だけロキ的な皮肉の一言が表示される。',
   },
+  {
+    id: 'even-split-taunt',
+    name: '公平は退屈',
+    description: '割り勘の端数調整が要らず全員ぴったり同額になると、皮肉な一言が表示される。',
+  },
 ];
 
 export type SecretEntry = SecretDefinition & { discovered: boolean };

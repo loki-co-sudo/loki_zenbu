@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitBill, type RoundingMethod } from './splitBillEngine';
+import { isPerfectlyEvenSplit, splitBill, type RoundingMethod } from './splitBillEngine';
 
 const METHODS: RoundingMethod[] = ['roundUp', 'roundDown', 'hostAbsorbs'];
 
@@ -58,5 +58,22 @@ describe('splitBill: 境界', () => {
       expect(perPerson).toBe(0);
       expect(hostAmount).toBe(0);
     }
+  });
+});
+
+describe('isPerfectlyEvenSplit: 端数調整が要らない一言の発動条件(T-714)', () => {
+  it('ぴったり割り切れると true になる', () => {
+    const result = splitBill(10000, 4, 'roundUp');
+    expect(isPerfectlyEvenSplit(result, 4)).toBe(true);
+  });
+
+  it('端数調整が入る(幹事だけ金額が違う)と false', () => {
+    const result = splitBill(10000, 3, 'roundUp');
+    expect(isPerfectlyEvenSplit(result, 3)).toBe(false);
+  });
+
+  it('人数1人(幹事のみ)は金額が一致していても false(比べる相手がいない)', () => {
+    const result = splitBill(5000, 1, 'roundUp');
+    expect(isPerfectlyEvenSplit(result, 1)).toBe(false);
   });
 });

@@ -39,3 +39,14 @@ export function splitBill(total: number, people: number, method: RoundingMethod)
   const hostAmount = total - perPerson * others;
   return { perPerson, hostAmount };
 }
+
+/**
+ * T-714(ユーザー提案): 端数調整が一切要らず、幹事も含めて全員がぴったり同額に
+ * なったかどうか。1人(幹事のみ)のときは「全員」を比べる相手がいないため対象外。
+ */
+export function isPerfectlyEvenSplit(result: SplitResult, people: number): boolean {
+  return people > 1 && result.hostAmount === result.perPerson;
+}
+
+/** 端数調整が要らずぴったり割り切れたときだけ添える、ロキ的な皮肉の一言。 */
+export const EVEN_SPLIT_TAUNT_LINE = '均等とは退屈なものだ。次はどこかに綻びを作ってやろうか。';

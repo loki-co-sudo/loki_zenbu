@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { splitBill, type RoundingMethod } from './splitBillEngine';
+import { useEffect, useState } from 'react';
+import { EVEN_SPLIT_TAUNT_LINE, isPerfectlyEvenSplit, splitBill, type RoundingMethod } from './splitBillEngine';
+import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './SplitBillPage.module.css';
 
 const METHOD_LABEL: Record<RoundingMethod, string> = {
@@ -22,6 +23,15 @@ export default function SplitBillPage() {
   const total = Number(totalInput);
   const isValid = totalInput.trim() !== '' && Number.isFinite(total);
   const result = isValid ? splitBill(total, people, method) : null;
+
+  const isSecretEnabled = useSecrets((s) => s.isSecretEnabled);
+  const discoverSecret = useSecrets((s) => s.discoverSecret);
+  const showEvenSplitTaunt =
+    result !== null && isPerfectlyEvenSplit(result, people) && isSecretEnabled('even-split-taunt');
+
+  useEffect(() => {
+    if (showEvenSplitTaunt) discoverSecret('even-split-taunt');
+  }, [showEvenSplitTaunt, discoverSecret]);
 
   const changePeople = (delta: number) => setPeople((p) => Math.max(1, Math.min(99, p + delta)));
 
@@ -103,6 +113,11 @@ export default function SplitBillPage() {
               {formatYen(result.hostAmount)}
             </span>
           </div>
+          {showEvenSplitTaunt ? (
+            <p className={styles.evenSplitTaunt} data-testid="split-bill-even-taunt">
+              {EVEN_SPLIT_TAUNT_LINE}
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className={styles.hint}>合計金額を入力してください。</p>
