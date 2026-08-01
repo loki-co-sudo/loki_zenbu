@@ -22,6 +22,7 @@
 | 状態 + 永続化 | zustand + `persisted()` | `src/shared/storage/persist.ts` 経由のみ |
 | 保存先 | IndexedDB (idb-keyval) | localStorage を直接使わない |
 | 日付計算 | date-fns v4 | タイムゾーン表示は `Intl.DateTimeFormat` |
+| QRコード生成 | qrcode-generator | 依存ゼロ。描画(Canvas)はアプリ側で行う(ADR-0010) |
 | スタイル | CSS Modules + デザイントークン | Tailwind 等は入れない |
 | PWA | vite-plugin-pwa | |
 | ユニットテスト | Vitest + Testing Library | |

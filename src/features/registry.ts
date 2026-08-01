@@ -292,8 +292,9 @@ export const TOOLS: ToolDefinition[] = [
     description: '読み取りと生成',
     icon: '🔳',
     category: 'device',
-    status: 'planned',
+    status: 'ready',
     keywords: ['qr', 'きゅーあーる', 'バーコード'],
+    component: lazy(() => import('./qr/QrPage')),
   },
   {
     id: 'flashlight',
