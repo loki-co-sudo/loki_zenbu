@@ -198,6 +198,37 @@ export function datesWithEvents(events: CalendarEvent[]): Set<string> {
   return new Set(events.map((e) => e.date));
 }
 
+/** `HH:mm` を分に変換する。 */
+function minutesOf(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+/**
+ * 次の予定(現在時刻以降で最も近いもの)。無ければ null(T-601)。
+ *
+ * 終日予定は当日いっぱい「次の予定」として扱う(23:59まで有効)。
+ * 今日の時刻指定予定は、開始時刻を過ぎていれば除外する。
+ */
+export function nextUpcomingEvent(events: CalendarEvent[], now: Date = new Date()): CalendarEvent | null {
+  const todayKey = dateKeyOf(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const upcoming = events.filter((e) => {
+    if (e.date !== todayKey) return e.date > todayKey;
+    if (e.allDay) return true;
+    return minutesOf(e.startTime ?? '00:00') >= nowMinutes;
+  });
+
+  upcoming.sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+    return (a.startTime ?? '').localeCompare(b.startTime ?? '');
+  });
+
+  return upcoming[0] ?? null;
+}
+
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `e${Date.now()}${Math.random().toString(36).slice(2)}`;
 }

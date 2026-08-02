@@ -13,6 +13,7 @@ import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
 import { isAprilFirst } from '@/shared/secrets/aprilFools';
 import { HiddenMenu } from '@/app/HiddenMenu';
+import { StatusCards } from '@/app/StatusCards';
 import { ToolGrid } from './ToolGrid';
 import styles from './HomePage.module.css';
 
@@ -82,6 +83,8 @@ export function HomePage() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </header>
+
+      <StatusCards />
 
       {CATEGORY_ORDER.map((cat) => {
         const categoryTools = ready.filter((t) => t.category === cat);

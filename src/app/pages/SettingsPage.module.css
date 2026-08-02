@@ -76,6 +76,21 @@
   text-align: center;
 }
 
+.toggleList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-min);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
 .secretList {
   display: flex;
   flex-direction: column;

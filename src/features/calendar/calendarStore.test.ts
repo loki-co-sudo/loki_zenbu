@@ -8,6 +8,7 @@ import {
   eventsOn,
   holidaysOf,
   monthGrid,
+  nextUpcomingEvent,
   springEquinoxDay,
   useCalendar,
   weekdayLabels,
@@ -172,6 +173,40 @@ describe('datesWithEvents', () => {
       event({ id: 'c', date: '2026-08-20' }),
     ];
     expect(datesWithEvents(events)).toEqual(new Set(['2026-08-15', '2026-08-20']));
+  });
+});
+
+describe('nextUpcomingEvent', () => {
+  const now = new Date(2026, 7, 15, 10, 30); // 2026-08-15 10:30
+
+  it('今日のこれからの時刻指定予定を選ぶ(過ぎたものは除外)', () => {
+    const events = [
+      event({ id: 'past', date: '2026-08-15', allDay: false, startTime: '09:00' }),
+      event({ id: 'future', date: '2026-08-15', allDay: false, startTime: '15:00' }),
+    ];
+    expect(nextUpcomingEvent(events, now)?.id).toBe('future');
+  });
+
+  it('終日予定は当日いっぱい「次の予定」として扱う', () => {
+    const events = [event({ id: 'allday', date: '2026-08-15', allDay: true })];
+    expect(nextUpcomingEvent(events, now)?.id).toBe('allday');
+  });
+
+  it('今日より先の予定の中では最も近い日を選ぶ', () => {
+    const events = [
+      event({ id: 'far', date: '2026-08-20', allDay: true }),
+      event({ id: 'near', date: '2026-08-16', allDay: true }),
+    ];
+    expect(nextUpcomingEvent(events, now)?.id).toBe('near');
+  });
+
+  it('過去の予定しか無ければ null', () => {
+    const events = [event({ id: 'gone', date: '2026-08-14', allDay: true })];
+    expect(nextUpcomingEvent(events, now)).toBeNull();
+  });
+
+  it('予定が無ければ null', () => {
+    expect(nextUpcomingEvent([], now)).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@ import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
 import { useLongPress } from '@/shared/secrets/useLongPress';
+import { STATUS_CARD_IDS, STATUS_CARD_LABELS, useHomeStatusSettings } from '@/app/homeStatusSettings';
 import styles from './SettingsPage.module.css';
 import home from './HomePage.module.css';
 
@@ -39,6 +40,10 @@ export function SettingsPage() {
   // マウント直後にタップされると、後から届く IndexedDB の読み込み結果で
   // 選んだ外観が消えることがある。ハイドレーション完了までボタンを出さない(ADR-0011)。
   const themeHydrated = useHydrated(useTheme);
+
+  const statusEnabled = useHomeStatusSettings((s) => s.enabled);
+  const setStatusEnabled = useHomeStatusSettings((s) => s.setEnabled);
+  const statusHydrated = useHydrated(useHomeStatusSettings);
 
   const discoveredIds = useSecrets((s) => s.discoveredIds);
   const secretsHydrated = useHydrated(useSecrets);
@@ -136,6 +141,30 @@ export function SettingsPage() {
               </button>
             ))}
           </div>
+        ) : (
+          <HydrationPending />
+        )}
+      </Card>
+
+      <Card>
+        <h2 className={styles.groupTitle}>ホーム画面の表示</h2>
+        <p className={styles.note}>ホーム最上部に出す「今の状況」カードを選べます。該当データが無い項目は自動で非表示になります。</p>
+        {statusHydrated ? (
+          <ul className={styles.toggleList} data-testid="status-card-toggle-list">
+            {STATUS_CARD_IDS.map((id) => (
+              <li key={id}>
+                <label className={styles.toggleRow}>
+                  <input
+                    type="checkbox"
+                    checked={statusEnabled[id]}
+                    onChange={(e) => setStatusEnabled(id, e.target.checked)}
+                    data-testid={`status-card-toggle-${id}`}
+                  />
+                  <span>{STATUS_CARD_LABELS[id]}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
         ) : (
           <HydrationPending />
         )}

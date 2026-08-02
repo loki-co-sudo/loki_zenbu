@@ -39,6 +39,27 @@
   純関数テスト)、`e2e/shell.spec.ts`(長押しドラッグでの並べ替えと、
   リロード後も順序が保たれること)。
 
+- **「今の状況」カード(T-601)**: `src/app/StatusCards.tsx`。ヘッダーの直下、
+  カテゴリ別グリッドの上に、最大5枚のカードを並べる:
+  - **次の予定**: `calendarStore.nextUpcomingEvent()`。現在時刻以降で最も近い
+    予定(終日予定は当日23:59まで有効)。
+  - **未完了のToDo**: `todoStore.pendingOf()` の件数。`dueDate` は任意項目で
+    「今日」に紐づかないため、日付で絞らず未完了の総数を表示する。
+  - **進行中のタイマー**: 動作中(`isRunning && !isFinished`)のタイマーのうち
+    最も残り時間が短いもの。2本以上動いていれば「他n件」を添える。
+  - **次のアラーム**: 有効なアラームの中で次に鳴る時刻(`nextFireAt()`)が
+    最も近いもの。
+  - **直近の記念日**: `countdownStore.sortCountdowns()` で並べ、
+    `daysUntil() >= 0`(まだ来ていない、または今日)のものの先頭。
+  - 表示する項目は `/settings`「ホーム画面の表示」(`useHomeStatusSettings`、
+    `persisted()`)で個別にON/OFFできる(既定は全部ON)。
+  - **該当データが無いカードは個別に非表示、全カードが無ければ節ごと非表示**
+    (空カードを並べるより、何も出さない方が良い体験と判断。ADR-0025参照)。
+  - 全ストアのハイドレーション(`useHydrated`)が終わるまでは何も描画しない
+    (途中で空→データありに切り替わるレイアウトジャンプを避けるため)。
+  - **検証**: `src/features/calendar/calendarStore.test.ts`
+    (`nextUpcomingEvent` の境界値)、`e2e/home-status.spec.ts`。
+
 ---
 
 ## 時間
@@ -140,8 +161,8 @@
   - 時差・日付ズレは `Intl.DateTimeFormat` の `formatToParts` / `en-CA` の `YYYY-MM-DD` 出力を
     使って求める(UTC オフセットの文字列表記はロケール・実装依存でパースがぶれるため、
     数値化してから計算する)。DST(夏時間)も自然に反映される。
-  - 並べ替えは長押しドラッグではなく、行ごとの ↑↓ ボタン(ホーム画面の並べ替え T-601 は
-    別タスクで検討)。
+  - 並べ替えは長押しドラッグではなく、行ごとの ↑↓ ボタン(ホーム画面タイルの
+    長押しドラッグ並べ替えはT-602で別途実装済み)。
 - **検証**: `src/features/world-clock/worldClockStore.test.ts`（固定時刻での時差計算・
   日付ズレの境界・DST での時差変化）, `e2e/world-clock.spec.ts`。
 
