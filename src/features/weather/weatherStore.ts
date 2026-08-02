@@ -154,9 +154,10 @@ export const useWeather = create<WeatherState>()(
       lastFetchFailed: false,
       loading: false,
 
+      // 取得自体は WeatherPage の useEffect(officeCode の変化を見る)に任せる。
+      // ここでも refresh() を呼ぶと選択のたびに2回取得してしまうため。
       setOfficeCode: (code) => {
         set({ officeCode: code, forecast: null, fetchedAt: null, lastFetchFailed: false });
-        void get().refresh();
       },
 
       refresh: async () => {
