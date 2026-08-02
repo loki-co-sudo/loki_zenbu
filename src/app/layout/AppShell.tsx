@@ -11,14 +11,22 @@ import styles from './AppShell.module.css';
  * オーバーレイにすると、ページ側の短いコンテンツ(設定画面のバージョン表記など)と
  * 重なってタップを奪うことがあるため、通常のレイアウトの一部として置き、
  * 表示中は `main` の実効高さを押し縮める形にしている。
+ *
+ * タブバー避けの `padding-bottom` は `main` 単体ではなく `.scrollArea`
+ * (`main` + `UpdateToast` をまとめた箱)に付けること。`main` だけに付けると、
+ * その余白は「`main` の直後に何も無い」前提の広さしか無く、`UpdateToast` が
+ * 間に挟まった瞬間、確保していたはずの余白の中にトースト自体が描画されて
+ * 固定タブバーの裏に隠れてしまう(2026-08-02、ユーザー報告で発覚)。
  */
 export function AppShell() {
   return (
     <div className={styles.shell}>
-      <main className={styles.main}>
-        <Outlet />
-      </main>
-      <UpdateToast />
+      <div className={styles.scrollArea}>
+        <main className={styles.main}>
+          <Outlet />
+        </main>
+        <UpdateToast />
+      </div>
       <TabBar />
     </div>
   );
