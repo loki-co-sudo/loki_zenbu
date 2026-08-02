@@ -1435,3 +1435,24 @@ Open-Meteoから同じ時刻のデータを取り直して確認したところ�
 `npm run verify`が通過することを確認した(`openMeteo.test.ts`・
 `weatherStore.test.ts`・`e2e/weather.spec.ts`のfixture/assertionを
 `feelsLike`に追従させた)。
+
+### 追記(2026-08-02): 地域を素早く切り替えると、古い地域の表示に戻ってしまうレースを修正
+
+ユーザーから「地域を選んで再表示できてないみたい」との報告があった。
+`refresh()`は呼び出し時点の`officeCode`を捉えて2つのAPI(JMA・Open-Meteo)を
+`fetch`するが、その結果を`set()`する直前に「今も同じ地域が選ばれているか」を
+確認していなかった。そのため、地域Aを選んだ直後(Aのfetchがまだ進行中)に
+地域Bへ切り替えると、AのfetchがBのfetchより遅れて完了した場合、後から届いた
+Aの古いレスポンスがBの表示を上書きしてしまう。
+
+ブラウザで`window.fetch`を一時的に細工し(地域ごとに応答を遅らせる)、
+実際にこの上書きを再現して原因を特定した(想像でバグを直さない)。
+`refresh()`の`Promise.allSettled`の直後に「`get().officeCode`が呼び出し時と
+変わっていないか」を確認し、変わっていれば結果を捨てて何もしない処理を
+追加した(`setOfficeCode`は選択のたびに新しい`refresh()`をすでに呼んでいるため、
+古い呼び出し側は何もしなくてよい)。
+
+`src/features/weather/weatherStore.test.ts`に、`fetch`を`vi.stubGlobal`で
+差し替えて意図的にレース状態を作る回帰テストを追加した(ガード節を一時的に
+外すとこのテストが失敗することを確認済み)。`npm run verify`が通過することを
+確認した。

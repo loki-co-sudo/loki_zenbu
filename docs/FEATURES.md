@@ -948,6 +948,10 @@
     キャッシュが無い状態で失敗したときだけ空状態(`EmptyState`)にする。JMAと
     Open-Meteoは取得元が別なので失敗も独立に扱い、Open-Meteoだけ失敗したときは
     「時間ごとの天気」欄をJMAの6時間おき降水確率にフォールバックする。
+  - `refresh()`は`Promise.allSettled`の直後に「呼び出し時と同じ地域が今も
+    選ばれているか」を確認し、変わっていれば結果を捨てる。地域を素早く切り替えると、
+    前の地域の遅れて届いたレスポンスが新しい地域の表示を上書きしてしまう事故が
+    あったため(ユーザー報告で発覚、ADR-0027追記)。
 - **検証**: `src/features/weather/weatherStore.test.ts`(`parseForecast()`を実際の
   レスポンスのfixtureで検証。短期予報/週間予報/降水確率の抽出、壊れた入力でnullになること、
   地域変更でforecast/hourlyが両方クリアされること)、`src/features/weather/openMeteo.test.ts`

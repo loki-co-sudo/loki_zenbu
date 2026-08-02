@@ -203,6 +203,17 @@ export const useWeather = create<WeatherState>()(
 
         const [jmaResult, hourlyResult] = await Promise.allSettled([jmaFetch, hourlyFetch]);
 
+        // 待っている間に別の地域へ切り替えられていたら、この結果はもう捨てる。
+        // 捨てずに反映すると、後から届いた「前の地域」の古いレスポンスが
+        // 新しく選んだ地域の表示を上書きしてしまう(地域を素早く切り替えたときに
+        // 再現。ユーザー報告で発覚、2026-08-02)。新しい地域向けの refresh() は
+        // officeCode の変化を見ている WeatherPage の useEffect からすでに別途
+        // 呼ばれているので、ここで何もしなくてよい。
+        if (get().officeCode !== officeCode) {
+          set({ loading: false });
+          return;
+        }
+
         if (jmaResult.status === 'fulfilled') {
           set({ forecast: jmaResult.value, fetchedAt: Date.now(), lastFetchFailed: false });
         } else {
