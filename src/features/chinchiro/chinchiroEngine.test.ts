@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   activePlayers,
   applySettlement,
@@ -11,6 +11,7 @@ import {
   nextParentIndex,
   resolveTurn,
   rollThreeDice,
+  rollThreeDiceWithLuckBoost,
   settleHands,
   settleRound,
   type DiceRoll,
@@ -22,6 +23,40 @@ describe('rollThreeDice: 出目の範囲', () => {
   it('3個の出目を返し、1000回振っても常に1〜6の範囲に収まる', () => {
     for (let i = 0; i < 1000; i++) {
       const dice = rollThreeDice();
+      expect(dice).toHaveLength(3);
+      for (const d of dice) {
+        expect(d).toBeGreaterThanOrEqual(1);
+        expect(d).toBeLessThanOrEqual(6);
+      }
+    }
+  });
+});
+
+describe('rollThreeDiceWithLuckBoost: フリープレイの隠し要素「指先の悪戯」', () => {
+  const originalRandom = Math.random;
+  afterEach(() => {
+    Math.random = originalRandom;
+  });
+
+  it('2回分のうち役が強い方(2回目)を採用する', () => {
+    // 1回目: [1,2,4](役なし) → 2回目: [1,1,1](ピンゾロ)
+    const seq = [0, 0.2, 0.55, 0, 0, 0];
+    let i = 0;
+    Math.random = () => seq[i++] ?? 0;
+    expect(rollThreeDiceWithLuckBoost()).toEqual([1, 1, 1]);
+  });
+
+  it('1回目の方が強ければ1回目を採用する', () => {
+    // 1回目: [1,1,1](ピンゾロ) → 2回目: [1,2,4](役なし)
+    const seq = [0, 0, 0, 0, 0.2, 0.55];
+    let i = 0;
+    Math.random = () => seq[i++] ?? 0;
+    expect(rollThreeDiceWithLuckBoost()).toEqual([1, 1, 1]);
+  });
+
+  it('1000回試しても常に1〜6の範囲の出目を返す(必ず強い役になるわけではない)', () => {
+    for (let n = 0; n < 1000; n++) {
+      const dice = rollThreeDiceWithLuckBoost();
       expect(dice).toHaveLength(3);
       for (const d of dice) {
         expect(d).toBeGreaterThanOrEqual(1);

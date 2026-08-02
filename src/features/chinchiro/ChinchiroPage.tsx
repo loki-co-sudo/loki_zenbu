@@ -20,6 +20,7 @@ import {
   LOKI_BLESSING_ROLL,
   nextParentIndex,
   rollThreeDice,
+  rollThreeDiceWithLuckBoost,
   settleRound,
   type ChildSettlement,
   type DiceRoll,
@@ -111,6 +112,7 @@ export default function ChinchiroPage() {
   const rollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rollLockRef = useRef(false);
   const touchStartYRef = useRef<number | null>(null);
+  const multiTouchRef = useRef(false);
   const bowlRef = useRef<HTMLButtonElement | null>(null);
   const dieUnitRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
   const resultRevealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,7 +250,7 @@ export default function ChinchiroPage() {
     resultRevealTimeoutRef.current = setTimeout(() => setPhase('turn-result'), revealDelay);
   };
 
-  const handleRoll = () => {
+  const handleRoll = (boosted = false) => {
     if (phase !== 'rolling' || rollLockRef.current || currentRolls.length >= MAX_ROLLS) return;
     rollLockRef.current = true;
     unlockAudio();
@@ -260,7 +262,13 @@ export default function ChinchiroPage() {
     const lokiBlessing =
       isThirdRoll && isSecretEnabled('loki-blessing') && isLokiPlayerName(currentPlayer!.name);
 
-    const dice = lokiBlessing ? LOKI_BLESSING_ROLL : rollThreeDice();
+    // 隠し要素(「指先の悪戯」): フリープレイ限定で、2本指タップして振ると
+    // `rollThreeDiceWithLuckBoost` の「アドバンテージ」(2回振って強い方を採用)
+    // が働く。対戦相手がいる対局では相手を欺くことになるため使わない。
+    const luckBoost = boosted && isFreePlay && isSecretEnabled('two-finger-luck');
+    if (luckBoost) discoverSecret('two-finger-luck');
+
+    const dice = lokiBlessing ? LOKI_BLESSING_ROLL : luckBoost ? rollThreeDiceWithLuckBoost() : rollThreeDice();
     if (lokiBlessing) discoverSecret('loki-blessing');
     setLastDice(dice);
     setDiceSpins(randomDiceSpins());
@@ -276,13 +284,22 @@ export default function ChinchiroPage() {
 
   const handleTouchStart = (e: TouchEvent) => {
     touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    if (e.touches.length >= 2) multiTouchRef.current = true;
   };
   const handleTouchEnd = (e: TouchEvent) => {
+    const wasMultiTouch = multiTouchRef.current;
     const startY = touchStartYRef.current;
     touchStartYRef.current = null;
+    multiTouchRef.current = false;
+
+    if (wasMultiTouch) {
+      handleRoll(true);
+      return;
+    }
+
     const endY = e.changedTouches[0]?.clientY;
     if (startY === null || endY === undefined) return;
-    if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) handleRoll();
+    if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) handleRoll(false);
   };
 
   const handleTurnResultNext = () => {
@@ -457,7 +474,7 @@ export default function ChinchiroPage() {
         <button
           type="button"
           className={styles.bowl}
-          onClick={handleRoll}
+          onClick={() => handleRoll(false)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           data-testid="chinchiro-bowl"

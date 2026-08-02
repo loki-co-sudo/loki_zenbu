@@ -83,6 +83,24 @@ export function handRank(hand: Hand): number {
   }
 }
 
+/**
+ * フリープレイの隠し要素(「指先の悪戯」): 2本指タップで振ると、1回ではなく
+ * 2回ぶん出目を振って役の強い方(役無しの出目同士なら比べず、役があれば
+ * `handRank` が高い方)を採用する("アドバンテージ")。ピンゾロを強制する
+ * わけではなく期待値を底上げするだけなので、毎回強い役になるとは限らず、
+ * 見た目にはただ運が良かっただけに見える。対戦相手のいないフリープレイ
+ * 専用(対戦相手がいる対局でこれをやると相手を欺くことになるため使わない)。
+ */
+export function rollThreeDiceWithLuckBoost(): DiceRoll {
+  const rankOf = (dice: DiceRoll): number => {
+    const hand = judgeDiceRoll(dice);
+    return hand ? handRank(hand) : -1;
+  };
+  const a = rollThreeDice();
+  const b = rollThreeDice();
+  return rankOf(b) > rankOf(a) ? b : a;
+}
+
 /** 正なら a が強い、負なら b が強い、0 なら同じ強さ。 */
 export function compareHands(a: Hand, b: Hand): number {
   return handRank(a) - handRank(b);

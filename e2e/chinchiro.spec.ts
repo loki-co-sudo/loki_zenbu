@@ -125,4 +125,38 @@ test.describe('チンチロ', () => {
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByText('ロキの加護', { exact: true })).toBeVisible();
   });
+
+  test('指先の悪戯: フリープレイで2本指タップして振ると強い役が出やすくなる', async ({ page }) => {
+    // 1回目の候補: [1,2,4](役なし) → 2回目の候補: [1,1,1](ピンゾロ)。
+    // 「指先の悪戯」は2回分のうち役の強い方を採用するので、結果はピンゾロになる。
+    await page.evaluate(() => {
+      const seq = [0, 0.2, 0.55, 0, 0, 0];
+      let i = 0;
+      Math.random = () => seq[i++ % seq.length] ?? 0;
+    });
+
+    await page.getByTestId('chinchiro-freeplay-start').click();
+
+    // Playwright に2本指タップの API が無いため、Touch/TouchEvent を直接組み立てて発火する。
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="chinchiro-bowl"]') as HTMLElement;
+      const rect = el.getBoundingClientRect();
+      const mk = (id: number) =>
+        new Touch({
+          identifier: id,
+          target: el,
+          clientX: rect.x + rect.width / 2,
+          clientY: rect.y + rect.height / 2,
+        });
+      const touches = [mk(1), mk(2)];
+      const init = { touches, targetTouches: touches, changedTouches: touches, bubbles: true, cancelable: true };
+      el.dispatchEvent(new TouchEvent('touchstart', init));
+      el.dispatchEvent(new TouchEvent('touchend', { ...init, touches: [], targetTouches: [] }));
+    });
+
+    await expect(page.getByTestId('chinchiro-turn-hand')).toHaveText('ピンゾロ');
+
+    await page.getByRole('link', { name: '設定' }).click();
+    await expect(page.getByText('指先の悪戯', { exact: true })).toBeVisible();
+  });
 });

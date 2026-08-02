@@ -75,6 +75,11 @@ export const SECRETS: SecretDefinition[] = [
     description: 'チンチロで名前を「ロキ」にすると、3投目に必ずピンゾロが出る。',
   },
   {
+    id: 'two-finger-luck',
+    name: '指先の悪戯',
+    description: 'チンチロのフリープレイで2本指タップして振ると、気づかれない程度に強い役が出やすくなる。',
+  },
+  {
     id: 'div-zero-taunt',
     name: '境界を試す者',
     description: '電卓でゼロ除算をすると、数秒だけロキ的な皮肉の一言が表示される。',
