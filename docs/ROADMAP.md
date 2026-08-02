@@ -417,7 +417,9 @@
         既存の `getByTestId` 呼び出しを `getByLabel` に置き換える形で検証)
 
 - [ ] **T-605 v1.0 リリース**
-  - [ ] README のスクリーンショット更新
+  - [x] README のスクリーンショット更新(2026-08-02): `docs/screenshots/` に
+        iPhone 13相当(Playwrightの`devices['iPhone 13']`)でホーム(ダーク/ライト)・
+        ストップウォッチ・電卓を撮って追加した
   - [ ] Vercel 本番デプロイの確認（ユーザーが実施）
 
 - [ ] **(計画外) T-606 `todo.spec.ts` の並列実行時フレークを調査**

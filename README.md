@@ -6,6 +6,12 @@
 - データは**この端末の中だけ**に保存される。サーバーには何も送らない。
 - スマホ（iOS / Android）向け。片手で使える画面を前提に作っている。
 
+## スクリーンショット
+
+| ホーム(ダーク) | ホーム(ライト) | ストップウォッチ | 電卓 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home-dark.png" width="200" alt="ホーム画面(ダークテーマ)"> | <img src="docs/screenshots/home-light.png" width="200" alt="ホーム画面(ライトテーマ)"> | <img src="docs/screenshots/stopwatch-dark.png" width="200" alt="ストップウォッチ画面"> | <img src="docs/screenshots/calculator-dark.png" width="200" alt="電卓画面"> |
+
 ## 使えるツール
 
 ### ✅ 実装済み
