@@ -60,6 +60,11 @@
 .shortTermHead {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.shortTermEmoji {
+  font-size: var(--fs-lg);
 }
 
 .shortTermDate {
@@ -76,6 +81,87 @@
 .shortTermSub {
   font-size: var(--fs-xs);
   color: var(--text-muted);
+}
+
+.hourlySection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.hourlyScroll {
+  overflow-x: auto;
+  padding-bottom: var(--sp-1);
+}
+
+.hourlyInner {
+  position: relative;
+}
+
+.hourlySpark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  /* 高さはWeatherPage.tsxのHOURLY_SPARK_Hからインラインstyleで指定する。 */
+  overflow: visible;
+}
+
+.hourlySpark polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hourlySpark circle {
+  fill: var(--accent);
+}
+
+.hourlyRow {
+  display: flex;
+  /* padding-topはWeatherPage.tsxのHOURLY_SPARK_Hからインラインstyleで指定する
+     (折れ線グラフの高さぶんチップを下にずらして重ならないようにする)。 */
+}
+
+.hourlyCell {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--sp-1) 0;
+}
+
+.hourlyTemp {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hourlyEmoji {
+  font-size: var(--fs-md);
+}
+
+.hourlyPop {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+}
+
+.hourlyDate {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.hourlyTime {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
 }
 
 .popRow {

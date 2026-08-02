@@ -1344,3 +1344,72 @@ fixtureとして検証した(短期予報・週間予報・降水確率の抽出
 null化)。`e2e/weather.spec.ts`は実際のJMAへは通信せず`page.route()`で
 fixtureに差し替え、地域選択→永続化→リロードでの保持、予報の表示、
 取得失敗時のキャッシュ表示+再試行、キャッシュも無い場合の空状態を確認した。
+
+## ADR-0027: T-810(天気予報・時間ごとの表示) — Open-Meteo を2つ目の外部通信先として追加する
+
+- **状態**: 採用
+- **日付**: 2026-08-02
+
+### 背景
+
+ユーザーから「天気予報が文字だけで質素なので、グラフやアイコンで直感的にし、
+時間ごと(最低3時間おき、可能なら1時間おき)の天気も出してほしい」という要望が
+あった。実際に気象庁の予報JSON(ADR-0026)を確認したところ、降水確率
+(`timeSeries[1]`)は**6時間おき**が最小単位で、3時間おき・1時間おきのデータは
+気象庁のこのエンドポイントには存在しない。
+
+ADR-0026は「天気予報機能に限り、JMAの公開JSONのみを外部通信の例外として
+認める」という前提だったため、2つ目の外部APIを追加する前にユーザーに相談し、
+「Open-Meteoを追加して1時間ごとを実現する」の了承を得た。
+
+想像でスキーマを決めず、実際にリクエストして確認した:
+
+- `curl -sD- "https://api.open-meteo.com/v1/forecast?latitude=35.69&longitude=139.75&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FTokyo&forecast_days=2"`
+  → 200・`application/json`。
+- **`Access-Control-Allow-Origin`はリクエストに`Origin`ヘッダが無いと付かない**
+  (`curl`単体では見えなかった。ブラウザが送る`Origin`ヘッダを模して初めて
+  `access-control-allow-origin: *`を確認できた、2026-08-02)。
+- レスポンスの`hourly.time`はUTCオフセット無しの裸ISO文字列
+  (`"2026-08-02T15:00"`、`timezone=Asia/Tokyo`指定時の仕様)。`new Date(iso)`で
+  読むと端末側のタイムゾーンで誤って再解釈されてしまうため、`currentHourIso()`
+  (`openMeteo.ts`)で`Intl.DateTimeFormat`を使い、文字列同士のまま比較する設計にした
+  (CLAUDE.mdの「タイムゾーン表示は`Intl.DateTimeFormat`」に沿う)。
+
+### 決定
+
+1. **緯度経度は58地域の代表地点(固定値)を使う。位置情報(Geolocation API)は
+   使わない。** `officeAreas.ts`の`lat`/`lon`は、気象庁の`forecast_area.json`
+   (地域→アメダス観測所)と`amedastable.json`(観測所の緯度経度、度分表記)を
+   実際に取得し、各地域の先頭アメダス観測所の座標を10進に変換して転記した
+   (2026-08-02取得。想像で座標を決めていない)。プライバシー上の増分は小さい:
+   送信先がJMAに加えてOpen-Meteoの1社増えるが、渡す座標は58地域のどれかの
+   固定代表点であり、端末の実位置よりむしろ粗い。
+2. **JMAとOpen-Meteoは別の取得元として扱い、失敗を独立に管理する。**
+   `refresh()`は`Promise.allSettled`で両方を並行取得し、JMAが失敗しても
+   Open-Meteoの結果は(逆も同様)反映する。Open-Meteoだけ失敗したときは
+   キャッシュがあればそれを表示し、無ければ「時間ごとの天気」欄自体を
+   気象庁の6時間おき降水確率(`popRow`、旧UI)にフォールバックする
+   (`WeatherPage.tsx`)。ADR-0026の「取得失敗はキャッシュ表示」と同じ方針を
+   2つ目のデータ源にもそのまま適用した。
+3. **WMO天気コード(`weather_code`)は気象庁の`TELOPS`とは別の表(`openMeteoCodes.ts`)
+   に持つ。** コード体系が別物(気象庁は100/200/300/400系の日本独自コード、
+   Open-Meteoは[WMO標準のコード表](https://open-meteo.com/en/docs)、2026-08-02
+   時点)であり、無理に1つのテーブルへ統合すると変換ミスの温床になるため。
+4. **折れ線グラフはSVGの自前描画。新しいグラフ用ライブラリは追加しない。**
+   座標計算は`sparkline.ts`の純関数(`sparklinePoints()`)に切り出し、単体テストで
+   検証した。色は`tokens.css`の`--accent`のみを使う(CLAUDE.md 守ることリスト3)。
+5. **表示件数は24件(1時間おき24時間ぶん)。** `sliceHourlyFromNow()`で
+   「現在時刻(Asia/Tokyo)以降」だけに絞るが、全件が過去(キャッシュの
+   日付が古い等)でも空配列にはせず全件を返す(何も表示されないより、
+   古くても表示される方がまし)。
+
+### 検証
+
+`npm run verify`が通過することを確認した。`src/features/weather/openMeteo.test.ts`
+で`parseHourly()`を実際のOpen-Meteoレスポンス(`e2e/fixtures/open-meteo-tokyo.json`、
+2026-08-02取得)をfixtureとして検証し、`currentHourIso()`・`sliceHourlyFromNow()`
+(フォールバック含む)も単体テストした。`src/features/weather/sparkline.test.ts`で
+座標計算(最大/最小の正規化、欠測の扱い、空配列)を検証した。`e2e/weather.spec.ts`は
+実際のOpen-Meteoへは通信せず`page.route()`でfixtureに差し替え、時間ごとの天気の
+表示、オフライン時のキャッシュ表示、Open-Meteoだけ失敗したときの
+6時間おき降水確率へのフォールバックを確認した。

@@ -885,24 +885,35 @@
 - **検証**: `src/features/level/levelEngine.test.ts`(重力ベクトルからの角度計算、較正の
   差分計算、水平判定のしきい値)、`e2e/level.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
 
-### 天気予報 `weather` — T-800 — 実装済み
+### 天気予報 `weather` — T-800 / T-810 — 実装済み
 
 > **このアプリで唯一「外部ネットワークへ通信する」機能。**
 > CLAUDE.md 守ることリスト7(外部送信禁止)の明示的な例外。ユーザー提案・ユーザー承認済み
-> ([ADR-0026](DECISIONS.md))。送信するのはユーザーが選んだ地域コードのみで、
-> それ以外の個人データは一切送らない。
+> ([ADR-0026](DECISIONS.md)、時間ごとの表示追加は[ADR-0027](DECISIONS.md))。送信するのは
+> ユーザーが選んだ地域(58地域の1つ)の地域コード・代表地点の緯度経度だけで、
+> それ以外の個人データ・端末の位置情報(Geolocation API)は一切送らない。
 
-- **データ源**: 気象庁(JMA)の公開JSON `https://www.jma.go.jp/bosai/forecast/data/forecast/
-  {地域コード}.json`。認証キー不要、`Access-Control-Allow-Origin: *`。**非公式API**で、
-  2024年頃のサイト再構築で旧URL(`/bin/forecast/...`)から現URL(`/bosai/forecast/...`)へ
-  移行していたことを2026-08-02に実地確認した(旧URLは404になる)。今後も予告なく変わりうる
-  前提で、レスポンス解析は失敗を例外ではなく`null`で表す設計にしてある。
+- **データ源(2つ、いずれも認証キー不要・CORS許可)**:
+  - 気象庁(JMA)の公開JSON `https://www.jma.go.jp/bosai/forecast/data/forecast/
+    {地域コード}.json`。**非公式API**で、2024年頃のサイト再構築で旧URL
+    (`/bin/forecast/...`)から現URL(`/bosai/forecast/...`)へ移行していたことを
+    2026-08-02に実地確認した(旧URLは404になる)。
+  - Open-Meteo `https://api.open-meteo.com/v1/forecast`(T-810、時間ごとの気温・
+    降水確率・天気)。JMAの`pops`が6時間おきまでしか無いため、1時間ごとの表示だけ
+    こちらを使う([ADR-0027](DECISIONS.md))。CORSヘッダはリクエストに`Origin`が
+    無いと付かない点に注意(2026-08-02実地確認)。
+  - どちらも今後予告なく変わりうる前提で、レスポンス解析(`parseForecast()`/
+    `parseHourly()`)は失敗を例外ではなく`null`で表す設計にしてある。
 - **地域選択**: 全国58地域(気象庁の発表官署単位。`officeAreas.ts`に静的データとして
-  持つ、`area.json`の`offices`から転記)を検索して1つだけ選ぶ。世界時計と違い
+  持つ、`area.json`の`offices`から転記。緯度経度はOpen-Meteo向けに`forecast_area.json`+
+  `amedastable.json`経由で追加した代表地点)を検索して1つだけ選ぶ。世界時計と違い
   複数登録はしない(「自分の地域の天気」を見る用途のため)。
 - **表示内容**:
-  - 今日・明日・明後日: 気象庁の予報文そのもの(`weathers`/`winds`/`waves`、加工しない)
-  - 6時間ごとの降水確率(`pops`)
+  - 今日・明日・明後日: 気象庁の予報文そのもの(`weathers`/`winds`/`waves`、加工しない)+
+    天気アイコン(気象庁の天気コードから)
+  - 時間ごとの天気(1時間おき24件、Open-Meteo): アイコン・気温・降水確率+気温の
+    折れ線グラフ(SVG自前描画、`sparkline.ts`)。Open-Meteoが取得できないときだけ、
+    気象庁の6時間ごとの降水確率(`pops`)にフォールバックする
   - 週間予報(7日ぶん): 天気コード→絵文字+日本語ラベル、降水確率、最高/最低気温
 - **決めごと**:
   - 予報エリアが複数ある官署(例: 東京都→東京地方/伊豆諸島/小笠原諸島)は**先頭
@@ -914,19 +925,30 @@
     (誤った数字を自信満々に出すより、その項目を出さない方を選んだ)。週間予報側の
     `tempsMin`/`tempsMax`(7日ぶんきれいに1:1で並ぶ)はこの曖昧さが無いため使っている。
   - 天気コード(`weatherCodes`)→日本語表現は、気象庁の予報ページが実際に使っている
-    `TELOPS`テーブルから転記した静的データ(`weatherTelops.ts`、118種)。アイコン画像は
-    外部サイトへの直リンクになるため使わず、簡略コード(100/200/300/400の4系統)を
-    絵柄(☀️/☁️/☔/❄️)に対応させるだけにした。
-  - 取得したJSONは`parseForecast()`で自前の狭い型に変換してから保存する。構造が
-    想定と違っても例外を投げず`null`を返す(壊れたのを見た直後の設計判断)。
+    `TELOPS`テーブルから転記した静的データ(`weatherTelops.ts`、118種)。Open-Meteoの
+    `weather_code`はWMO標準の別コード体系のため、こちらは別表(`openMeteoCodes.ts`)に
+    持つ(ADR-0027)。アイコン画像は外部サイトへの直リンクになるため使わず、
+    絵文字で代替する。
+  - 取得したJSONは`parseForecast()`/`parseHourly()`で自前の狭い型に変換してから
+    保存する。構造が想定と違っても例外を投げず`null`を返す(壊れたのを見た直後の
+    設計判断)。
+  - Open-Meteoの`hourly.time`はUTCオフセット無しの裸ISO文字列(`timezone=Asia/Tokyo`
+    指定時の仕様)。`Date`で読むと端末側のタイムゾーンで誤って再解釈されるため、
+    `currentHourIso()`(`openMeteo.ts`)で`Intl.DateTimeFormat`を使い文字列のまま比較する。
   - オフライン対応: 直近の取得結果を`persisted()`でキャッシュし、取得に失敗しても
     キャッシュを表示し続け、「取得できなかった」旨と再試行ボタンを添える。
-    キャッシュが無い状態で失敗したときだけ空状態(`EmptyState`)にする。
+    キャッシュが無い状態で失敗したときだけ空状態(`EmptyState`)にする。JMAと
+    Open-Meteoは取得元が別なので失敗も独立に扱い、Open-Meteoだけ失敗したときは
+    「時間ごとの天気」欄をJMAの6時間おき降水確率にフォールバックする。
 - **検証**: `src/features/weather/weatherStore.test.ts`(`parseForecast()`を実際の
-  レスポンスのfixtureで検証。短期予報/週間予報/降水確率の抽出、壊れた入力でnullになること)、
-  `e2e/weather.spec.ts`(実際のJMAへは通信せず`page.route()`でfixtureに差し替える。
-  地域選択→永続化→リロードで保持、予報の表示、オフライン時のキャッシュ表示+再試行、
-  キャッシュも無い場合の空状態、`expectMobileFriendly`)。
+  レスポンスのfixtureで検証。短期予報/週間予報/降水確率の抽出、壊れた入力でnullになること、
+  地域変更でforecast/hourlyが両方クリアされること)、`src/features/weather/openMeteo.test.ts`
+  (`parseHourly()`を実際のOpen-Meteoレスポンスのfixtureで検証、`currentHourIso()`・
+  `sliceHourlyFromNow()`のフォールバック挙動)、`src/features/weather/sparkline.test.ts`
+  (折れ線グラフの座標計算)、`e2e/weather.spec.ts`(実際のJMA/Open-Meteoへは通信せず
+  `page.route()`でfixtureに差し替える。地域選択→永続化→リロードで保持、予報の表示、
+  時間ごとの天気の表示、オフライン時のキャッシュ表示+再試行、キャッシュも無い場合の
+  空状態、Open-Meteoだけ失敗したときのフォールバック、`expectMobileFriendly`)。
 
 ---
 

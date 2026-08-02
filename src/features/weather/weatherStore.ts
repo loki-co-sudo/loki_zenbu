@@ -1,17 +1,22 @@
 import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
+import { officeAreaOf } from './officeAreas';
+import { hourlyForecastUrl, parseHourly, type HourlyEntry } from './openMeteo';
 
 /**
- * 天気予報(T-weather)。気象庁(JMA)の公開JSON(認証キー不要・CORS許可)を取得する、
- * このアプリで唯一「外部ネットワークへ通信する」機能(ADR-0026参照)。
+ * 天気予報(T-weather)。気象庁(JMA)の公開JSONと Open-Meteo の公開JSON(いずれも
+ * 認証キー不要・CORS許可)を取得する、このアプリで唯一「外部ネットワークへ通信する」
+ * 機能(ADR-0026, ADR-0027参照)。
  *
- * 取得したJSONは一度 `parseForecast()` で自前の狭い型に変換してから保存する。
- * 外部データをそのまま信用しない(構造が変わっても例外を投げず null を返す)。
+ * 取得したJSONは一度 `parseForecast()` / `parseHourly()` で自前の狭い型に変換してから
+ * 保存する。外部データをそのまま信用しない(構造が変わっても例外を投げず null を返す)。
  */
 
 export type ShortTermPeriod = {
   /** YYYY-MM-DD。 */
   dateKey: string;
+  /** 気象庁の天気コード(`weatherTelops.ts`参照)。アイコン表示用。 */
+  weatherCode: string;
   /** 気象庁の文章そのまま(例:「晴れ　後　くもり」)。 */
   weatherText: string;
   wind: string;
@@ -82,12 +87,14 @@ export function parseForecast(json: unknown, officeCode: string): Forecast | nul
   const area0 = weatherAreas[0];
   if (!isRecord(area0)) return null;
   const areaName = isRecord(area0.area) ? str(area0.area.name) : '';
+  const shortWeatherCodes = strArr(area0.weatherCodes);
   const weathers = strArr(area0.weathers);
   const winds = strArr(area0.winds);
   const waves = strArr(area0.waves);
 
   const shortTerm: ShortTermPeriod[] = weatherTimeDefines.map((td, i) => ({
     dateKey: td.slice(0, 10),
+    weatherCode: shortWeatherCodes[i] ?? '',
     weatherText: weathers[i] ?? '',
     wind: winds[i] ?? '',
     wave: waves[i] ?? '',
@@ -140,6 +147,8 @@ export type WeatherState = {
   fetchedAt: number | null;
   /** 直近の取得に失敗したか(キャッシュは消さず、失敗した事実だけ持つ)。 */
   lastFetchFailed: boolean;
+  /** Open-Meteo(時間ごとの予報、T-810)。JMAとは別の取得元なので成否も別に持つ。 */
+  hourly: HourlyEntry[] | null;
   loading: boolean;
   setOfficeCode: (code: string) => void;
   refresh: () => Promise<void>;
@@ -152,34 +161,72 @@ export const useWeather = create<WeatherState>()(
       forecast: null,
       fetchedAt: null,
       lastFetchFailed: false,
+      hourly: null,
       loading: false,
 
       // 取得自体は WeatherPage の useEffect(officeCode の変化を見る)に任せる。
       // ここでも refresh() を呼ぶと選択のたびに2回取得してしまうため。
       setOfficeCode: (code) => {
-        set({ officeCode: code, forecast: null, fetchedAt: null, lastFetchFailed: false });
+        set({
+          officeCode: code,
+          forecast: null,
+          fetchedAt: null,
+          lastFetchFailed: false,
+          hourly: null,
+        });
       },
 
       refresh: async () => {
         const officeCode = get().officeCode;
         if (!officeCode) return;
         set({ loading: true });
-        try {
+
+        const jmaFetch = (async () => {
           const res = await fetch(forecastUrl(officeCode));
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json: unknown = await res.json();
           const forecast = parseForecast(json, officeCode);
           if (!forecast) throw new Error('unexpected response shape');
-          set({ forecast, fetchedAt: Date.now(), lastFetchFailed: false, loading: false });
-        } catch {
-          set({ lastFetchFailed: true, loading: false });
+          return forecast;
+        })();
+
+        const area = officeAreaOf(officeCode);
+        const hourlyFetch = (async () => {
+          if (!area) throw new Error('unknown office code');
+          const res = await fetch(hourlyForecastUrl(area.lat, area.lon));
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json: unknown = await res.json();
+          const hourly = parseHourly(json);
+          if (!hourly) throw new Error('unexpected response shape');
+          return hourly;
+        })();
+
+        const [jmaResult, hourlyResult] = await Promise.allSettled([jmaFetch, hourlyFetch]);
+
+        if (jmaResult.status === 'fulfilled') {
+          set({ forecast: jmaResult.value, fetchedAt: Date.now(), lastFetchFailed: false });
+        } else {
+          set({ lastFetchFailed: true });
         }
+
+        // Open-Meteo が失敗しても JMA 側の表示は止めない。前回のキャッシュ(あれば)を
+        // そのまま残す(JMA の「取得失敗時はキャッシュ表示」と同じ方針)。
+        if (hourlyResult.status === 'fulfilled') {
+          set({ hourly: hourlyResult.value });
+        }
+
+        set({ loading: false });
       },
     }),
     {
       featureId: 'weather',
       version: 1,
-      partialize: (s) => ({ officeCode: s.officeCode, forecast: s.forecast, fetchedAt: s.fetchedAt }),
+      partialize: (s) => ({
+        officeCode: s.officeCode,
+        forecast: s.forecast,
+        fetchedAt: s.fetchedAt,
+        hourly: s.hourly,
+      }),
     },
   ),
 );

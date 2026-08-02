@@ -6,8 +6,18 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { OFFICE_AREAS, officeAreaOf, searchOfficeAreas } from './officeAreas';
 import { weatherLabel } from './weatherTelops';
+import { wmoWeatherLabel } from './openMeteoCodes';
+import { JAPAN_TIME_ZONE, currentHourIso, sliceHourlyFromNow, type HourlyEntry } from './openMeteo';
+import { sparklinePoints } from './sparkline';
 import { useWeather } from './weatherStore';
 import styles from './WeatherPage.module.css';
+
+/** 時間ごとの1チップぶんの横幅(px)。折れ線グラフの座標計算とCSS(`.hourlyCell`)で揃える。 */
+const HOURLY_CELL_W = 56;
+/** 折れ線グラフの高さ(px)。 */
+const HOURLY_SPARK_H = 40;
+/** 表示する時間ごとの予報の件数(1時間おき24件 = 24時間ぶん)。 */
+const HOURLY_DISPLAY_COUNT = 24;
 
 function weekdayOf(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number) as [number, number, number];
@@ -25,12 +35,21 @@ function formatHHmm(iso: string): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Open-Meteoの裸ISO("YYYY-MM-DDTHH:mm")から日付・時刻を取り出す(`Date`を経由しない)。 */
+function hourlyDateKey(time: string): string {
+  return time.slice(0, 10);
+}
+function hourlyHHmm(time: string): string {
+  return time.slice(11, 16);
+}
+
 export default function WeatherPage() {
   const officeCode = useWeather((s) => s.officeCode);
   const setOfficeCode = useWeather((s) => s.setOfficeCode);
   const forecast = useWeather((s) => s.forecast);
   const fetchedAt = useWeather((s) => s.fetchedAt);
   const lastFetchFailed = useWeather((s) => s.lastFetchFailed);
+  const hourly = useWeather((s) => s.hourly);
   const loading = useWeather((s) => s.loading);
   const refresh = useWeather((s) => s.refresh);
   const hydrated = useHydrated(useWeather);
@@ -88,6 +107,17 @@ export default function WeatherPage() {
 
   const area = officeAreaOf(officeCode);
 
+  const hourlyDisplay: HourlyEntry[] = hourly
+    ? sliceHourlyFromNow(hourly, currentHourIso(JAPAN_TIME_ZONE)).slice(0, HOURLY_DISPLAY_COUNT)
+    : [];
+  const sparkWidth = hourlyDisplay.length * HOURLY_CELL_W;
+  const sparkPoints = sparklinePoints(
+    hourlyDisplay.map((h) => h.temp),
+    sparkWidth,
+    HOURLY_SPARK_H,
+  );
+  const sparkPointsAttr = sparkPoints.map((p) => `${p.x},${p.y}`).join(' ');
+
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -133,21 +163,73 @@ export default function WeatherPage() {
           ) : null}
 
           <ul className={styles.shortTermList} data-testid="weather-short-term-list">
-            {forecast.shortTerm.map((period) => (
-              <li key={period.dateKey} className={styles.shortTermCard} data-testid="weather-short-term-card">
-                <div className={styles.shortTermHead}>
-                  <span className={styles.shortTermDate}>
-                    {monthDay(period.dateKey)}({weekdayOf(period.dateKey)})
-                  </span>
-                </div>
-                <p className={styles.shortTermText}>{period.weatherText}</p>
-                {period.wind ? <p className={styles.shortTermSub}>風: {period.wind}</p> : null}
-                {period.wave ? <p className={styles.shortTermSub}>波: {period.wave}</p> : null}
-              </li>
-            ))}
+            {forecast.shortTerm.map((period) => {
+              const { label, emoji } = weatherLabel(period.weatherCode);
+              return (
+                <li key={period.dateKey} className={styles.shortTermCard} data-testid="weather-short-term-card">
+                  <div className={styles.shortTermHead}>
+                    <span className={styles.shortTermDate}>
+                      {monthDay(period.dateKey)}({weekdayOf(period.dateKey)})
+                    </span>
+                    <span className={styles.shortTermEmoji} aria-hidden="true" title={label}>
+                      {emoji}
+                    </span>
+                  </div>
+                  <p className={styles.shortTermText}>{period.weatherText}</p>
+                  {period.wind ? <p className={styles.shortTermSub}>風: {period.wind}</p> : null}
+                  {period.wave ? <p className={styles.shortTermSub}>波: {period.wave}</p> : null}
+                </li>
+              );
+            })}
           </ul>
 
-          {forecast.pops.length > 0 ? (
+          {hourlyDisplay.length > 0 ? (
+            <div className={styles.hourlySection}>
+              <h3 className={styles.sectionTitle}>時間ごとの天気</h3>
+              <div className={styles.hourlyScroll} data-testid="weather-hourly-list">
+                <div className={styles.hourlyInner} style={{ width: `${sparkWidth}px` }}>
+                  <svg
+                    className={styles.hourlySpark}
+                    viewBox={`0 0 ${sparkWidth} ${HOURLY_SPARK_H}`}
+                    preserveAspectRatio="none"
+                    style={{ height: `${HOURLY_SPARK_H}px` }}
+                    aria-hidden="true"
+                  >
+                    <polyline points={sparkPointsAttr} />
+                    {sparkPoints.map((p, i) => (
+                      // eslint-disable-next-line react/no-array-index-key -- 位置固定の描画点で、並び替え/追加削除が起きない
+                      <circle key={i} cx={p.x} cy={p.y} r={2.5} />
+                    ))}
+                  </svg>
+                  <div className={styles.hourlyRow} style={{ paddingTop: `${HOURLY_SPARK_H}px` }}>
+                    {hourlyDisplay.map((h, i) => {
+                      const { label, emoji } = wmoWeatherLabel(h.weatherCode);
+                      const isNewDay = i === 0 || hourlyDateKey(h.time) !== hourlyDateKey(hourlyDisplay[i - 1]!.time);
+                      return (
+                        <div
+                          key={h.time}
+                          className={styles.hourlyCell}
+                          style={{ width: `${HOURLY_CELL_W}px` }}
+                          data-testid="weather-hourly-cell"
+                        >
+                          <span className={styles.hourlyTemp}>{h.temp != null ? `${Math.round(h.temp)}°` : '-'}</span>
+                          <span className={styles.hourlyEmoji} aria-hidden="true" title={label}>
+                            {emoji}
+                          </span>
+                          <span className="srOnly">{label}</span>
+                          <span className={styles.hourlyPop}>{h.pop != null ? `${h.pop}%` : '-'}</span>
+                          {isNewDay ? (
+                            <span className={styles.hourlyDate}>{monthDay(hourlyDateKey(h.time))}</span>
+                          ) : null}
+                          <span className={styles.hourlyTime}>{hourlyHHmm(h.time)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : forecast.pops.length > 0 ? (
             <div className={styles.popRow} data-testid="weather-pop-row">
               {forecast.pops.map((p) => (
                 <div key={p.time} className={styles.popCell}>

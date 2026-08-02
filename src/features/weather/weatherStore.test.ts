@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseForecast } from './weatherStore';
+import { parseForecast, useWeather } from './weatherStore';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture: unknown = JSON.parse(
@@ -18,6 +18,7 @@ describe('parseForecast (実際の気象庁レスポンスのfixtureで検証)',
     expect(forecast!.reportDatetime).toBe('2026-08-02T11:00:00+09:00');
     expect(forecast!.shortTerm).toHaveLength(3);
     expect(forecast!.shortTerm[0]!.dateKey).toBe('2026-08-02');
+    expect(forecast!.shortTerm[0]!.weatherCode).toBe('114');
     expect(forecast!.shortTerm[0]!.weatherText).toContain('晴れ');
   });
 
@@ -57,5 +58,24 @@ describe('parseForecast (実際の気象庁レスポンスのfixtureで検証)',
       { timeSeries: [{ timeDefines: [], areas: [] }, { timeDefines: [], areas: [] }] },
     ];
     expect(parseForecast(broken, '130000')).toBeNull();
+  });
+});
+
+describe('useWeather.setOfficeCode', () => {
+  it('地域を変えたら、前の地域のforecast/hourlyを両方とも消す', () => {
+    useWeather.setState({
+      officeCode: '130000',
+      forecast: parseForecast(fixture, '130000'),
+      fetchedAt: 1,
+      hourly: [{ time: '2026-08-02T00:00', temp: 20, pop: 10, weatherCode: '1' }],
+    });
+
+    useWeather.getState().setOfficeCode('270000');
+
+    const s = useWeather.getState();
+    expect(s.officeCode).toBe('270000');
+    expect(s.forecast).toBeNull();
+    expect(s.fetchedAt).toBeNull();
+    expect(s.hourly).toBeNull();
   });
 });
