@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
-import { needsExplicitPermission, requestSensorPermission, type SensorEventCtor } from '@/shared/device/motionPermission';
+import { useSensorPermissionGate, type SensorEventCtor } from '@/shared/device/motionPermission';
 import { bubbleOffset, calibrate, isLevel, tiltFromGravity, type Tilt } from './levelEngine';
 import styles from './LevelPage.module.css';
-
-type Status = 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported';
 
 const ZERO_TILT: Tilt = { frontBackDeg: 0, leftRightDeg: 0 };
 const MAX_BUBBLE_OFFSET_PX = 70;
@@ -15,7 +13,6 @@ function getCtor(): (typeof DeviceMotionEvent & SensorEventCtor) | undefined {
 }
 
 export default function LevelPage() {
-  const [status, setStatus] = useState<Status>('idle');
   const [rawTilt, setRawTilt] = useState<Tilt | null>(null);
   const [baseline, setBaseline] = useState<Tilt>(ZERO_TILT);
   const listenerRef = useRef<((e: DeviceMotionEvent) => void) | null>(null);
@@ -37,28 +34,7 @@ export default function LevelPage() {
     window.addEventListener('devicemotion', handler);
   };
 
-  const handleEnable = async () => {
-    const ctor = getCtor();
-    if (!ctor) {
-      setStatus('unsupported');
-      return;
-    }
-    if (!needsExplicitPermission(ctor)) {
-      setStatus('granted');
-      startListening();
-      return;
-    }
-    setStatus('requesting');
-    const result = await requestSensorPermission(ctor);
-    if (result === 'granted') {
-      setStatus('granted');
-      startListening();
-    } else if (result === 'unsupported') {
-      setStatus('unsupported');
-    } else {
-      setStatus('denied');
-    }
-  };
+  const { status, handleEnable } = useSensorPermissionGate(getCtor, startListening);
 
   const handleCalibrate = () => {
     if (rawTilt) setBaseline(rawTilt);

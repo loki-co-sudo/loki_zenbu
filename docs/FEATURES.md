@@ -896,6 +896,16 @@
     増えるため `360 - alpha` で変換する。
   - 許可まわり(iOS の `requestPermission` 分岐)は `shared/device/motionPermission.ts` に
     切り出し、`level` と共通で使う。
+  - **一度許可したら、次回以降はユーザー操作(タップ)を待たずマウント時に自動で
+    再許可を試みる**(`useSensorPermissionGate`、2026-08-02追加)。iOS はこの API 自体は
+    毎回呼ぶ必要があるが、実機では一度許可したオリジンへの再呼び出しはダイアログを
+    出さず即座に `'granted'` で解決されるため、「許可する」ボタンの画面自体を
+    毎回見せずに済む。一度でも許可されたことは `persisted()` で永続化する
+    (`compass`/`level` 共通の1フラグ。iOS の「モーション&方向へのアクセス」設定は
+    両方まとめて1つの許可のため)。自動再試行が失敗しても(端末側で許可を
+    取り消した場合など)「拒否された」と決めつけず、通常の「許可する」ボタンへ
+    静かにフォールバックする。ユーザー報告(2026-08-02、「毎回許可ダイアログが
+    出る」)を受けて追加。
   - **`deviceorientationabsolute` が使える環境ではそちらを優先して購読する**
     (`CompassPage.tsx`)。通常の `deviceorientation` の `alpha` は端末によっては
     「起動時の向き」基準の相対値になり、磁北を指さないことがある(Android Chrome で
@@ -905,12 +915,15 @@
 - **検証**: `src/features/compass/compassEngine.test.ts`(`webkitCompassHeading`優先、
   `alpha`からの変換、16方位のラベル、境界・正規化)、
   `src/shared/device/motionPermission.test.ts`(iOS判定・許可結果の分岐・例外時はdenied扱い)、
-  `e2e/compass.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
+  `src/shared/device/motionPermission.test.tsx`(`useSensorPermissionGate`: 初回は自動試行
+  しない・許可後に記憶する・記憶していれば自動で再許可・自動再試行の失敗はidleへ
+  フォールバック)、`e2e/compass.spec.ts`(許可前の説明画面、`expectMobileFriendly`)。
 
 ### 水平器 `level` — T-504 — 実装済み
 
 - `DeviceMotionEvent` で傾きを取り、気泡で表示。許可の扱いは `shared/device/motionPermission.ts`
-  として `compass` と共通化した。
+  として `compass` と共通化した(一度許可したら次回以降は自動で再許可する挙動も含む。
+  詳細は `compass` の決めごと参照)。
 - 「較正」ボタンで現在の傾きを 0 とする補正を持てる。
 - **決めごと**:
   - `accelerationIncludingGravity`(重力を含む加速度)を使う。`acceleration`(重力を除いた値)は

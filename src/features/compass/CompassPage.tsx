@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
-import { needsExplicitPermission, requestSensorPermission, type SensorEventCtor } from '@/shared/device/motionPermission';
+import { useSensorPermissionGate, type SensorEventCtor } from '@/shared/device/motionPermission';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import {
   cardinalOf,
@@ -11,14 +11,11 @@ import {
 } from './compassEngine';
 import styles from './CompassPage.module.css';
 
-type Status = 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported';
-
 function getCtor(): (typeof DeviceOrientationEvent & SensorEventCtor) | undefined {
   return typeof DeviceOrientationEvent !== 'undefined' ? (DeviceOrientationEvent as typeof DeviceOrientationEvent & SensorEventCtor) : undefined;
 }
 
 export default function CompassPage() {
-  const [status, setStatus] = useState<Status>('idle');
   const [heading, setHeading] = useState<number | null>(null);
   const [northLine, setNorthLine] = useState<string | null>(null);
   const listenerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
@@ -81,28 +78,7 @@ export default function CompassPage() {
     }
   };
 
-  const handleEnable = async () => {
-    const ctor = getCtor();
-    if (!ctor) {
-      setStatus('unsupported');
-      return;
-    }
-    if (!needsExplicitPermission(ctor)) {
-      setStatus('granted');
-      startListening();
-      return;
-    }
-    setStatus('requesting');
-    const result = await requestSensorPermission(ctor);
-    if (result === 'granted') {
-      setStatus('granted');
-      startListening();
-    } else if (result === 'unsupported') {
-      setStatus('unsupported');
-    } else {
-      setStatus('denied');
-    }
-  };
+  const { status, handleEnable } = useSensorPermissionGate(getCtor, startListening);
 
   if (status !== 'granted') {
     return (
