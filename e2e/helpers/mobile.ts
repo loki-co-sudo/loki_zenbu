@@ -53,7 +53,11 @@ export async function expectTapTargets(page: Page, minSize = 44): Promise<void> 
       .map((el) => {
         const r = el.getBoundingClientRect();
         const label = el.textContent?.trim().slice(0, 20) ?? '';
-        return `${el.tagName.toLowerCase()}"${label}" ${Math.round(r.width)}x${Math.round(r.height)}`;
+        // T-606調査用: 表示は丸めず生の値を出す(丸めた値だと"44x44"なのに
+        // 実際は43.9台でしきい値未満、という食い違いが起きうるため)。
+        // しきい値(min)も併記し、次に発生したときにこのメッセージだけで
+        // 原因判定できるようにする。
+        return `${el.tagName.toLowerCase()}"${label}" ${r.width}x${r.height} (min=${min})`;
       });
   }, minSize);
 
