@@ -112,7 +112,7 @@ export default function WeatherPage() {
     : [];
   const sparkWidth = hourlyDisplay.length * HOURLY_CELL_W;
   const sparkPoints = sparklinePoints(
-    hourlyDisplay.map((h) => h.temp),
+    hourlyDisplay.map((h) => h.feelsLike),
     sparkWidth,
     HOURLY_SPARK_H,
   );
@@ -175,7 +175,6 @@ export default function WeatherPage() {
                       {emoji}
                     </span>
                   </div>
-                  <p className={styles.shortTermText}>{period.weatherText}</p>
                   {period.wind ? <p className={styles.shortTermSub}>風: {period.wind}</p> : null}
                   {period.wave ? <p className={styles.shortTermSub}>波: {period.wave}</p> : null}
                 </li>
@@ -185,7 +184,9 @@ export default function WeatherPage() {
 
           {hourlyDisplay.length > 0 ? (
             <div className={styles.hourlySection}>
-              <h3 className={styles.sectionTitle}>時間ごとの天気</h3>
+              <h3 className={styles.sectionTitle}>
+                時間ごとの天気<span className={styles.sectionNote}>(体感温度)</span>
+              </h3>
               <div className={styles.hourlyScroll} data-testid="weather-hourly-list">
                 <div className={styles.hourlyInner} style={{ width: `${sparkWidth}px` }}>
                   <svg
@@ -212,7 +213,9 @@ export default function WeatherPage() {
                           style={{ width: `${HOURLY_CELL_W}px` }}
                           data-testid="weather-hourly-cell"
                         >
-                          <span className={styles.hourlyTemp}>{h.temp != null ? `${Math.round(h.temp)}°` : '-'}</span>
+                          <span className={styles.hourlyTemp}>
+                            {h.feelsLike != null ? `${Math.round(h.feelsLike)}°` : '-'}
+                          </span>
                           <span className={styles.hourlyEmoji} aria-hidden="true" title={label}>
                             {emoji}
                           </span>
@@ -255,7 +258,9 @@ export default function WeatherPage() {
                   <span className={styles.weeklyLabel}>{label}</span>
                   <span className={styles.weeklyPop}>{day.pop ? `${day.pop}%` : '-'}</span>
                   <span className={styles.weeklyTemp}>
-                    {day.tempMin ?? '-'}° / {day.tempMax ?? '-'}°
+                    <span className={styles.weeklyTempMax}>{day.tempMax ?? '-'}°</span>
+                    {' / '}
+                    <span className={styles.weeklyTempMin}>{day.tempMin ?? '-'}°</span>
                   </span>
                 </li>
               );

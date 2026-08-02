@@ -1413,3 +1413,25 @@ ADR-0026は「天気予報機能に限り、JMAの公開JSONのみを外部通�
 実際のOpen-Meteoへは通信せず`page.route()`でfixtureに差し替え、時間ごとの天気の
 表示、オフライン時のキャッシュ表示、Open-Meteoだけ失敗したときの
 6時間おき降水確率へのフォールバックを確認した。
+
+### 追記(2026-08-02): 気温は実測値ではなく体感温度(`apparent_temperature`)を使う
+
+ユーザーから「表示されてる気温、体感と違う気がする」との指摘があった。実際に
+Open-Meteoから同じ時刻のデータを取り直して確認したところ、東京で実測気温
+(`temperature_2m`)29.1℃に対し体感温度(`apparent_temperature`)は33.8℃と、
+4℃以上の開きがあった(2026-08-02、湿度の高い日本の夏特有の現象)。指摘は
+正しかったため、`hourlyForecastUrl()`のリクエストを`temperature_2m`から
+`apparent_temperature`へ差し替え、`HourlyEntry.feelsLike`として保持するよう
+変更した。実測値ではなく体感である旨が伝わるよう、「時間ごとの天気」の
+見出しに「(体感温度)」と明記した(数字を差し替えるだけで出典を隠さない)。
+
+あわせて、次の2点もユーザーから直接要望があり反映した:
+- 今日・明日・明後日のカードから、気象庁の予報文そのもの(長い文章)を削除した。
+  アイコンで足りるという判断。天気コード自体(`weatherCode`)は引き続き
+  `ShortTermPeriod`に持ち、アイコン表示に使う。
+- 週間予報の気温表示を「最低/最高」から「最高(オレンジ、`--warn`) / 最低
+  (青、`--accent`)」の順・色分けに変更した。
+
+`npm run verify`が通過することを確認した(`openMeteo.test.ts`・
+`weatherStore.test.ts`・`e2e/weather.spec.ts`のfixture/assertionを
+`feelsLike`に追従させた)。

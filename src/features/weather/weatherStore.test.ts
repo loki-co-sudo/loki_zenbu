@@ -67,7 +67,7 @@ describe('useWeather.setOfficeCode', () => {
       officeCode: '130000',
       forecast: parseForecast(fixture, '130000'),
       fetchedAt: 1,
-      hourly: [{ time: '2026-08-02T00:00', temp: 20, pop: 10, weatherCode: '1' }],
+      hourly: [{ time: '2026-08-02T00:00', feelsLike: 20, pop: 10, weatherCode: '1' }],
     });
 
     useWeather.getState().setOfficeCode('270000');

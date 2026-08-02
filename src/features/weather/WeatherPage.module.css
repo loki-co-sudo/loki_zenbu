@@ -72,12 +72,6 @@
   font-size: var(--fs-sm);
 }
 
-.shortTermText {
-  font-size: var(--fs-sm);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
 .shortTermSub {
   font-size: var(--fs-xs);
   color: var(--text-muted);
@@ -200,6 +194,12 @@
   color: var(--text-muted);
 }
 
+.sectionNote {
+  font-weight: 400;
+  color: var(--text-faint);
+  margin-left: var(--sp-1);
+}
+
 .weeklyList {
   display: flex;
   flex-direction: column;
@@ -244,6 +244,14 @@
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.weeklyTempMax {
+  color: var(--warn);
+}
+
+.weeklyTempMin {
+  color: var(--accent);
 }
 
 .searchInput {

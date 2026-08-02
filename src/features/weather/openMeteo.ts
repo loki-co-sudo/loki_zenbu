@@ -13,8 +13,13 @@ export const JAPAN_TIME_ZONE = 'Asia/Tokyo';
 export type HourlyEntry = {
   /** ローカル時刻の裸ISO文字列("YYYY-MM-DDTHH:mm"、UTCオフセット無し)。 */
   time: string;
-  /** 気温(℃)。欠測は null。 */
-  temp: number | null;
+  /**
+   * 体感温度(℃、`apparent_temperature`)。欠測は null。
+   * 実測の気温(`temperature_2m`)ではなくこちらを使う。日本の夏は湿度で
+   * 体感がかなり上がるため、実測気温だけ出すと利用者の実感と大きくずれる
+   * (2026-08-02、東京で実測29.1℃/体感33.8℃の開きを実データで確認。ADR-0027追記)。
+   */
+  feelsLike: number | null;
   /** 降水確率(%)。欠測は null。 */
   pop: number | null;
   /** WMO天気コード(`openMeteoCodes.ts`参照)。未取得は空文字。 */
@@ -37,7 +42,7 @@ export function hourlyForecastUrl(lat: number, lon: number): string {
   const params = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lon),
-    hourly: 'temperature_2m,precipitation_probability,weather_code',
+    hourly: 'apparent_temperature,precipitation_probability,weather_code',
     timezone: JAPAN_TIME_ZONE,
     forecast_days: '2',
   });
@@ -56,13 +61,13 @@ export function parseHourly(json: unknown): HourlyEntry[] | null {
   const times = strArr(hourly.time);
   if (times.length === 0) return null;
 
-  const temps = Array.isArray(hourly.temperature_2m) ? hourly.temperature_2m : [];
+  const feelsLikes = Array.isArray(hourly.apparent_temperature) ? hourly.apparent_temperature : [];
   const pops = Array.isArray(hourly.precipitation_probability) ? hourly.precipitation_probability : [];
   const codes = Array.isArray(hourly.weather_code) ? hourly.weather_code : [];
 
   return times.map((time, i) => ({
     time,
-    temp: numOrNull(temps[i]),
+    feelsLike: numOrNull(feelsLikes[i]),
     pop: numOrNull(pops[i]),
     weatherCode: typeof codes[i] === 'number' ? String(codes[i]) : '',
   }));
