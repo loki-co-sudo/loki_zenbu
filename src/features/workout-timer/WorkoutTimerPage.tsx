@@ -3,69 +3,72 @@ import { Button } from '@/shared/ui/Button';
 import { useTicker } from '@/shared/time/useTicker';
 import { formatCountdown } from '@/shared/time/format';
 import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
-import { isRestDue, remainingOf, useWorkoutTimer } from './workoutTimerStore';
+import { isPhaseDue, isRunning, remainingOf, useWorkoutTimer } from './workoutTimerStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import styles from './WorkoutTimerPage.module.css';
 
-const REST_PRESETS = [30, 60, 90, 120];
+const EXERCISE_PRESETS = [20, 30, 45, 60];
+const REST_PRESETS = [10, 15, 20, 30];
 
 export default function WorkoutTimerPage() {
   const {
     exerciseName,
-    totalSets,
+    totalRounds,
+    exerciseSec,
     restSec,
-    currentSet,
-    resting,
+    currentRound,
+    phase,
     endAt,
     remainingMs,
     finished,
     start,
-    beginRest,
-    finishRest,
+    pause,
+    resume,
+    advance,
+    skip,
     reset,
   } = useWorkoutTimer();
 
   const [draftName, setDraftName] = useState(exerciseName);
-  const [draftSets, setDraftSets] = useState(totalSets);
+  const [draftRounds, setDraftRounds] = useState(totalRounds);
+  const [draftExerciseSec, setDraftExerciseSec] = useState(exerciseSec);
+  const [customExerciseSec, setCustomExerciseSec] = useState(String(exerciseSec));
   const [draftRestSec, setDraftRestSec] = useState(restSec);
-  const [customRest, setCustomRest] = useState(String(restSec));
+  const [customRestSec, setCustomRestSec] = useState(String(restSec));
 
-  const now = useTicker(200, resting);
-  const remaining = remainingOf({ resting, endAt, remainingMs }, now);
+  const running = isRunning({ endAt });
+  const now = useTicker(200, running);
+  const remaining = remainingOf({ endAt, remainingMs }, now);
   const rungRef = useRef(false);
 
   useEffect(() => {
-    if (isRestDue({ resting, endAt }, now)) {
+    if (currentRound > 0 && !finished && isPhaseDue({ endAt }, now)) {
       if (!rungRef.current) {
         rungRef.current = true;
         playAlarmSound();
         vibrate([200, 100, 200]);
-        finishRest();
+        advance(now);
       }
     } else {
       rungRef.current = false;
     }
-  }, [resting, endAt, now, finishRest]);
+  }, [currentRound, finished, endAt, now, advance]);
 
   const handleStart = () => {
     unlockAudio();
-    start({ exerciseName: draftName, totalSets: draftSets, restSec: draftRestSec });
-  };
-
-  const handleBeginRest = () => {
-    unlockAudio();
-    beginRest();
-  };
-
-  const handleSkipRest = () => {
-    finishRest();
+    start({
+      exerciseName: draftName,
+      totalRounds: draftRounds,
+      exerciseSec: draftExerciseSec,
+      restSec: draftRestSec,
+    });
   };
 
   const hydrated = useHydrated(useWorkoutTimer);
   if (!hydrated) return <HydrationPending />;
 
-  if (currentSet === 0) {
+  if (currentRound === 0) {
     return (
       <div className={styles.page}>
         <div className={styles.card}>
@@ -76,46 +79,46 @@ export default function WorkoutTimerPage() {
               className={styles.textInput}
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
-              placeholder="スクワット"
+              placeholder="腕立て伏せ"
               data-testid="workout-name"
             />
           </label>
 
-          <p className={styles.fieldLabel}>セット数</p>
+          <p className={styles.fieldLabel}>ラウンド数</p>
           <div className={styles.stepper}>
             <button
               type="button"
               className={styles.stepperButton}
-              onClick={() => setDraftSets((n) => Math.max(1, n - 1))}
-              aria-label="セット数を減らす"
+              onClick={() => setDraftRounds((n) => Math.max(1, n - 1))}
+              aria-label="ラウンド数を減らす"
             >
               −
             </button>
-            <span className={styles.stepperValue} data-testid="workout-sets">
-              {draftSets}セット
+            <span className={styles.stepperValue} data-testid="workout-rounds">
+              {draftRounds}ラウンド
             </span>
             <button
               type="button"
               className={styles.stepperButton}
-              onClick={() => setDraftSets((n) => Math.min(20, n + 1))}
-              aria-label="セット数を増やす"
+              onClick={() => setDraftRounds((n) => Math.min(50, n + 1))}
+              aria-label="ラウンド数を増やす"
             >
               +
             </button>
           </div>
 
-          <p className={styles.fieldLabel}>レスト時間</p>
+          <p className={styles.fieldLabel}>筋トレ時間</p>
           <div className={styles.presetRow}>
-            {REST_PRESETS.map((sec) => (
+            {EXERCISE_PRESETS.map((sec) => (
               <button
                 key={sec}
                 type="button"
-                className={`${styles.presetButton} ${draftRestSec === sec ? styles.presetActive : ''}`}
+                className={`${styles.presetButton} ${draftExerciseSec === sec ? styles.presetActive : ''}`}
                 onClick={() => {
-                  setDraftRestSec(sec);
-                  setCustomRest(String(sec));
+                  setDraftExerciseSec(sec);
+                  setCustomExerciseSec(String(sec));
                 }}
-                data-testid={`workout-preset-${sec}`}
+                data-testid={`workout-exercise-preset-${sec}`}
               >
                 {sec}秒
               </button>
@@ -126,15 +129,47 @@ export default function WorkoutTimerPage() {
             <input
               type="number"
               className={styles.textInput}
-              value={customRest}
+              value={customExerciseSec}
               min={5}
               step={5}
               onChange={(e) => {
-                setCustomRest(e.target.value);
-                const n = Math.max(5, Number(e.target.value) || 0);
-                setDraftRestSec(n);
+                setCustomExerciseSec(e.target.value);
+                setDraftExerciseSec(Math.max(5, Number(e.target.value) || 0));
               }}
-              data-testid="workout-custom-rest"
+              data-testid="workout-exercise-custom"
+            />
+          </label>
+
+          <p className={styles.fieldLabel}>休憩時間</p>
+          <div className={styles.presetRow}>
+            {REST_PRESETS.map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                className={`${styles.presetButton} ${draftRestSec === sec ? styles.presetActive : ''}`}
+                onClick={() => {
+                  setDraftRestSec(sec);
+                  setCustomRestSec(String(sec));
+                }}
+                data-testid={`workout-rest-preset-${sec}`}
+              >
+                {sec}秒
+              </button>
+            ))}
+          </div>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>カスタム(秒)</span>
+            <input
+              type="number"
+              className={styles.textInput}
+              value={customRestSec}
+              min={5}
+              step={5}
+              onChange={(e) => {
+                setCustomRestSec(e.target.value);
+                setDraftRestSec(Math.max(5, Number(e.target.value) || 0));
+              }}
+              data-testid="workout-rest-custom"
             />
           </label>
 
@@ -155,7 +190,7 @@ export default function WorkoutTimerPage() {
           </p>
           <p className={styles.doneSummary}>
             {exerciseName ? `${exerciseName} ` : ''}
-            {totalSets}セット完了
+            {totalRounds}ラウンド完了
           </p>
           <Button variant="primary" block onClick={reset} data-testid="workout-restart">
             もう一度
@@ -168,28 +203,35 @@ export default function WorkoutTimerPage() {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.setLabel} data-testid="workout-set-label">
+        <p className={styles.setLabel} data-testid="workout-round-label">
           {exerciseName ? `${exerciseName} ` : ''}
-          セット{currentSet}/{totalSets}
+          ラウンド{currentRound}/{totalRounds}
         </p>
 
-        {resting ? (
-          <>
-            <p className={styles.remaining} data-testid="workout-remaining">
-              {formatCountdown(remaining)}
-            </p>
-            <Button variant="secondary" block onClick={handleSkipRest} data-testid="workout-skip">
-              スキップ
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className={styles.readyHint}>このセットを行ったら休憩をスタート</p>
-            <Button variant="primary" block onClick={handleBeginRest} data-testid="workout-begin-rest">
-              休憩スタート
-            </Button>
-          </>
-        )}
+        <p
+          className={`${styles.phaseLabel} ${phase === 'exercise' ? styles.phaseExercise : styles.phaseRest}`}
+          data-testid="workout-phase"
+        >
+          {phase === 'exercise' ? '筋トレ' : '休憩'}
+        </p>
+
+        <p className={styles.remaining} data-testid="workout-remaining">
+          {formatCountdown(remaining)}
+        </p>
+
+        <div className={styles.controls}>
+          <Button
+            variant="secondary"
+            block
+            onClick={running ? pause : resume}
+            data-testid="workout-toggle"
+          >
+            {running ? '一時停止' : '再開'}
+          </Button>
+          <Button variant="secondary" block onClick={skip} data-testid="workout-skip">
+            次へ
+          </Button>
+        </div>
 
         <Button onClick={reset} data-testid="workout-quit">
           やめる

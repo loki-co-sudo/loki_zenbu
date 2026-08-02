@@ -11,32 +11,59 @@ test.describe('筋トレタイマー', () => {
     await expectMobileFriendly(page);
   });
 
-  test('プリセットのレスト時間を選んで開始できる', async ({ page }) => {
-    await page.getByTestId('workout-name').fill('スクワット');
-    await page.getByTestId('workout-preset-30').click();
+  test('プリセットの筋トレ/休憩時間を選んで開始すると、運動フェーズが自動で始まる', async ({ page }) => {
+    await page.getByTestId('workout-name').fill('腕立て伏せ');
+    await page.getByTestId('workout-exercise-preset-30').click();
+    await page.getByTestId('workout-rest-preset-10').click();
     await page.getByTestId('workout-start').click();
 
-    await expect(page.getByTestId('workout-set-label')).toContainText('スクワット');
-    await expect(page.getByTestId('workout-set-label')).toContainText('セット1/3');
-    await expect(page.getByTestId('workout-begin-rest')).toBeVisible();
+    await expect(page.getByTestId('workout-round-label')).toContainText('腕立て伏せ');
+    await expect(page.getByTestId('workout-round-label')).toContainText('ラウンド1/5');
+    await expect(page.getByTestId('workout-phase')).toHaveText('筋トレ');
+    await expect(page.getByTestId('workout-remaining')).toBeVisible();
     await expectMobileFriendly(page);
   });
 
-  test('休憩スタート→スキップで次のセットへ進む', async ({ page }) => {
-    await page.getByTestId('workout-preset-30').click();
+  test('運動フェーズを「次へ」で飛ばすと休憩フェーズへ自動で切り替わる', async ({ page }) => {
+    await page.getByTestId('workout-exercise-preset-30').click();
+    await page.getByTestId('workout-rest-preset-10').click();
     await page.getByTestId('workout-start').click();
 
-    await page.getByTestId('workout-begin-rest').click();
-    await expect(page.getByTestId('workout-remaining')).toBeVisible();
     await page.getByTestId('workout-skip').click();
+    await expect(page.getByTestId('workout-phase')).toHaveText('休憩');
 
-    await expect(page.getByTestId('workout-set-label')).toContainText('セット2/3');
+    await page.getByTestId('workout-skip').click();
+    await expect(page.getByTestId('workout-phase')).toHaveText('筋トレ');
+    await expect(page.getByTestId('workout-round-label')).toContainText('ラウンド2/5');
   });
 
-  test('リロードしても休憩の残り時間が続いている', async ({ page }) => {
-    await page.getByTestId('workout-preset-120').click();
+  test('一時停止・再開ができる', async ({ page }) => {
+    await page.getByTestId('workout-exercise-preset-60').click();
     await page.getByTestId('workout-start').click();
-    await page.getByTestId('workout-begin-rest').click();
+
+    await page.getByTestId('workout-toggle').click();
+    await expect(page.getByTestId('workout-toggle')).toHaveText('再開');
+
+    await page.getByTestId('workout-toggle').click();
+    await expect(page.getByTestId('workout-toggle')).toHaveText('一時停止');
+  });
+
+  test('休憩が0になると自動で次のラウンドの運動へ切り替わる', async ({ page }) => {
+    await page.getByTestId('workout-exercise-preset-30').click();
+    // カスタム欄は min=5 なので、これが指定できる最短のレスト時間になる。
+    await page.getByTestId('workout-rest-custom').fill('5');
+    await page.getByTestId('workout-start').click();
+
+    await page.getByTestId('workout-skip').click();
+    await expect(page.getByTestId('workout-phase')).toHaveText('休憩');
+
+    await expect(page.getByTestId('workout-phase')).toHaveText('筋トレ', { timeout: 8000 });
+    await expect(page.getByTestId('workout-round-label')).toContainText('ラウンド2/5');
+  });
+
+  test('リロードしても現在フェーズの残り時間が続いている', async ({ page }) => {
+    await page.getByTestId('workout-exercise-preset-60').click();
+    await page.getByTestId('workout-start').click();
 
     await page.waitForTimeout(1200);
     const before = await page.getByTestId('workout-remaining').textContent();
@@ -45,23 +72,21 @@ test.describe('筋トレタイマー', () => {
 
     await expect(page.getByTestId('workout-remaining')).toBeVisible();
     const after = await page.getByTestId('workout-remaining').textContent();
-    // 秒単位の表示なので、リロードを挟んでも大きくは変わらないはず(かつ2分経過はしていない)。
     expect(before).not.toBeNull();
     expect(after).not.toBeNull();
     expect(after).not.toBe('00:00');
   });
 
-  test('全セット完了すると完了画面になり、もう一度でセットアップに戻る', async ({ page }) => {
-    // 1セットだけの設定にして最短で完了まで進む。
-    await page.getByTestId('workout-preset-30').click();
-    // セット数を1まで減らす
+  test('全ラウンド完了すると完了画面になり、もう一度でセットアップに戻る', async ({ page }) => {
+    await page.getByTestId('workout-exercise-preset-30').click();
+    await page.getByTestId('workout-rest-preset-10').click();
+    // ラウンド数を1まで減らす
     for (let i = 0; i < 5; i++) {
-      await page.getByLabel('セット数を減らす').click();
+      await page.getByLabel('ラウンド数を減らす').click();
     }
-    await expect(page.getByTestId('workout-sets')).toHaveText('1セット');
+    await expect(page.getByTestId('workout-rounds')).toHaveText('1ラウンド');
     await page.getByTestId('workout-start').click();
 
-    await page.getByTestId('workout-begin-rest').click();
     await page.getByTestId('workout-skip').click();
 
     await expect(page.getByTestId('workout-done')).toBeVisible();

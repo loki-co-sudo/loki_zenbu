@@ -98,10 +98,23 @@
   font-family: var(--font-numeric);
 }
 
-.readyHint {
-  font-size: var(--fs-md);
-  color: var(--text-muted);
+.phaseLabel {
+  font-size: var(--fs-xl);
+  font-weight: 700;
   text-align: center;
+}
+
+.phaseExercise {
+  color: var(--accent);
+}
+
+.phaseRest {
+  color: var(--ok);
+}
+
+.controls {
+  display: flex;
+  gap: var(--sp-2);
 }
 
 .doneTitle {
