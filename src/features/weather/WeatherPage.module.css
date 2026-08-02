@@ -1,0 +1,200 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.areaName {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.note {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+.reportedAt {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.staleBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.shortTermList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.shortTermCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.shortTermHead {
+  display: flex;
+  justify-content: space-between;
+}
+
+.shortTermDate {
+  font-weight: 700;
+  font-size: var(--fs-sm);
+}
+
+.shortTermText {
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.shortTermSub {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.popRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.popCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 56px;
+  padding: var(--sp-2);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+}
+
+.popTime {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.popValue {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.sectionTitle {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.weeklyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.weeklyRow {
+  display: grid;
+  grid-template-columns: 3.5em 1.5em 1fr 3em 5em;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+}
+
+.weeklyDate {
+  color: var(--text-muted);
+}
+
+.weeklyEmoji {
+  font-size: var(--fs-md);
+  text-align: center;
+}
+
+.weeklyLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weeklyPop {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-align: right;
+}
+
+.weeklyTemp {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.searchInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  overflow-y: auto;
+}
+
+.result {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--sp-3);
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.resultName {
+  font-size: var(--fs-sm);
+}
+
+.resultEn {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}

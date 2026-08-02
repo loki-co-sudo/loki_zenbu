@@ -326,6 +326,16 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['level', 'すいへい', '傾き'],
     component: lazy(() => import('./level/LevelPage')),
   },
+  {
+    id: 'weather',
+    name: '天気予報',
+    description: '全国58地域の天気・週間予報',
+    icon: '⛅',
+    category: 'device',
+    status: 'ready',
+    keywords: ['weather', 'てんき', '天気予報', '気象'],
+    component: lazy(() => import('./weather/WeatherPage')),
+  },
 ];
 
 export const READY_TOOLS = TOOLS.filter((t) => t.status === 'ready');
