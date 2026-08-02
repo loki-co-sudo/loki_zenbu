@@ -126,7 +126,7 @@ function EventForm({ date, dateLabel, initial, onSave, onDelete, onCancel, onClo
       >
         <h2 className={styles.title}>{dateLabel}の予定{initial ? 'を編集' : 'を追加'}</h2>
 
-        <div className={styles.field}>
+        <label className={styles.field}>
           <span className={styles.fieldLabel}>タイトル</span>
           <input
             type="text"
@@ -136,7 +136,7 @@ function EventForm({ date, dateLabel, initial, onSave, onDelete, onCancel, onClo
             placeholder="予定のタイトル"
             data-testid="calendar-event-title"
           />
-        </div>
+        </label>
 
         <button
           type="button"
@@ -169,7 +169,7 @@ function EventForm({ date, dateLabel, initial, onSave, onDelete, onCancel, onClo
           </div>
         )}
 
-        <div className={styles.field}>
+        <label className={styles.field}>
           <span className={styles.fieldLabel}>メモ(任意)</span>
           <input
             type="text"
@@ -178,7 +178,7 @@ function EventForm({ date, dateLabel, initial, onSave, onDelete, onCancel, onClo
             onChange={(e) => setNote(e.target.value)}
             data-testid="calendar-event-note"
           />
-        </div>
+        </label>
 
         <div className={styles.actions}>
           <Button

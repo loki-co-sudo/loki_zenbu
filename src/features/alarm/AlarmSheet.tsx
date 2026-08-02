@@ -39,7 +39,7 @@ export function AlarmSheet({ initial, onSave, onDelete, onClose }: Props) {
       >
         <h2 className={styles.title}>{initial ? 'アラームを編集' : 'アラームを追加'}</h2>
 
-        <div className={styles.field}>
+        <label className={styles.field}>
           <span className={styles.fieldLabel}>時刻</span>
           <input
             type="time"
@@ -48,9 +48,9 @@ export function AlarmSheet({ initial, onSave, onDelete, onClose }: Props) {
             onChange={(e) => setTime(e.target.value)}
             data-testid="alarm-time-input"
           />
-        </div>
+        </label>
 
-        <div className={styles.field}>
+        <label className={styles.field}>
           <span className={styles.fieldLabel}>ラベル</span>
           <input
             type="text"
@@ -60,7 +60,7 @@ export function AlarmSheet({ initial, onSave, onDelete, onClose }: Props) {
             placeholder="アラーム"
             data-testid="alarm-label-input"
           />
-        </div>
+        </label>
 
         <div className={styles.field}>
           <span className={styles.fieldLabel}>くり返し</span>

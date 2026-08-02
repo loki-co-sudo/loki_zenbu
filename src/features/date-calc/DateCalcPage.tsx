@@ -81,7 +81,7 @@ export default function DateCalcPage() {
 
       {mode === 'between' ? (
         <div className={styles.body}>
-          <div className={styles.field}>
+          <label className={styles.field}>
             <span className={styles.label}>開始日</span>
             <input
               type="date"
@@ -90,8 +90,8 @@ export default function DateCalcPage() {
               onChange={(e) => setFromKey(e.target.value)}
               data-testid="date-calc-from"
             />
-          </div>
-          <div className={styles.field}>
+          </label>
+          <label className={styles.field}>
             <span className={styles.label}>終了日</span>
             <input
               type="date"
@@ -100,7 +100,7 @@ export default function DateCalcPage() {
               onChange={(e) => setToKey(e.target.value)}
               data-testid="date-calc-to"
             />
-          </div>
+          </label>
           <p className={styles.result} data-testid="date-calc-between-result">
             {between.days === 0 ? '同じ日です' : `${between.days}日${between.sign < 0 ? '前' : '後'}`}
           </p>
@@ -109,7 +109,7 @@ export default function DateCalcPage() {
 
       {mode === 'shift' ? (
         <div className={styles.body}>
-          <div className={styles.field}>
+          <label className={styles.field}>
             <span className={styles.label}>基準日</span>
             <input
               type="date"
@@ -118,7 +118,7 @@ export default function DateCalcPage() {
               onChange={(e) => setBaseKey(e.target.value)}
               data-testid="date-calc-base"
             />
-          </div>
+          </label>
           <div className={styles.row}>
             <input
               type="text"
@@ -171,7 +171,7 @@ export default function DateCalcPage() {
 
       {mode === 'age' ? (
         <div className={styles.body}>
-          <div className={styles.field}>
+          <label className={styles.field}>
             <span className={styles.label}>生年月日</span>
             <input
               type="date"
@@ -180,7 +180,7 @@ export default function DateCalcPage() {
               onChange={(e) => setBirthKey(e.target.value)}
               data-testid="date-calc-birth"
             />
-          </div>
+          </label>
           <p className={styles.result} data-testid="date-calc-age-result">
             {age === null ? '生年月日を入力してください。' : `${age}歳`}
           </p>

@@ -12,7 +12,8 @@ test.describe('世界時計', () => {
   });
 
   test('検索して追加すると一覧に表示される', async ({ page }) => {
-    await page.getByTestId('world-clock-search').fill('New York');
+    // 検索欄はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('都市を検索').fill('New York');
     await page.getByText('New York', { exact: true }).click();
 
     const card = page.getByTestId('world-clock-card');

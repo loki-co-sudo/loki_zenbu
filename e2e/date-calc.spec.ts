@@ -7,8 +7,9 @@ test.describe('日数計算', () => {
   });
 
   test('2日付の間: うるう年の2/29をまたぐ日数', async ({ page }) => {
-    await page.getByTestId('date-calc-from').fill('2024-02-28');
-    await page.getByTestId('date-calc-to').fill('2024-03-01');
+    // 開始日・終了日はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('開始日').fill('2024-02-28');
+    await page.getByLabel('終了日').fill('2024-03-01');
 
     await expect(page.getByTestId('date-calc-between-result')).toHaveText('2日後');
     await expectMobileFriendly(page);
@@ -16,7 +17,7 @@ test.describe('日数計算', () => {
 
   test('○日後/前: 1/31 に1ヶ月足すと2/28になる(うるう年でなければ)', async ({ page }) => {
     await page.getByRole('tab', { name: '○日後/前' }).click();
-    await page.getByTestId('date-calc-base').fill('2026-01-31');
+    await page.getByLabel('基準日').fill('2026-01-31');
     await page.getByTestId('date-calc-amount').fill('1');
     await page.getByTestId('date-calc-unit').selectOption('month');
 
@@ -41,7 +42,7 @@ test.describe('日数計算', () => {
 
     await page.getByRole('tab', { name: '年齢' }).click();
     const birthKey = today.key.replace(String(today.year), String(today.year - 30));
-    await page.getByTestId('date-calc-birth').fill(birthKey);
+    await page.getByLabel('生年月日').fill(birthKey);
 
     await expect(page.getByTestId('date-calc-age-result')).toHaveText('30歳');
   });

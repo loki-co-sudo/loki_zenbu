@@ -113,6 +113,7 @@ export default function WorldClockPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="都市を検索(例: Tokyo / 東京)"
+          aria-label="都市を検索"
           data-testid="world-clock-search"
         />
         {results.length > 0 ? (

@@ -14,7 +14,8 @@ test.describe('記念日カウントダウン', () => {
   test('追加すると一覧に残り日数が表示される', async ({ page }) => {
     await page.getByTestId('countdown-add').click();
     await page.getByTestId('countdown-title-input').fill('誕生日');
-    await page.getByTestId('countdown-date-input').fill('2099-12-31');
+    // 日付欄はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('日付').fill('2099-12-31');
     await page.getByTestId('countdown-save').click();
 
     const card = page.getByTestId('countdown-card');

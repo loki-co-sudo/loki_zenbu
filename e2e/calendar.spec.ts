@@ -59,7 +59,8 @@ test.describe('カレンダー', () => {
     await expect(page.getByText('予定はまだありません')).toBeVisible();
 
     await page.getByTestId('calendar-event-add').click();
-    await page.getByTestId('calendar-event-title').fill('歯医者');
+    // タイトル欄はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('タイトル').fill('歯医者');
     await page.getByTestId('calendar-event-save').click();
 
     await expect(page.getByTestId('calendar-event-row').getByText('歯医者')).toBeVisible();

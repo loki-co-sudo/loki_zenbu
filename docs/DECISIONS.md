@@ -1185,3 +1185,52 @@ WCAG 1.4.11(非文字コントラスト、3:1)が要求する「識別に必須�
 `npm run verify`(typecheck→test→build→e2e、全件)が通過することを確認した。
 ライトテーマに切り替えて実ブラウザで目視確認し、設定画面の「すべてのデータを
 削除」(danger)・TabBarのアクティブタブ表記(accent)が明瞭に読めることを確認した。
+
+## ADR-0024: T-604(アクセシビリティ通し確認) — 入力欄のラベルが `<span>` だけで
+`<input>` に結び付いていなかった6箇所を修正する
+
+- **状態**: 採用
+- **日付**: 2026-08-02
+
+### 背景
+
+`src/features/`・`src/app/`・`src/shared/` 全体を確認したところ、ボタン
+(約50箇所)は既にすべて適切に `aria-label` が付いており、`aria-hidden` の
+使い方もすべて正しく(装飾用アイコンにのみ使用、操作対象そのものには使わない)、
+ラベル無しのカスタム `onClick` div/span も無かった(モーダル背景のクリックで
+閉じる操作は、どれもラベル付きの実ボタン「キャンセル/閉じる」が必ず併設されて
+おり問題無い)。
+
+一方で、繰り返し出てくる問題のあるパターンが1つ見つかった: 入力欄の**見た目上の**
+ラベルとして `<span className={styles.fieldLabel}>ラベル文言</span>` を
+`<input>` の隣に置くだけで、`<label>` での囲み込みも `aria-label`/
+`aria-labelledby` も無い箇所が6ファイルにあった。スクリーンリーダーは
+このスパンを「近くにあるテキスト」としては読み上げず、入力欄の名前が
+アナウンスされない。同じアプリ内でも `PomodoroPage.tsx`・`WorkoutTimerPage.tsx`・
+`GameClockPage.tsx`・`HiddenMenu.tsx` は同じ見た目を `<label>` でラップする
+正しいパターンを使っており、一部のツールだけがこのパターンから外れていた。
+
+### 決定
+
+- `date-calc`(開始日・終了日・基準日・生年月日)、`alarm`(時刻・ラベル)、
+  `calendar`(予定のタイトル・メモ)、`countdown`(日付)の計9箇所は、
+  `<span>` 1つと `<input>` 1つだけを子に持つ単純な構造だったため、
+  外側の `<div className={styles.field}>` を `<label className={styles.field}>`
+  に変えるだけで解決した(CSSは `.field` クラスの `display: flex` 等が
+  そのまま効くため、見た目は一切変わらない)。
+- `world-clock`(都市を検索)・`chinchiro`(プレイヤー名)は近くに専用の
+  ラベル要素が無い(プレースホルダーのみ、または共有の見出し1つに対して
+  複数の入力欄が並ぶ構造)ため、`<label>` 化ではなく `aria-label` を直接
+  追加した。
+- `countdown` の絵文字・名前入力(2つの `<input>` が1つの `<span>` を共有する
+  構造)は`<label>`で囲むと最初の1つにしか関連付かないため対象外とし、
+  既に個別に付いていた `aria-label="絵文字"`/`aria-label="名前"` のままにした
+  (問題無しと判定)。
+
+### 検証
+
+`npm run verify`(typecheck→test→build→e2e、全件)が通過することを確認した。
+影響した6ファイルのE2E(`date-calc`/`alarm`/`calendar`/`countdown`/
+`world-clock`/`chinchiro`)で、既存の `getByTestId` によるフォーム操作の
+一部を `page.getByLabel()` に置き換え、実際にラベルで要素が解決できることを
+確認した(新規テストを増やすのではなく、既存の操作をラベル経由に変える形)。

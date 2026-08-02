@@ -14,8 +14,9 @@ test.describe('アラーム', () => {
 
   test('追加すると一覧に表示される', async ({ page }) => {
     await page.getByTestId('alarm-add').click();
-    await page.getByTestId('alarm-time-input').fill('07:05');
-    await page.getByTestId('alarm-label-input').fill('朝');
+    // 時刻・ラベルの入力欄はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('時刻').fill('07:05');
+    await page.getByLabel('ラベル').fill('朝');
     await page.getByTestId('alarm-save').click();
 
     const card = page.getByTestId('alarm-card');

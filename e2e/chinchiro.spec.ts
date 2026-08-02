@@ -46,8 +46,9 @@ test.describe('チンチロ', () => {
 
   test('人数選択→1ラウンド完走→結果表示', async ({ page }) => {
     await page.getByLabel('人数を減らす').click(); // 2人にする
-    await page.getByTestId('chinchiro-name-0').fill('たろう');
-    await page.getByTestId('chinchiro-name-1').fill('じろう');
+    // 名前欄はスクリーンリーダー用のラベルが付いている(T-604)。
+    await page.getByLabel('プレイヤー1の名前').fill('たろう');
+    await page.getByLabel('プレイヤー2の名前').fill('じろう');
     await page.getByTestId('chinchiro-start').click();
 
     // 親(たろう)の番

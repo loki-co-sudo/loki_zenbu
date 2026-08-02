@@ -331,6 +331,7 @@ export default function ChinchiroPage() {
                 value={name}
                 onChange={(e) => handleNameChange(i, e.target.value)}
                 placeholder={`プレイヤー${i + 1}`}
+                aria-label={`プレイヤー${i + 1}の名前`}
                 data-testid={`chinchiro-name-${i}`}
               />
             ))}

@@ -56,7 +56,7 @@ export function CountdownSheet({ initial, onSave, onDelete, onClose }: Props) {
           </div>
         </div>
 
-        <div className={styles.field}>
+        <label className={styles.field}>
           <span className={styles.fieldLabel}>日付</span>
           <input
             type="date"
@@ -65,7 +65,7 @@ export function CountdownSheet({ initial, onSave, onDelete, onClose }: Props) {
             onChange={(e) => setDate(e.target.value)}
             data-testid="countdown-date-input"
           />
-        </div>
+        </label>
 
         <div className={styles.field}>
           <button
