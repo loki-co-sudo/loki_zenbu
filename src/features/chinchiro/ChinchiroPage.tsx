@@ -91,6 +91,7 @@ export default function ChinchiroPage() {
     Array.from({ length: 6 }, (_, i) => `プレイヤー${i + 1}`),
   );
 
+  const [isFreePlay, setIsFreePlay] = useState(false);
   const [players, setPlayers] = useState<Player[]>([]);
   const [parentIndex, setParentIndex] = useState(0);
   const [roundNumber, setRoundNumber] = useState(1);
@@ -179,6 +180,38 @@ export default function ChinchiroPage() {
     setParentIndex(0);
     setRoundNumber(1);
     beginRound(initialPlayers, 0);
+  };
+
+  /**
+   * フリープレイ(T-720): 名前・人数・持ち点・掛け金の設定を一切挟まず、
+   * サイコロを振って役が出るのを見るだけの1人用モード。対戦の「1手番」の
+   * ロジック(最大3投・役が出たら打ち切り)だけをそのまま流用し、精算や
+   * 手番の受け渡しは行わない。
+   */
+  const handleStartFreePlay = () => {
+    setIsFreePlay(true);
+    setCurrentPlayer({ id: 'freeplay', name: '', score: 0 });
+    setCurrentRolls([]);
+    setLastDice(null);
+    setTurnHand(null);
+    setTurnResults([]);
+    rollLockRef.current = false;
+    unlockAudio();
+    setPhase('rolling');
+  };
+
+  const handleFreePlayRollAgain = () => {
+    setCurrentRolls([]);
+    setLastDice(null);
+    setTurnHand(null);
+    rollLockRef.current = false;
+    setPhase('rolling');
+  };
+
+  const handleExitFreePlay = () => {
+    setIsFreePlay(false);
+    setCurrentPlayer(null);
+    setPhase('setup');
   };
 
   const handleHandoffReady = () => {
@@ -377,6 +410,9 @@ export default function ChinchiroPage() {
           <Button variant="primary" block onClick={handleStartGame} data-testid="chinchiro-start">
             はじめる
           </Button>
+          <Button variant="ghost" block onClick={handleStartFreePlay} data-testid="chinchiro-freeplay-start">
+            フリープレイ(1人で役を見るだけ)
+          </Button>
         </div>
       </div>
     );
@@ -404,8 +440,19 @@ export default function ChinchiroPage() {
   if (phase === 'rolling' && currentPlayer) {
     return (
       <div className={styles.page}>
+        {isFreePlay ? (
+          <Button
+            variant="ghost"
+            className={styles.freePlayExit}
+            onClick={handleExitFreePlay}
+            data-testid="chinchiro-freeplay-exit"
+          >
+            ← やめる
+          </Button>
+        ) : null}
         <p className={styles.roundLabel}>
-          {currentPlayer.name} さん・{currentRolls.length}/{MAX_ROLLS}投目
+          {isFreePlay ? '' : `${currentPlayer.name} さん・`}
+          {currentRolls.length}/{MAX_ROLLS}投目
         </p>
         <button
           type="button"
@@ -450,8 +497,18 @@ export default function ChinchiroPage() {
   if (phase === 'turn-result' && currentPlayer && turnHand) {
     return (
       <div className={styles.page}>
+        {isFreePlay ? (
+          <Button
+            variant="ghost"
+            className={styles.freePlayExit}
+            onClick={handleExitFreePlay}
+            data-testid="chinchiro-freeplay-exit"
+          >
+            ← やめる
+          </Button>
+        ) : null}
         <div className={styles.card}>
-          <p className={styles.roundLabel}>{currentPlayer.name} さん</p>
+          {isFreePlay ? null : <p className={styles.roundLabel}>{currentPlayer.name} さん</p>}
           <div className={styles.diceRow}>
             {lastDice?.map((v, i) =>
               diceSpins[i] ? (
@@ -465,9 +522,15 @@ export default function ChinchiroPage() {
           >
             {handLabel(turnHand)}
           </p>
-          <Button variant="primary" block onClick={handleTurnResultNext} data-testid="chinchiro-turn-next">
-            つぎへ
-          </Button>
+          {isFreePlay ? (
+            <Button variant="primary" block onClick={handleFreePlayRollAgain} data-testid="chinchiro-freeplay-again">
+              もう一度ふる
+            </Button>
+          ) : (
+            <Button variant="primary" block onClick={handleTurnResultNext} data-testid="chinchiro-turn-next">
+              つぎへ
+            </Button>
+          )}
         </div>
       </div>
     );

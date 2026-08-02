@@ -68,6 +68,28 @@ test.describe('チンチロ', () => {
     await expectMobileFriendly(page);
   });
 
+  test('フリープレイ: 名前入力なしでサイコロを振って役を確認できる(T-720)', async ({ page }) => {
+    await page.getByTestId('chinchiro-freeplay-start').click();
+
+    // 名前・人数の設定も、受け渡し画面も挟まずすぐに振れる。
+    await expect(page.getByTestId('chinchiro-handoff-name')).toHaveCount(0);
+    await expect(page.getByTestId('chinchiro-bowl')).toBeVisible();
+
+    await rollUntilResult(page);
+    await expect(page.getByTestId('chinchiro-turn-hand')).toBeVisible();
+    await expectMobileFriendly(page);
+
+    // 「もう一度ふる」で、精算も手番の受け渡しも挟まずすぐ次のロールへ戻れる。
+    await page.getByTestId('chinchiro-freeplay-again').click();
+    await expect(page.getByTestId('chinchiro-bowl')).toBeVisible();
+    await rollUntilResult(page);
+    await expect(page.getByTestId('chinchiro-turn-hand')).toBeVisible();
+
+    // 「やめる」で最初の設定画面に戻れる。
+    await page.getByTestId('chinchiro-freeplay-exit').click();
+    await expect(page.getByTestId('chinchiro-start')).toBeVisible();
+  });
+
   test('消音トグルを切り替えられる', async ({ page }) => {
     const toggle = page.getByTestId('chinchiro-mute-toggle');
     await expect(toggle).toHaveText('🔊 音を鳴らす');

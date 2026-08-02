@@ -5,6 +5,10 @@
   gap: var(--sp-4);
 }
 
+.freePlayExit {
+  align-self: flex-start;
+}
+
 .card,
 .handoffCard {
   display: flex;
