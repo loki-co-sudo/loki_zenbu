@@ -38,9 +38,31 @@
   min-height: var(--tap-min);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
   font-size: var(--fs-sm);
   font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings summary::after {
+  content: '▸';
   color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.settings[open] summary::after {
+  transform: rotate(90deg);
 }
 
 .settingsGrid {

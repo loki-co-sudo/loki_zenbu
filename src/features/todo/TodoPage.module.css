@@ -141,9 +141,31 @@
   min-height: var(--tap-min);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
   font-size: var(--fs-sm);
   font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.doneSummary::-webkit-details-marker {
+  display: none;
+}
+
+.doneSummary::after {
+  content: '▸';
   color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.doneSection[open] .doneSummary::after {
+  transform: rotate(90deg);
 }
 
 .doneSection .list {
