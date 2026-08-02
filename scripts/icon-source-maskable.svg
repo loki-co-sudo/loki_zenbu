@@ -1,113 +1,23 @@
 <!--
   maskable 用。Android は端末ごとに好きな形（円・角丸・しずく）で切り抜くので、
-  中身は中央 80% の「セーフゾーン」に収める必要がある。`icon-source.svg` と
-  同じ図形を使っているが、`scale(0.72)` で描いているぶん角の先端まで
-  セーフゾーンの内側に収まる(紙吹雪ドットは背景装飾なので縁が切れても問題ない)。
+  中身は中央 80% の「セーフゾーン」に収める必要がある。
 
-  他の Loki プロジェクト(loki-s-Gambit)の「角つき兜」モチーフを土台にしつつ、
-  そのままコピーせず**丸みのあるポップな見た目**に描き直した(ユーザー提案、2026-08-01)。
-  Gambit は陰鬱な単色グリーン+鋭い角+スリット目だったのに対し、こちらは:
-    - 角を太く・丸く(ブレードではなく牛の角のようなカーブ)
-    - 目はまん丸+ほっぺの赤み(表情のある顔)
-    - 背景の光暈を単色ではなく本アプリの4カテゴリ色(青緑紫)を薄く重ねたもの
-    - 角のまわりに4色の小さな紙吹雪ドット
-  にして「ぜんぶ」らしい賑やかさを足している。
+  ADR-0028のホーン・エンブレムは角の先端まで含めても x:[68,444] / y:[107,390]
+  (512キャンバス中)に収まっており、80%セーフゾーン(x/y とも [51,461])の内側に
+  すでに収まっているため、`icon-source.svg` と全く同じ図形・スケールを使う
+  (以前の丸いマスコット版と違い、追加の縮小は不要)。
 
-  ImageMagick の内蔵 SVG パーサーで描画するため、以下は使わない:
-    - linearGradient / radialGradient（塗りが黒くなる）
-    - filter (feDropShadow, feGaussianBlur)（要素ごと消える）
-    - <g transform="rotate(angle cx cy)">（回転の中心計算が壊れており、
-      意図しない位置にずれる。実測済みのバグ）
-  影・光沢は不透明度つきの図形を重ねるだけで表現している。
+  ImageMagick の内蔵 SVG パーサーの制約は `icon-source.svg` と同じ
+  (linearGradient/radialGradient/filter/rotate transform は使わない)。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0d0e13"/>
+  <rect width="512" height="512" fill="#ffffff"/>
 
-  <!-- glow halo: 単色ではなく本アプリのカテゴリ色を薄く重ねる(紫→青→緑) -->
-  <circle cx="256" cy="266" r="180" fill="#2a2350" opacity="0.45"/>
-  <circle cx="256" cy="266" r="144" fill="#1c3a5c" opacity="0.45"/>
-  <circle cx="256" cy="266" r="108" fill="#1c4a3a" opacity="0.5"/>
-
-  <!-- 紙吹雪ドット(4カテゴリ色) -->
-  <circle cx="96" cy="150" r="10" fill="#6ea8ff" opacity="0.9"/>
-  <circle cx="412" cy="140" r="8" fill="#ffb454" opacity="0.9"/>
-  <circle cx="120" cy="392" r="9" fill="#ff7ab0" opacity="0.9"/>
-  <circle cx="396" cy="386" r="11" fill="#c58cf5" opacity="0.9"/>
-
-  <!-- foreground glyph, scaled in from center to respect maskable safe zone -->
-  <g transform="translate(256,262) scale(0.72) translate(-256,-262)">
-
-    <!-- horns (back, darker) — 太く丸いカーブ -->
-    <g fill="#1f9a45">
-      <path d="M236,300
-               C 176,292 100,250 84,168
-               C 78,138 90,112 118,100
-               C 104,126 104,156 118,182
-               C 146,234 196,268 244,282
-               Z"/>
-      <path d="M276,300
-               C 336,292 412,250 428,168
-               C 434,138 422,112 394,100
-               C 408,126 408,156 394,182
-               C 366,234 316,268 268,282
-               Z"/>
+  <g transform="translate(256,248) scale(1.22) translate(-256,-240)">
+    <g fill="#1d6b45">
+      <path d="M256,330 L300,312 Q384,268 400,146 L410,124 L397,140 Q378,258 292,296 Z"/>
+      <path d="M256,330 L212,312 Q128,268 112,146 L102,124 L115,140 Q134,258 220,296 Z"/>
     </g>
-
-    <!-- horns (front highlight, brighter, inset) -->
-    <g fill="#4dffa0">
-      <path d="M228,292
-               C 182,282 122,246 108,178
-               C 104,156 112,138 128,128
-               C 118,148 120,168 130,188
-               C 156,228 196,254 236,270
-               Z"/>
-      <path d="M284,292
-               C 330,282 390,246 404,178
-               C 408,156 400,138 384,128
-               C 394,148 392,168 382,188
-               C 356,228 316,254 276,270
-               Z"/>
-    </g>
-
-    <!-- horn tip: 丸くつやのある「キャンディ」風の先端 -->
-    <circle cx="118" cy="112" r="15" fill="#baffdf"/>
-    <circle cx="394" cy="112" r="15" fill="#baffdf"/>
-    <circle cx="122" cy="107" r="6" fill="#ffffff" opacity="0.8"/>
-    <circle cx="398" cy="107" r="6" fill="#ffffff" opacity="0.8"/>
-
-    <!-- helmet dome (back) -->
-    <path d="M176,324
-             C176,256 212,206 256,206
-             C300,206 336,256 336,324
-             L336,344
-             C336,364 312,376 256,376
-             C200,376 176,364 176,344
-             Z" fill="#1f9a45"/>
-
-    <!-- helmet dome (front highlight) -->
-    <path d="M196,322
-             C196,264 222,224 256,224
-             C290,224 316,264 316,322
-             L316,338
-             C316,338 292,348 256,348
-             C220,348 196,338 196,338
-             Z" fill="#4dffa0"/>
-
-    <!-- ほっぺの赤み -->
-    <ellipse cx="206" cy="322" rx="14" ry="9" fill="#ff7ab0" opacity="0.55"/>
-    <ellipse cx="306" cy="322" rx="14" ry="9" fill="#ff7ab0" opacity="0.55"/>
-
-    <!-- まん丸の目 -->
-    <circle cx="230" cy="308" r="15" fill="#0d0e13"/>
-    <circle cx="282" cy="308" r="15" fill="#0d0e13"/>
-    <circle cx="234" cy="303" r="5" fill="#ffffff"/>
-    <circle cx="286" cy="303" r="5" fill="#ffffff"/>
-
-    <!-- にっこり口 -->
-    <path d="M228,330 Q256,352 284,330" fill="none" stroke="#0d0e13" stroke-width="8" stroke-linecap="round"/>
-
-    <!-- あご紐(飾りの宝石つき) -->
-    <rect x="182" y="356" width="148" height="14" rx="7" fill="#0d0e13"/>
-    <circle cx="256" cy="363" r="9" fill="#ffb454"/>
+    <path d="M256,296 L280,326 L256,356 L232,326 Z" fill="#d98a2b"/>
   </g>
 </svg>
