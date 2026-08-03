@@ -48,6 +48,8 @@ const RESULT_REVEAL_DELAY_MS = 2000;
 /** ふる前、器に置かれているだけの状態の見た目(役に見えない組み合わせを選んでいる)。 */
 const IDLE_DICE_VALUES: [number, number, number] = [2, 3, 5];
 const IDLE_SPIN: DiceSpin = { x: 0, y: 0, z: 0 };
+/** ふる前、3つを横一列に見せるための固定オフセット(px)。ダイス幅60px + 元のflex gap 16px。 */
+const IDLE_GAP_PX = 76;
 
 function randomDiceSpins(): DiceSpin[] {
   return [0, 1, 2].map(() => randomDiceSpin());
@@ -480,21 +482,24 @@ export default function ChinchiroPage() {
           data-testid="chinchiro-bowl"
           ref={bowlRef}
         >
-          <div className={styles.diceRow}>
+          <div className={styles.diceStage}>
             {[0, 1, 2].map((i) =>
               lastDice && diceSpins[i] ? (
-                <Die
-                  key={i}
-                  ref={(el) => {
-                    dieUnitRefs.current[i] = el;
-                  }}
-                  value={lastDice[i]!}
-                  rolling={isRolling}
-                  spin={diceSpins[i]!}
-                  delayMs={i * 80}
-                />
+                <div key={i} className={styles.dieSlot}>
+                  <Die
+                    ref={(el) => {
+                      dieUnitRefs.current[i] = el;
+                    }}
+                    value={lastDice[i]!}
+                    rolling={isRolling}
+                    spin={diceSpins[i]!}
+                    delayMs={i * 80}
+                  />
+                </div>
               ) : (
-                <Die key={i} value={IDLE_DICE_VALUES[i]!} rolling={false} spin={IDLE_SPIN} delayMs={0} />
+                <div key={i} className={styles.dieSlot} style={{ transform: `translateX(${(i - 1) * IDLE_GAP_PX}px)` }}>
+                  <Die value={IDLE_DICE_VALUES[i]!} rolling={false} spin={IDLE_SPIN} delayMs={0} />
+                </div>
               ),
             )}
           </div>

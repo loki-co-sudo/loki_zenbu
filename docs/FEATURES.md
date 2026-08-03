@@ -819,11 +819,24 @@
     ±4度ほど傾ける(器の中で少し斜めに止まった見た目)。上下の跳ね(`translateY`+`scale`)
     もここに含む。所要は **0.9 秒**のまま。
   - 横方向の位置は `src/features/chinchiro/diceCollisionPhysics.ts` の**簡易2D物理演算**
-    (JSの`requestAnimationFrame`)が担当。器の中心付近からランダムな速度で3つを
-    弾き、**サイコロ同士は正方形どうしの当たり判定(AABB)で弾き合い、縁が重なることは
-    ない**。器の壁(円)にも同様に跳ね返る。摩擦で自然に減速して止まる。
-    `Die` コンポーネントに転送した ref 経由で `style.transform` に直接書き込むため、
-    Reactの再描画を挟まず滑らかに動く。
+    (JSの`requestAnimationFrame`)が担当。3つとも器の中心の同じ1点(`.diceStage`内の
+    `.dieSlot`)から出発し、ランダムな速度で弾き、**サイコロ同士は正方形どうしの
+    当たり判定(AABB)で弾き合い、縁が重なることはない**。器の壁(円)にも同様に
+    跳ね返る。摩擦で自然に減速して止まる。`Die` コンポーネントに転送した ref 経由で
+    `style.transform` に直接書き込むため、Reactの再描画を挟まず滑らかに動く。
+    - **2026-08-04 追記(ユーザー報告で発覚・修正)**: 以前は器の中の並びに
+      `display:flex`(`.diceRow`)を使っていたため、「flexによる横並びの基準位置」+
+      「物理演算のtranslate(全て中心付近から出発する前提)」が二重に足し合わされ、
+      物理演算が想定するのと違う場所にサイコロが着地して重なって見えていた。
+      さらに、1フレームにつき衝突解決を1回しか行っていなかったため、投げ出す
+      向きによってはうっすら重なったまま静止することもあった。
+      **修正**: (1) 器の中の並びを flex ではなく、3つとも同じ中心点から
+      `translate` だけで散らばる構造(`.diceStage`+`.dieSlot`)に変更、
+      (2) 1フレームあたりの衝突解決を複数回反復(`COLLISION_ITERATIONS`)、
+      (3) アニメーションの最終フレームだけさらに多く反復(`FINAL_SETTLE_ITERATIONS`)
+      して、見た目に出る最終位置は必ず重ならないようにした。
+      `diceCollisionPhysics.test.ts` で、実機相当の器の広さにおいて
+      100回の乱数試行すべてで重ならないことを検証している。
 - 器の下に映る影も跳ねに合わせて伸び縮みさせ、接地のたびに濃くなる(CSSキーフレーム)。
 - 振る操作は**画面を下に軽くスワイプ**（投げる感覚）。タップでも振れるようにする。
 - `prefers-reduced-motion` のときは JS 側でアニメーション時間を0にする(位置の物理演算も
@@ -867,6 +880,10 @@
 - `src/features/chinchiro/chinchiroEngine.ts` … 役判定・強さ比較・精算・脱落判定の純関数
   (`Math.random()` を使う `rollThreeDice()` だけ例外的にここに同居させている。
   `features/dice` と同じ理由)。
+- `src/features/chinchiro/diceCollisionPhysics.test.ts` … `requestAnimationFrame` /
+  `performance.now` をモックしてシミュレーションを完走させ、実機相当の器の広さで
+  100回の乱数試行すべてでサイコロ同士が重ならないことを検証する
+  (2026-08-04、サイコロ重なりのバグ修正時に追加)。
 - `src/features/chinchiro/chinchiroStore.ts` … `persisted()` で保存するのは
   **設定(初期点・掛け金・消音)だけ**。対局の進行(持ち点・手番・出目)は
   `game-tap` と同様その場かぎりの状態として `ChinchiroPage.tsx` の React state で持つ

@@ -18,6 +18,23 @@ const FRICTION_PER_SEC = 0.02; // 1秒でこの割合まで速度が減衰する
 const WALL_RESTITUTION = 0.55;
 const DIE_RESTITUTION = 0.6;
 const MAX_DT_SEC = 1 / 30;
+/**
+ * 1フレームあたりの衝突解決の反復回数。3つ全部が同時に近い位置にいるとき、
+ * 各ペアを1回ずつ解決するだけ(1回目のパスの中で一度も交差が解消しない)だと、
+ * 特定の初期条件(お互いほぼ平行な方向に投げ出された場合など)でうっすら
+ * 重なったまま静止することがあった(2026-08-04、ユーザー報告で発覚)。
+ * 同じフレーム内で複数回パスを重ねることで、その回の食い込みをその場で収束させる。
+ */
+const COLLISION_ITERATIONS = 4;
+/**
+ * 最終フレームだけの反復回数。動いている最中は上の`COLLISION_ITERATIONS`で
+ * 十分だが、それでも(乱数の初期条件によっては)完全解消までに数フレーム
+ * かかることがあり、`durationMs`到達と重なるとうっすら重なったまま
+ * 静止して見えることがあった。最後のフレームでだけ多めに反復し、
+ * **見た目に出る最終位置だけは必ず重ならない**ことを保証する
+ * (ユニットテスト`diceCollisionPhysics.test.ts`で検証)。
+ */
+const FINAL_SETTLE_ITERATIONS = 30;
 
 function resolveWallCollision(body: DiceBody, stageRadius: number, dieBoundRadius: number): void {
   const dist = Math.hypot(body.x, body.y);
@@ -116,11 +133,18 @@ export function animateDiceCollision(
       const damping = Math.pow(FRICTION_PER_SEC, dt);
       body.vx *= damping;
       body.vy *= damping;
-      resolveWallCollision(body, stageRadius, dieBoundRadius);
     }
-    for (let i = 0; i < bodies.length; i++) {
-      for (let j = i + 1; j < bodies.length; j++) {
-        resolvePairCollision(bodies[i]!, bodies[j]!, dieHalfExtent);
+
+    const isLastFrame = now - startTime >= durationMs;
+    const iterations = isLastFrame ? FINAL_SETTLE_ITERATIONS : COLLISION_ITERATIONS;
+    for (let iter = 0; iter < iterations; iter++) {
+      for (const body of bodies) {
+        resolveWallCollision(body, stageRadius, dieBoundRadius);
+      }
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          resolvePairCollision(bodies[i]!, bodies[j]!, dieHalfExtent);
+        }
       }
     }
 
@@ -129,7 +153,7 @@ export function animateDiceCollision(
       if (el) el.style.transform = `translate(${body.x.toFixed(2)}px, ${body.y.toFixed(2)}px)`;
     });
 
-    if (now - startTime < durationMs) {
+    if (!isLastFrame) {
       rafId = requestAnimationFrame(step);
     }
   };

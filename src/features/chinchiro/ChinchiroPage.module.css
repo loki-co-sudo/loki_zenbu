@@ -148,6 +148,36 @@
   gap: var(--sp-4);
 }
 
+/**
+ * 器(`.bowl`)の中で、3つのサイコロを「同じ中心点」から出発させるための土台。
+ * 結果画面の横並び表示(`.diceRow`、上)とは別物。
+ *
+ * `diceCollisionPhysics.ts` は3つのサイコロが同じ原点(0,0)付近から始まり、
+ * 互いに弾き合いながら円形の器の中に散らばる、という前提で位置(translate)を
+ * 計算する。以前は `.diceRow`(display:flex)で最初から横一列に並べていたため、
+ * 「flexによる並び」+「物理演算のtranslate」が二重に足し合わされ、
+ * 物理演算が想定するのと違う場所にサイコロが着地して重なって見えていた
+ * (2026-08-04、ユーザー報告で発覚)。
+ *
+ * そのため器の中では3つとも `.dieSlot` で中心点に重ねて置き、位置の違いは
+ * 内側の `.dieUnit` に書き込まれる translate(idle時は固定オフセット、
+ * 転がり中は物理演算の結果)だけで表現する。
+ */
+.diceStage {
+  position: relative;
+  width: 100%;
+  height: 60px;
+}
+
+.dieSlot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+}
+
 /* サイコロ本体の見た目(.dieUnit/.die/.face 等)は `shared/ui/Die.tsx` + `Die.module.css` に
    切り出した(2026-08-02、`dice` ツールと共用するため)。ここには横方向の物理演算
    (diceCollisionPhysics.ts が毎フレーム style.transform に直接書き込む対象)に
