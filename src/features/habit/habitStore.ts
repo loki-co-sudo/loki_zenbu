@@ -75,6 +75,8 @@ export type HabitState = {
   habits: Habit[];
   add: (name: string, color: HabitColor) => void;
   remove: (id: string) => void;
+  /** 誤削除の取り消し用。`habit` をそのまま(id・checkedDates 込みで) `index` の位置に戻す。 */
+  restore: (habit: Habit, index: number) => void;
   toggleToday: (id: string) => void;
 };
 
@@ -96,6 +98,13 @@ export const useHabit = create<HabitState>()(
       },
 
       remove: (id) => set({ habits: get().habits.filter((h) => h.id !== id) }),
+
+      restore: (habit, index) => {
+        const habits = [...get().habits];
+        const at = Math.min(Math.max(index, 0), habits.length);
+        habits.splice(at, 0, habit);
+        set({ habits });
+      },
 
       toggleToday: (id) => {
         const key = dateKeyOf(new Date());

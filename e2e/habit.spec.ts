@@ -58,4 +58,34 @@ test.describe('習慣トラッカー', () => {
 
     await expect(page.getByText('習慣はまだありません')).toBeVisible();
   });
+
+  test('削除直後は元に戻すボタンが出て、押すとチェックも含めて復活する', async ({ page }) => {
+    await page.getByTestId('habit-name-input').fill('消す習慣');
+    await page.getByTestId('habit-add').click();
+    await page.getByTestId('habit-check-today').click();
+
+    await page.getByTestId('habit-remove').click();
+
+    await expect(page.getByText('習慣はまだありません')).toBeVisible();
+    await expect(page.getByTestId('habit-undo-bar')).toBeVisible();
+    await expect(page.getByTestId('habit-undo-bar')).toContainText('消す習慣');
+
+    await page.getByTestId('habit-undo').click();
+
+    await expect(page.getByTestId('habit-card').getByText('消す習慣')).toBeVisible();
+    await expect(page.getByTestId('habit-streak')).toHaveText('🔥 1日連続');
+    await expectMobileFriendly(page);
+  });
+
+  test('元に戻すボタンは画面遷移すると消える', async ({ page }) => {
+    await page.getByTestId('habit-name-input').fill('消す習慣');
+    await page.getByTestId('habit-add').click();
+    await page.getByTestId('habit-remove').click();
+    await expect(page.getByTestId('habit-undo-bar')).toBeVisible();
+
+    await page.getByRole('link', { name: 'ホーム' }).click();
+    await page.goto('/t/habit');
+
+    await expect(page.getByTestId('habit-undo-bar')).toHaveCount(0);
+  });
 });

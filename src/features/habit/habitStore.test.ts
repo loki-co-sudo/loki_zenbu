@@ -95,4 +95,20 @@ describe('useHabit', () => {
     useHabit.getState().remove(id);
     expect(useHabit.getState().habits).toHaveLength(0);
   });
+
+  it('restore で削除した習慣を id・checkedDatesを保ったまま元の位置に戻せる', () => {
+    useHabit.getState().add('筋トレ', 'time');
+    useHabit.getState().add('読書', 'calc');
+    useHabit.getState().toggleToday(useHabit.getState().habits[0]!.id);
+
+    const removed = useHabit.getState().habits[0]!;
+    useHabit.getState().remove(removed.id);
+    expect(useHabit.getState().habits.map((h) => h.name)).toEqual(['読書']);
+
+    useHabit.getState().restore(removed, 0);
+    const habits = useHabit.getState().habits;
+    expect(habits.map((h) => h.name)).toEqual(['筋トレ', '読書']);
+    expect(habits[0]?.id).toBe(removed.id);
+    expect(habits[0]?.checkedDates).toEqual(removed.checkedDates);
+  });
 });

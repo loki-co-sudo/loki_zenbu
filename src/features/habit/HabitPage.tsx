@@ -2,21 +2,44 @@ import { useState } from 'react';
 import { CATEGORY_VAR } from '@/features/registry';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
-import { HABIT_COLORS, currentStreak, dateKeyOf, heatmapDays, useHabit, type HabitColor } from './habitStore';
+import {
+  HABIT_COLORS,
+  currentStreak,
+  dateKeyOf,
+  heatmapDays,
+  useHabit,
+  type Habit,
+  type HabitColor,
+} from './habitStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import styles from './HabitPage.module.css';
 
+type RemovedHabit = { habit: Habit; index: number };
+
 export default function HabitPage() {
-  const { habits, add, remove, toggleToday } = useHabit();
+  const { habits, add, remove, restore, toggleToday } = useHabit();
   const [name, setName] = useState('');
   const [color, setColor] = useState<HabitColor>(HABIT_COLORS[0]!);
+  const [lastRemoved, setLastRemoved] = useState<RemovedHabit | null>(null);
   const todayKey = dateKeyOf(new Date());
 
   const handleAdd = () => {
     if (name.trim() === '') return;
     add(name, color);
     setName('');
+  };
+
+  const handleRemove = (habit: Habit) => {
+    const index = habits.findIndex((h) => h.id === habit.id);
+    remove(habit.id);
+    setLastRemoved({ habit, index });
+  };
+
+  const handleRestore = () => {
+    if (!lastRemoved) return;
+    restore(lastRemoved.habit, lastRemoved.index);
+    setLastRemoved(null);
   };
 
   const hydrated = useHydrated(useHabit);
@@ -59,6 +82,15 @@ export default function HabitPage() {
         </div>
       </div>
 
+      {lastRemoved ? (
+        <div className={styles.undoBar} data-testid="habit-undo-bar">
+          <span className={styles.undoText}>「{lastRemoved.habit.name}」を削除しました</span>
+          <Button onClick={handleRestore} data-testid="habit-undo">
+            元に戻す
+          </Button>
+        </div>
+      ) : null}
+
       {habits.length === 0 ? (
         <EmptyState icon="🔥" title="習慣はまだありません" hint="続けたいことを登録してみましょう。" />
       ) : (
@@ -79,7 +111,7 @@ export default function HabitPage() {
                   <button
                     type="button"
                     className={styles.removeButton}
-                    onClick={() => remove(h.id)}
+                    onClick={() => handleRemove(h)}
                     aria-label={`${h.name}を削除`}
                     data-testid="habit-remove"
                   >
