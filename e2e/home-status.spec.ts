@@ -43,13 +43,6 @@ test.describe('ホームの「今の状況」カード(T-601)', () => {
       events: [{ id: 'e1', date: dateKeyOffset(1), allDay: true, title: '明日の予定' }],
     });
     await seed(page, 'todo', { items: [{ id: 't1', title: '牛乳を買う', done: false, order: 0 }] });
-    await seed(page, 'timer', {
-      timers: [{ id: 'tm1', label: 'パスタ', durationMs: 600_000, endAt: Date.now() + 600_000, remainingMs: 0 }],
-    });
-    await seed(page, 'alarm', {
-      alarms: [{ id: 'a1', hour: 7, minute: 30, label: '出勤', repeatDays: [], enabled: true, lastFiredAt: null, snoozeUntil: null }],
-      missed: [],
-    });
     await seed(page, 'countdown', {
       items: [{ id: 'c1', title: '誕生日', date: dateKeyOffset(2), emoji: '🎉', repeatYearly: true }],
     });
@@ -58,8 +51,6 @@ test.describe('ホームの「今の状況」カード(T-601)', () => {
 
     await expect(page.getByTestId('status-card-next-event')).toContainText('明日の予定');
     await expect(page.getByTestId('status-card-todo-pending')).toContainText('1件');
-    await expect(page.getByTestId('status-card-active-timers')).toContainText('パスタ');
-    await expect(page.getByTestId('status-card-next-alarm')).toContainText('07:30');
     await expect(page.getByTestId('status-card-next-anniversary')).toContainText('誕生日');
 
     await expectMobileFriendly(page);
@@ -68,16 +59,15 @@ test.describe('ホームの「今の状況」カード(T-601)', () => {
   test('設定でOFFにしたカードだけ非表示になる', async ({ page }) => {
     await page.goto('/');
     await seed(page, 'todo', { items: [{ id: 't1', title: '牛乳を買う', done: false, order: 0 }] });
-    await seed(page, 'alarm', {
-      alarms: [{ id: 'a1', hour: 7, minute: 30, label: '出勤', repeatDays: [], enabled: true, lastFiredAt: null, snoozeUntil: null }],
-      missed: [],
+    await seed(page, 'countdown', {
+      items: [{ id: 'c1', title: '誕生日', date: dateKeyOffset(2), emoji: '🎉', repeatYearly: true }],
     });
 
     await page.goto('/settings');
     await page.getByTestId('status-card-toggle-todo-pending').uncheck();
 
     await page.getByRole('link', { name: 'ホーム' }).click();
-    await expect(page.getByTestId('status-card-next-alarm')).toBeVisible();
+    await expect(page.getByTestId('status-card-next-anniversary')).toBeVisible();
     await expect(page.getByTestId('status-card-todo-pending')).toHaveCount(0);
   });
 });

@@ -110,11 +110,6 @@
   color: var(--text-muted);
 }
 
-.pastNote {
-  font-size: var(--fs-xs);
-  color: var(--text-faint);
-}
-
 .settings {
   width: 100%;
 }

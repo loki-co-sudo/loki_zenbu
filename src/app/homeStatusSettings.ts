@@ -1,27 +1,19 @@
 import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
 
-/** T-601: ホーム最上部の「今の状況」カード。 */
-export type StatusCardId =
-  | 'next-event'
-  | 'todo-pending'
-  | 'active-timers'
-  | 'next-alarm'
-  | 'next-anniversary';
+/**
+ * T-601: ホーム最上部の「今の状況」カード。
+ *
+ * 「進行中のタイマー」「次のアラーム」は、タイマー・アラーム機能自体をアプリから
+ * 非表示化した(2026-08-04、ユーザー要望)のに合わせて削除した。
+ */
+export type StatusCardId = 'next-event' | 'todo-pending' | 'next-anniversary';
 
-export const STATUS_CARD_IDS: StatusCardId[] = [
-  'next-event',
-  'todo-pending',
-  'active-timers',
-  'next-alarm',
-  'next-anniversary',
-];
+export const STATUS_CARD_IDS: StatusCardId[] = ['next-event', 'todo-pending', 'next-anniversary'];
 
 export const STATUS_CARD_LABELS: Record<StatusCardId, string> = {
   'next-event': '次の予定',
   'todo-pending': '未完了のToDo',
-  'active-timers': '進行中のタイマー',
-  'next-alarm': '次のアラーム',
   'next-anniversary': '直近の記念日',
 };
 
@@ -33,8 +25,6 @@ type HomeStatusSettingsState = {
 const DEFAULT_ENABLED: Record<StatusCardId, boolean> = {
   'next-event': true,
   'todo-pending': true,
-  'active-timers': true,
-  'next-alarm': true,
   'next-anniversary': true,
 };
 

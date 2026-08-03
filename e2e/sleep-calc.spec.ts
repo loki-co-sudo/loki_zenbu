@@ -38,20 +38,4 @@ test.describe('睡眠時間の逆算', () => {
 
     await expect(page.getByText('100分の周期を4回 + 寝つき14分')).toBeVisible();
   });
-
-  test('候補をアラームに設定でき、アラーム画面に反映される', async ({ page }) => {
-    // 「今から寝る」モードの候補(起床時刻)は常に未来なので、ボタンが必ず出る。
-    await page.getByRole('tab', { name: '今から寝る' }).click();
-
-    const firstCandidate = page.getByTestId('sleep-candidate').first();
-    await expect(firstCandidate.getByTestId('sleep-set-alarm')).toBeVisible();
-
-    await firstCandidate.getByTestId('sleep-set-alarm').click();
-    await expect(firstCandidate.getByTestId('sleep-set-alarm')).toHaveText('設定済み ✓');
-    await expect(firstCandidate.getByTestId('sleep-set-alarm')).toBeDisabled();
-
-    await page.goto('/t/alarm');
-    await expect(page.getByTestId('alarm-card')).toHaveCount(1);
-    await expect(page.getByTestId('alarm-card')).toContainText('起床');
-  });
 });
