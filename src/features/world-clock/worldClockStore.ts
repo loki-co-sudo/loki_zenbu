@@ -299,10 +299,34 @@ export function hasCircledTheGlobe(zones: readonly string[], now: number): boole
   return distinctOffsetHourCount(zones, now) >= WORLD_TOUR_DISTINCT_HOURS;
 }
 
+/**
+ * 初回起動時にあらかじめ表示しておく主要5都市。
+ * 「何も選択されていない・時刻も出ていない」という最初の画面が不親切だったため
+ * (ユーザーからの指摘)、他地域を含む代表的な都市をあらかじめ並べておく。
+ */
+export const DEFAULT_ZONES = [
+  'Asia/Tokyo',
+  'America/New_York',
+  'Europe/London',
+  'Europe/Paris',
+  'Australia/Sydney',
+];
+
+/**
+ * version 1 時点で「都市を1つも追加していない(空のまま)」だった場合だけ、
+ * 主要5都市を補う。既に何か追加/削除済みのユーザーの選択はそのまま尊重する。
+ */
+export function migrateDefaultZones(state: { zones?: string[] }): Pick<WorldClockState, 'zones'> {
+  if (!state.zones || state.zones.length === 0) {
+    return { zones: [...DEFAULT_ZONES] };
+  }
+  return { zones: state.zones };
+}
+
 export const useWorldClock = create<WorldClockState>()(
   persisted<WorldClockState>(
     (set, get) => ({
-      zones: [],
+      zones: [...DEFAULT_ZONES],
 
       add: (zone) => {
         const z = zone.trim();
@@ -328,8 +352,10 @@ export const useWorldClock = create<WorldClockState>()(
     }),
     {
       featureId: 'world-clock',
-      version: 1,
+      version: 2,
       partialize: (s) => ({ zones: s.zones }),
+      migrate: (persistedState) =>
+        migrateDefaultZones(persistedState as { zones?: string[] }) as WorldClockState,
     },
   ),
 );

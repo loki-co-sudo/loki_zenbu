@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_ZONES,
   FALLBACK_ZONES,
   cityLabel,
+  migrateDefaultZones,
   dayOffset,
   distinctOffsetHourCount,
   formatDayOffset,
@@ -152,7 +154,25 @@ describe('dayOffset / formatDayOffset', () => {
   });
 });
 
+describe('migrateDefaultZones: version 1 → 2 の移行', () => {
+  it('空だったユーザーには主要5都市を補う', () => {
+    expect(migrateDefaultZones({ zones: [] })).toEqual({ zones: DEFAULT_ZONES });
+  });
+
+  it('zones が無い(壊れた/古いデータ)場合も主要5都市を補う', () => {
+    expect(migrateDefaultZones({})).toEqual({ zones: DEFAULT_ZONES });
+  });
+
+  it('既に都市を追加/削除済みのユーザーの選択はそのまま尊重する', () => {
+    expect(migrateDefaultZones({ zones: ['Asia/Seoul'] })).toEqual({ zones: ['Asia/Seoul'] });
+  });
+});
+
 describe('useWorldClock', () => {
+  it('初期状態は主要5都市が既定で入っている', () => {
+    expect(DEFAULT_ZONES).toHaveLength(5);
+  });
+
   it('追加すると末尾に積まれる。重複と空文字は無視する', () => {
     useWorldClock.setState({ zones: [] });
     const s = useWorldClock.getState();

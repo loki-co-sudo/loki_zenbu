@@ -6,64 +6,70 @@ test.describe('世界時計', () => {
     await page.goto('/t/world-clock');
   });
 
-  test('最初は空で、案内が出ている', async ({ page }) => {
-    await expect(page.getByText('都市はまだありません')).toBeVisible();
+  test('最初から主要5都市が既定で表示されている', async ({ page }) => {
+    const cards = page.getByTestId('world-clock-card');
+    await expect(cards).toHaveCount(5);
+    await expect(cards.filter({ hasText: 'Tokyo' })).toHaveCount(1);
+    await expect(cards.filter({ hasText: 'New York' })).toHaveCount(1);
+    await expect(cards.filter({ hasText: 'London' })).toHaveCount(1);
+    await expect(cards.filter({ hasText: 'Paris' })).toHaveCount(1);
+    await expect(cards.filter({ hasText: 'Sydney' })).toHaveCount(1);
+    await expect(page.getByTestId('world-clock-time').first()).toBeVisible();
     await expectMobileFriendly(page);
   });
 
   test('検索して追加すると一覧に表示される', async ({ page }) => {
-    // 検索欄はスクリーンリーダー用のラベルが付いている(T-604)。
-    await page.getByLabel('都市を検索').fill('New York');
-    await page.getByText('New York', { exact: true }).click();
+    // 検索欄はスクリーンリーダー用のラベルが付いている(T-604)。既定に無い都市で検証する。
+    await page.getByLabel('都市を検索').fill('Seoul');
+    await page.getByText('Seoul', { exact: true }).click();
 
-    const card = page.getByTestId('world-clock-card');
+    const card = page.getByTestId('world-clock-card').filter({ hasText: 'Seoul' });
     await expect(card).toHaveCount(1);
-    await expect(card.getByText('New York')).toBeVisible();
-    await expect(page.getByTestId('world-clock-time')).toBeVisible();
+    await expect(card.getByTestId('world-clock-time')).toBeVisible();
     await expectMobileFriendly(page);
   });
 
   test('追加すると検索欄がクリアされ、同じ都市は候補から消える', async ({ page }) => {
-    await page.getByTestId('world-clock-search').fill('Tokyo');
-    await page.getByText('Tokyo', { exact: true }).click();
+    await page.getByTestId('world-clock-search').fill('Seoul');
+    await page.getByText('Seoul', { exact: true }).click();
     await expect(page.getByTestId('world-clock-search')).toHaveValue('');
 
-    await page.getByTestId('world-clock-search').fill('Tokyo');
+    await page.getByTestId('world-clock-search').fill('Seoul');
     await expect(page.getByTestId('world-clock-results')).toHaveCount(0);
   });
 
-  test('複数追加すると並べ替え・削除ができる', async ({ page }) => {
-    await page.getByTestId('world-clock-search').fill('Tokyo');
-    await page.getByText('Tokyo', { exact: true }).click();
-    await page.getByTestId('world-clock-search').fill('London');
-    await page.getByText('London', { exact: true }).click();
+  test('追加した都市は並べ替え・削除ができる', async ({ page }) => {
+    await page.getByTestId('world-clock-search').fill('Seoul');
+    await page.getByText('Seoul', { exact: true }).click();
 
     const cards = page.getByTestId('world-clock-card');
-    await expect(cards).toHaveCount(2);
-    await expect(cards.first().getByText('Tokyo')).toBeVisible();
+    await expect(cards).toHaveCount(6); // 既定5都市 + 追加1件
+    await expect(cards.last()).toContainText('Seoul');
 
-    await page.getByRole('button', { name: 'Tokyo を下へ' }).click();
-    await expect(cards.first().getByText('London')).toBeVisible();
+    // 末尾から1つ上(既定最後のSydneyの手前)へ移動する
+    await page.getByRole('button', { name: 'Seoul を上へ' }).click();
+    await expect(cards.nth(4)).toContainText('Seoul');
 
-    await page.getByRole('button', { name: 'Tokyo を削除' }).click();
-    await expect(cards).toHaveCount(1);
-    await expect(cards.first().getByText('London')).toBeVisible();
+    await page.getByRole('button', { name: 'Seoul を削除' }).click();
+    await expect(cards).toHaveCount(5);
     await expectMobileFriendly(page);
   });
 
-  test('リロードしても都市が残る', async ({ page }) => {
-    await page.getByTestId('world-clock-search').fill('Tokyo');
-    await page.getByText('Tokyo', { exact: true }).click();
+  test('追加した都市はリロードしても残る', async ({ page }) => {
+    await page.getByTestId('world-clock-search').fill('Seoul');
+    await page.getByText('Seoul', { exact: true }).click();
 
     await page.reload();
 
-    await expect(page.getByTestId('world-clock-card')).toHaveCount(1);
-    await expect(page.getByTestId('world-clock-card').getByText('Tokyo')).toBeVisible();
+    const cards = page.getByTestId('world-clock-card');
+    await expect(cards).toHaveCount(6); // 既定5都市 + 追加1件
+    await expect(cards.filter({ hasText: 'Seoul' })).toHaveCount(1);
   });
 
   test('ヨルムンガンド: 時差の異なる都市を24種類登録すると発見される(T-706)', async ({ page }) => {
     // -11〜+12(切り捨て)の24通りを1つずつカバーする、夏時間の無い都市を選んでいる
     // (日付に依存せず毎回同じ結果になるようにするため)。
+    // Asia/Tokyo は既定5都市に含まれるため、代わりに同じ+9・夏時間無しの Asia/Seoul を使う。
     const zones = [
       'Pacific/Pago_Pago',
       'Pacific/Honolulu',
@@ -85,11 +91,15 @@ test.describe('世界時計', () => {
       'Asia/Dhaka',
       'Asia/Bangkok',
       'Asia/Shanghai',
-      'Asia/Tokyo',
+      'Asia/Seoul',
       'Australia/Brisbane',
       'Pacific/Guadalcanal',
       'Pacific/Tarawa',
     ];
+
+    // ハイドレーション完了後、既定5都市が並ぶまで待ってから基準件数として数える。
+    await expect(page.getByTestId('world-clock-card')).toHaveCount(5);
+    const initialCount = await page.getByTestId('world-clock-card').count();
 
     for (const zone of zones) {
       // 検索欄はアンダースコアではなく空白で入力するのが自然な使い方
@@ -99,7 +109,7 @@ test.describe('世界時計', () => {
       await page.getByTestId('world-clock-search').fill(query);
       await page.getByText(zone, { exact: true }).click();
     }
-    await expect(page.getByTestId('world-clock-card')).toHaveCount(zones.length);
+    await expect(page.getByTestId('world-clock-card')).toHaveCount(initialCount + zones.length);
 
     await page.getByRole('link', { name: '設定' }).click();
     await expect(page.getByText('ヨルムンガンド', { exact: true })).toBeVisible();
