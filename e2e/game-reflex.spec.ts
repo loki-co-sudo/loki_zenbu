@@ -48,6 +48,28 @@ test.describe('反応速度', () => {
     await expect(page.getByTestId('game-reflex-start')).toBeVisible();
   });
 
+  test('フリープレイでは計測回数を選べ、選んだ回数で結果が出る', async ({ page }) => {
+    // MAX_WAIT_MS(5000ms)より大きく進めれば、フリープレイのseed(Date.now())によらず必ず光る。
+    const OVER_MAX_WAIT_MS = 5100;
+
+    await page.clock.install();
+    await page.getByTestId('game-mode-free').click();
+
+    const options = page.getByTestId('game-reflex-round-option');
+    await expect(options).toHaveCount(4);
+    await options.filter({ hasText: '3回' }).click();
+
+    await page.getByTestId('game-reflex-start').click();
+    for (let round = 0; round < 3; round++) {
+      await page.clock.fastForward(OVER_MAX_WAIT_MS);
+      await expect(page.getByTestId('game-reflex-field')).toContainText('タップ');
+      await page.getByTestId('game-reflex-field').click();
+    }
+
+    await expect(page.getByTestId('game-result')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
   test('ロギの俊足: 自己ベストを更新すると一言が出る(T-715)', async ({ page }) => {
     // MAX_WAIT_MS(5000ms)より大きく進めれば、乱数の待ち時間によらず必ず光る。
     const OVER_MAX_WAIT_MS = 5100;

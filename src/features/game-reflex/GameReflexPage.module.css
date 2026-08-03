@@ -13,6 +13,30 @@
   text-align: center;
 }
 
+.roundOptions {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.roundOption {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.roundOption[aria-checked='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
 .hud {
   font-size: var(--fs-md);
   font-weight: 700;

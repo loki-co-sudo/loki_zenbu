@@ -7,7 +7,15 @@ import { Button } from '@/shared/ui/Button';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { useSecrets } from '@/shared/secrets/secretsStore';
-import { LOGI_BEST_LINE, ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
+import {
+  DEFAULT_FREE_ROUNDS,
+  FREE_ROUND_OPTIONS,
+  LOGI_BEST_LINE,
+  ROUNDS,
+  averageReactionMs,
+  judgeTap,
+  waitMsFor,
+} from './gameReflexEngine';
 import styles from './GameReflexPage.module.css';
 
 const GAME_ID = 'game-reflex';
@@ -22,6 +30,7 @@ function formatDateLabel(d: Date): string {
 export default function GameReflexPage() {
   const [mode, setMode] = useState<GameMode>('daily');
   const [phase, setPhase] = useState<Phase>('idle');
+  const [freeRounds, setFreeRounds] = useState(DEFAULT_FREE_ROUNDS);
   const [seed, setSeed] = useState(0);
   const [attemptIndex, setAttemptIndex] = useState(0);
   const [reactionTimes, setReactionTimes] = useState<number[]>([]);
@@ -37,12 +46,15 @@ export default function GameReflexPage() {
   const todaySeed = dailySeed();
   const dailyLocked = useScores((s) => dailyResultOf(s.games[GAME_ID], todayKey));
 
+  // デイリーは全員同じ条件で競うため回数固定。フリープレイだけ選んだ回数を使う。
+  const totalRounds = mode === 'daily' ? ROUNDS : freeRounds;
+
   const shellPhase: GamePhase =
     mode === 'daily' && dailyLocked ? 'result' : phase === 'idle' || phase === 'result' ? phase : 'playing';
   const displayAverage =
     mode === 'daily' && dailyLocked
       ? dailyLocked.value
-      : reactionTimes.length === ROUNDS
+      : reactionTimes.length === totalRounds
         ? averageReactionMs(reactionTimes)
         : null;
 
@@ -99,7 +111,7 @@ export default function GameReflexPage() {
     setReactionTimes(nextTimes);
     setAttemptIndex(nextAttemptIndex);
 
-    if (nextTimes.length >= ROUNDS) {
+    if (nextTimes.length >= totalRounds) {
       setPhase('result');
       const average = averageReactionMs(nextTimes);
       const scores = useScores.getState();
@@ -129,7 +141,7 @@ export default function GameReflexPage() {
     setShareStatus(result);
   };
 
-  const roundLabel = Math.min(reactionTimes.length + 1, ROUNDS);
+  const roundLabel = Math.min(reactionTimes.length + 1, totalRounds);
 
   return (
     <GameShell
@@ -138,8 +150,27 @@ export default function GameReflexPage() {
       phase={shellPhase}
       idleContent={
         <div className={styles.idle}>
-          <p className={styles.idleHint}>画面が緑に光った瞬間にタップ。5回の平均ミリ秒で競う。</p>
+          <p className={styles.idleHint}>
+            画面が緑に光った瞬間にタップ。{totalRounds}回の平均ミリ秒で競う。
+          </p>
           <p className={styles.idleHint}>光る前にタップするとフライング。その回はやり直しになる。</p>
+          {mode === 'free' ? (
+            <div className={styles.roundOptions} role="radiogroup" aria-label="計測回数">
+              {FREE_ROUND_OPTIONS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={freeRounds === n}
+                  className={styles.roundOption}
+                  onClick={() => setFreeRounds(n)}
+                  data-testid="game-reflex-round-option"
+                >
+                  {n}回
+                </button>
+              ))}
+            </div>
+          ) : null}
           <Button variant="primary" block onClick={handleStart} data-testid="game-reflex-start">
             スタート
           </Button>
@@ -163,7 +194,7 @@ export default function GameReflexPage() {
       }
     >
       <div className={styles.hud} data-testid="game-reflex-round">
-        ラウンド {roundLabel}/{ROUNDS}
+        ラウンド {roundLabel}/{totalRounds}
       </div>
       <button
         type="button"

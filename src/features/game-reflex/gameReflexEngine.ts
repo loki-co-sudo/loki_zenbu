@@ -10,6 +10,13 @@ const MIN_WAIT_MS = 1500;
 const MAX_WAIT_MS = 5000;
 
 /**
+ * フリープレイでの計測回数の選択肢。デイリー(`ROUNDS`固定、全員同じ条件で競う)
+ * とは違い、フリープレイは自分のペースで試せる場なので回数を選べるようにする。
+ */
+export const FREE_ROUND_OPTIONS = [3, 5, 10, 20] as const;
+export const DEFAULT_FREE_ROUNDS: number = ROUNDS;
+
+/**
  * 各回の待ち時間(ms)。`(seed, attemptIndex)` だけで決まる純関数。
  * フライングでやり直した回は `attemptIndex` が進むので待ち時間も変わる
  * (`game-2048` の出現マスと同じ理由: セッションをまたいだ乱数ストリーム位置の

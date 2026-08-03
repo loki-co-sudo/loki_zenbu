@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ROUNDS, averageReactionMs, judgeTap, waitMsFor } from './gameReflexEngine';
+import {
+  DEFAULT_FREE_ROUNDS,
+  FREE_ROUND_OPTIONS,
+  ROUNDS,
+  averageReactionMs,
+  judgeTap,
+  waitMsFor,
+} from './gameReflexEngine';
 
 describe('waitMsFor: 待ち時間', () => {
   it('同じ (seed, attemptIndex) なら同じ待ち時間になる', () => {
@@ -34,6 +41,13 @@ describe('judgeTap: フライング判定', () => {
 
   it('反応時間は四捨五入される', () => {
     expect(judgeTap(1000, 1230.6)).toEqual({ type: 'hit', reactionMs: 231 });
+  });
+});
+
+describe('FREE_ROUND_OPTIONS / DEFAULT_FREE_ROUNDS: フリープレイの計測回数選択肢', () => {
+  it('既定値は選択肢に含まれ、デイリーのROUNDSと同じ', () => {
+    expect(FREE_ROUND_OPTIONS).toContain(DEFAULT_FREE_ROUNDS);
+    expect(DEFAULT_FREE_ROUNDS).toBe(ROUNDS);
   });
 });
 
