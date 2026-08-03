@@ -12,6 +12,9 @@
 export type Vector3 = { x: number; y: number; z: number };
 export type LatLon = { lat: number; lon: number };
 
+/** ドラッグ距離(px)→回転角(ラジアン)の変換係数。`Globe.tsx` と e2e テストの両方から参照する。 */
+export const DRAG_SENSITIVITY = 0.008;
+
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }

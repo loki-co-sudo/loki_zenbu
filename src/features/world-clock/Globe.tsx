@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { cityLabel, formatZoneTime } from './worldClockStore';
 import { GLOBE_CITIES, nearestCity } from './globeCities';
-import { latLonToVector3, vector3ToLatLon } from './globeGeometry';
+import { DRAG_SENSITIVITY, latLonToVector3, vector3ToLatLon } from './globeGeometry';
 import { useTicker } from '@/shared/time/useTicker';
 import styles from './Globe.module.css';
 
@@ -22,7 +22,6 @@ import styles from './Globe.module.css';
 
 const GLOBE_RADIUS = 1;
 const CITY_MARKER_RADIUS = 0.015;
-const DRAG_SENSITIVITY = 0.008;
 const TAP_MOVE_THRESHOLD_PX = 6;
 const TAP_MAX_DURATION_MS = 500;
 const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -219,7 +218,7 @@ export default function Globe() {
   return (
     <div className={styles.wrap}>
       <div ref={containerRef} className={styles.canvasHost} data-testid="world-globe" />
-      <p className={styles.hint}>スワイプで回転・タップで時刻を表示</p>
+      <p className={styles.hint}>スワイプで回転・タップで最寄りの都市の時刻を表示</p>
       {tapped ? (
         <p className={styles.tapResult} data-testid="world-globe-tap-result">
           {tapped.label} ・ {formatZoneTime(tapped.zone, now)}

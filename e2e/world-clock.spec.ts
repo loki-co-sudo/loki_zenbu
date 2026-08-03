@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
+import { DRAG_SENSITIVITY } from '../src/features/world-clock/globeGeometry';
 
 test.describe('世界時計', () => {
   test.beforeEach(async ({ page }) => {
@@ -24,10 +25,9 @@ test.describe('世界時計', () => {
   });
 
   test('横にスワイプすると地球儀が回転し、タップした位置の都市が変わりうる(T-820)', async ({ page }) => {
-    // 回転の角度(ラジアン) = 移動px × DRAG_SENSITIVITY(0.008、Globe.tsx)。
+    // 回転の角度(ラジアン) = 移動px × DRAG_SENSITIVITY(globeGeometry.ts、実装と共有)。
     // ちょうど90度(π/2)ぶんだけ回す。360度の倍数に近いと、たまたま同じ都市の
     // 判定域に戻ってきてしまいテストが不安定になるため、半端な角度を狙う。
-    const DRAG_SENSITIVITY = 0.008;
     const targetRadians = Math.PI / 2;
     const dragDistancePx = targetRadians / DRAG_SENSITIVITY;
 
