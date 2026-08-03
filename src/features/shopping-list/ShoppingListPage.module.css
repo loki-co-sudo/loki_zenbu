@@ -68,8 +68,8 @@
 
 .checkbox {
   flex-shrink: 0;
-  width: var(--tap-min);
-  height: var(--tap-min);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -113,8 +113,8 @@
 
 .removeButton {
   flex-shrink: 0;
-  width: var(--tap-min);
-  height: var(--tap-min);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   color: var(--text-faint);
   background: none;
   border: none;
@@ -122,8 +122,8 @@
 
 .handle {
   flex-shrink: 0;
-  width: var(--tap-min);
-  height: var(--tap-min);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   font-size: var(--fs-lg);
   color: var(--text-faint);
   background: none;
