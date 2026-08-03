@@ -230,6 +230,16 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['counter', 'かうんたー', 'タリー', 'tally', '数える'],
     component: lazy(() => import('./counter/CounterPage')),
   },
+  {
+    id: 'shopping-list',
+    name: '買い物リスト',
+    description: '数量つき・売り場順に並べ替え',
+    icon: '🛒',
+    category: 'note',
+    status: 'ready',
+    keywords: ['shopping', 'かいもの', '買い物', 'お使い', 'ショッピングリスト'],
+    component: lazy(() => import('./shopping-list/ShoppingListPage')),
+  },
 
   // ---- あそび ----
   // 3本とも「日替わりのお題（日付シード）+ 結果の共有カード」で友人と競える。ADR-0008 参照。

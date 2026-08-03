@@ -1,0 +1,164 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+.addRow {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.row.dragging {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-2);
+}
+
+.checkedRow {
+  background: var(--surface);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--tap-min);
+}
+
+.checkbox {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: transparent;
+  font-size: var(--fs-md);
+}
+
+.checkbox::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border);
+  border-radius: var(--r-full);
+}
+
+.checkbox.checked {
+  color: var(--accent-ink);
+  background: var(--ok);
+  border-radius: var(--r-full);
+}
+
+.checkbox.checked::before {
+  display: none;
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.checkedName {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.removeButton {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  color: var(--text-faint);
+  background: none;
+  border: none;
+}
+
+.handle {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  font-size: var(--fs-lg);
+  color: var(--text-faint);
+  background: none;
+  border: none;
+  touch-action: none;
+}
+
+.qtyRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: var(--tap-min);
+}
+
+.qtyButton {
+  flex-shrink: 0;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.qtyValue {
+  min-width: 2em;
+  text-align: center;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+}
