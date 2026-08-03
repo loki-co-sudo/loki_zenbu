@@ -116,3 +116,138 @@
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+
+.trashCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.trashRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.trashDay {
+  flex-shrink: 0;
+  min-width: 3em;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.trashSettings {
+  width: 100%;
+}
+
+.trashSettings summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.trashSettings summary::-webkit-details-marker {
+  display: none;
+}
+
+.trashSettings summary::after {
+  content: '▸';
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.trashSettings[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.trashSettingsBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+}
+
+.trashList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.trashListItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.trashRemove {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  color: var(--text-faint);
+  background: none;
+  border: none;
+}
+
+.trashAddForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.trashLabelInput {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.trashWeekdayRow {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.trashWeekdayButton {
+  flex: 1;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.trashWeekdayButton[aria-checked='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}

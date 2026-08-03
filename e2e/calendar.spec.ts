@@ -131,4 +131,72 @@ test.describe('カレンダー', () => {
 
     await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-moon"]')).toHaveCount(0);
   });
+
+  test.describe('ゴミ出し日管理', () => {
+    // 2026-08-04は火曜日、翌日の2026-08-05は水曜日。
+    test.beforeEach(async ({ page }) => {
+      await page.clock.install({ time: new Date(2026, 7, 4, 9, 0) });
+      await page.goto('/t/calendar');
+    });
+
+    test('区分が無い間はカードが出ない', async ({ page }) => {
+      await expect(page.getByTestId('calendar-trash-card')).toHaveCount(0);
+      await expectMobileFriendly(page);
+    });
+
+    test('曜日を選んで区分を登録すると、今日/明日のカードに反映される', async ({ page }) => {
+      await page.getByText('ゴミ出し日の設定').click();
+      await page.getByTestId('calendar-trash-label-input').fill('燃えるゴミ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '火' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await expect(page.getByTestId('calendar-trash-today')).toHaveText('燃えるゴミ');
+      await expect(page.getByTestId('calendar-trash-tomorrow')).toHaveText('なし');
+
+      await page.getByTestId('calendar-trash-label-input').fill('資源ごみ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '水' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await expect(page.getByTestId('calendar-trash-tomorrow')).toHaveText('資源ごみ');
+      await expectMobileFriendly(page);
+    });
+
+    test('同じ曜日に複数の区分を登録すると両方表示される', async ({ page }) => {
+      await page.getByText('ゴミ出し日の設定').click();
+
+      await page.getByTestId('calendar-trash-label-input').fill('燃えるゴミ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '火' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await page.getByTestId('calendar-trash-label-input').fill('粗大ごみ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '火' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await expect(page.getByTestId('calendar-trash-today')).toHaveText('燃えるゴミ・粗大ごみ');
+    });
+
+    test('削除できる', async ({ page }) => {
+      await page.getByText('ゴミ出し日の設定').click();
+      await page.getByTestId('calendar-trash-label-input').fill('燃えるゴミ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '火' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await expect(page.getByTestId('calendar-trash-item')).toHaveCount(1);
+      await page.getByTestId('calendar-trash-remove').click();
+
+      await expect(page.getByTestId('calendar-trash-item')).toHaveCount(0);
+      await expect(page.getByTestId('calendar-trash-card')).toHaveCount(0);
+    });
+
+    test('リロードしても残る', async ({ page }) => {
+      await page.getByText('ゴミ出し日の設定').click();
+      await page.getByTestId('calendar-trash-label-input').fill('燃えるゴミ');
+      await page.getByTestId('calendar-trash-weekday').filter({ hasText: '火' }).click();
+      await page.getByTestId('calendar-trash-add').click();
+
+      await page.reload();
+
+      await expect(page.getByTestId('calendar-trash-today')).toHaveText('燃えるゴミ');
+    });
+  });
 });

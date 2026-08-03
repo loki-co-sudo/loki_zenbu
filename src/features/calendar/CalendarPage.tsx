@@ -14,10 +14,12 @@ import {
   useCalendar,
   weekdayLabels,
 } from './calendarStore';
+import { categoriesForDate, useTrashSchedule } from './trashScheduleStore';
 import styles from './CalendarPage.module.css';
 
 const SWIPE_THRESHOLD_PX = 50;
 const WEEKDAY_JA = ['日', '月', '火', '水', '木', '金', '土'];
+const ONE_DAY_MS = 86_400_000;
 
 function addMonths(year: number, month: number, delta: number): { year: number; month: number } {
   const total = year * 12 + (month - 1) + delta;
@@ -36,8 +38,13 @@ function formatDateLabel(dateStr: string): string {
 
 export default function CalendarPage() {
   const { settings, events, add, update, remove } = useCalendar();
+  const { categories: trashCategories, add: addTrashCategory, remove: removeTrashCategory } = useTrashSchedule();
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => dateKeyOf(today), [today]);
+  const tomorrowKey = useMemo(() => dateKeyOf(new Date(today.getTime() + ONE_DAY_MS)), [today]);
+
+  const [trashLabel, setTrashLabel] = useState('');
+  const [trashWeekdays, setTrashWeekdays] = useState<number[]>([]);
 
   const fullMoonEnabled = useSecrets((s) => s.isSecretEnabled('full-moon'));
   const discoverSecret = useSecrets((s) => s.discoverSecret);
@@ -77,8 +84,25 @@ export default function CalendarPage() {
     else if (delta >= SWIPE_THRESHOLD_PX) goPrev();
   };
 
-  const hydrated = useHydrated(useCalendar);
-  if (!hydrated) return <HydrationPending />;
+  const calendarHydrated = useHydrated(useCalendar);
+  const trashHydrated = useHydrated(useTrashSchedule);
+  if (!calendarHydrated || !trashHydrated) return <HydrationPending />;
+
+  const toggleTrashWeekday = (weekday: number) => {
+    setTrashWeekdays((prev) =>
+      prev.includes(weekday) ? prev.filter((d) => d !== weekday) : [...prev, weekday],
+    );
+  };
+
+  const handleAddTrash = () => {
+    if (trashLabel.trim() === '' || trashWeekdays.length === 0) return;
+    addTrashCategory(trashLabel, trashWeekdays);
+    setTrashLabel('');
+    setTrashWeekdays([]);
+  };
+
+  const todayTrash = categoriesForDate(trashCategories, todayKey);
+  const tomorrowTrash = categoriesForDate(trashCategories, tomorrowKey);
 
   return (
     <div className={styles.page}>
@@ -96,6 +120,23 @@ export default function CalendarPage() {
           </button>
         </div>
       </div>
+
+      {trashCategories.length > 0 ? (
+        <div className={styles.trashCard} data-testid="calendar-trash-card">
+          <p className={styles.trashRow}>
+            <span className={styles.trashDay}>今日</span>
+            <span data-testid="calendar-trash-today">
+              {todayTrash.length > 0 ? todayTrash.map((c) => c.label).join('・') : 'なし'}
+            </span>
+          </p>
+          <p className={styles.trashRow}>
+            <span className={styles.trashDay}>明日</span>
+            <span data-testid="calendar-trash-tomorrow">
+              {tomorrowTrash.length > 0 ? tomorrowTrash.map((c) => c.label).join('・') : 'なし'}
+            </span>
+          </p>
+        </div>
+      ) : null}
 
       <div className={styles.weekdays} aria-hidden="true">
         {labels.map((label) => (
@@ -142,6 +183,61 @@ export default function CalendarPage() {
       </div>
 
       <p className={styles.legend}>祝日は赤字で表示します。</p>
+
+      <details className={styles.trashSettings}>
+        <summary>ゴミ出し日の設定</summary>
+        <div className={styles.trashSettingsBody}>
+          {trashCategories.length > 0 ? (
+            <ul className={styles.trashList} data-testid="calendar-trash-list">
+              {trashCategories.map((c) => (
+                <li key={c.id} className={styles.trashListItem} data-testid="calendar-trash-item">
+                  <span>
+                    {c.label}({c.weekdays.map((d) => WEEKDAY_JA[d]).join('・')})
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.trashRemove}
+                    onClick={() => removeTrashCategory(c.id)}
+                    aria-label={`${c.label}を削除`}
+                    data-testid="calendar-trash-remove"
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className={styles.trashAddForm}>
+            <input
+              type="text"
+              className={styles.trashLabelInput}
+              value={trashLabel}
+              onChange={(e) => setTrashLabel(e.target.value)}
+              placeholder="区分名(例: 燃えるゴミ)"
+              aria-label="ゴミの区分名"
+              data-testid="calendar-trash-label-input"
+            />
+            <div className={styles.trashWeekdayRow} role="group" aria-label="曜日">
+              {WEEKDAY_JA.map((label, i) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={trashWeekdays.includes(i)}
+                  className={styles.trashWeekdayButton}
+                  onClick={() => toggleTrashWeekday(i)}
+                  data-testid="calendar-trash-weekday"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button variant="primary" block onClick={handleAddTrash} data-testid="calendar-trash-add">
+              追加
+            </Button>
+          </div>
+        </div>
+      </details>
 
       {selectedDate ? (
         <CalendarDaySheet
