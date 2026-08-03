@@ -22,6 +22,29 @@
   border-radius: var(--r-md);
 }
 
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.filterChip {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+}
+
+.filterChip[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -48,9 +71,46 @@
   color: var(--text);
 }
 
+.cardTags {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--accent);
+}
+
 .cardMeta {
   font-size: var(--fs-xs);
   color: var(--text-faint);
+}
+
+.tagBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.tagChip {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: none;
+  border-radius: var(--r-full);
+}
+
+.tagInput {
+  flex: 1;
+  min-width: 120px;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: none;
+  border: none;
 }
 
 .editor {

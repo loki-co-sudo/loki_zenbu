@@ -61,6 +61,27 @@ test.describe('メモ', () => {
     await expect(page.getByText('メモはまだありません')).toBeVisible();
   });
 
+  test('タグを付けて保存し、タグで絞り込める', async ({ page }) => {
+    await page.getByTestId('memo-new').click();
+    await page.getByTestId('memo-textarea').fill('買い物リスト\n牛乳と卵');
+    await page.getByTestId('memo-tag-input').fill('買い物');
+    await page.getByTestId('memo-tag-input').press('Enter');
+    await expect(page.getByTestId('memo-tag-chip')).toHaveText('#買い物 ✕');
+    await page.getByTestId('memo-back').click();
+
+    await page.getByTestId('memo-new').click();
+    await page.getByTestId('memo-textarea').fill('会議メモ\n議題A');
+    await page.getByTestId('memo-back').click();
+
+    await expect(page.getByTestId('memo-card')).toHaveCount(2);
+    await expect(page.getByTestId('memo-card-tags')).toHaveText('#買い物');
+
+    await page.getByTestId('memo-tag-filter').filter({ hasText: '買い物' }).click();
+    await expect(page.getByTestId('memo-card')).toHaveCount(1);
+    await expect(page.getByTestId('memo-card').getByText('買い物リスト')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
   test('編集して一覧に戻ると更新される', async ({ page }) => {
     await page.getByTestId('memo-new').click();
     await page.getByTestId('memo-textarea').fill('もとの内容');
