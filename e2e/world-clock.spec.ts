@@ -6,6 +6,54 @@ test.describe('世界時計', () => {
     await page.goto('/t/world-clock');
   });
 
+  test('3D地球儀が表示され、タップすると都市名と時刻が出る(T-820)', async ({ page }) => {
+    const globe = page.getByTestId('world-globe');
+    await expect(globe).toBeVisible();
+
+    const box = await globe.boundingBox();
+    if (!box) throw new Error('boundingBox が取れない');
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    await page.mouse.click(cx, cy);
+
+    // タップ位置は現在の回転次第でどの都市になるかは変わるので、
+    // 「都市名 ・ HH:MM」という形式が出ることだけを検証する。
+    await expect(page.getByTestId('world-globe-tap-result')).toHaveText(/^.+ ・ \d{2}:\d{2}$/);
+    await expectMobileFriendly(page);
+  });
+
+  test('横にスワイプすると地球儀が回転し、タップした位置の都市が変わりうる(T-820)', async ({ page }) => {
+    // 回転の角度(ラジアン) = 移動px × DRAG_SENSITIVITY(0.008、Globe.tsx)。
+    // ちょうど90度(π/2)ぶんだけ回す。360度の倍数に近いと、たまたま同じ都市の
+    // 判定域に戻ってきてしまいテストが不安定になるため、半端な角度を狙う。
+    const DRAG_SENSITIVITY = 0.008;
+    const targetRadians = Math.PI / 2;
+    const dragDistancePx = targetRadians / DRAG_SENSITIVITY;
+
+    const globe = page.getByTestId('world-globe');
+    const box = await globe.boundingBox();
+    if (!box) throw new Error('boundingBox が取れない');
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    await page.mouse.click(cx, cy);
+    const before = await page.getByTestId('world-globe-tap-result').textContent();
+
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    const steps = 12;
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(cx + (dragDistancePx * i) / steps, cy);
+    }
+    await page.mouse.up();
+
+    await page.mouse.click(cx, cy);
+    const after = await page.getByTestId('world-globe-tap-result').textContent();
+
+    expect(after).not.toBe(before);
+  });
+
   test('最初から主要5都市が既定で表示されている', async ({ page }) => {
     const cards = page.getByTestId('world-clock-card');
     await expect(cards).toHaveCount(5);

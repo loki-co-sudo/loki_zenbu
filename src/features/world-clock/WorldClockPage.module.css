@@ -112,3 +112,11 @@
   font-size: var(--fs-xs);
   color: var(--text-faint);
 }
+
+.globePlaceholder {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 260px;
+  border-radius: var(--r-lg);
+  background: radial-gradient(ellipse at center, #0c1830 0%, #05070f 75%);
+}

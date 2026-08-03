@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTicker } from '@/shared/time/useTicker';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -21,6 +21,10 @@ import { useSecrets } from '@/shared/secrets/secretsStore';
 import styles from './WorldClockPage.module.css';
 
 const MAX_RESULTS = 20;
+
+// three.js を使う3D地球儀(T-820)は重いので、世界時計の一覧本体とは別チャンクに
+// 分けてこの中だけ遅延読み込みする(一覧の表示を地球儀の読み込み待ちにしないため)。
+const Globe = lazy(() => import('./Globe'));
 
 export default function WorldClockPage() {
   const { zones, add, remove, moveUp, moveDown } = useWorldClock();
@@ -51,6 +55,10 @@ export default function WorldClockPage() {
 
   return (
     <div className={styles.page}>
+      <Suspense fallback={<div className={styles.globePlaceholder} data-testid="world-globe-loading" />}>
+        <Globe />
+      </Suspense>
+
       {zones.length === 0 ? (
         <EmptyState icon="🌏" title="都市はまだありません" hint="下の検索から追加してください。" />
       ) : (
