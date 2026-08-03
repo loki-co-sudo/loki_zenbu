@@ -220,6 +220,16 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['habit', 'しゅうかん', '継続'],
     component: lazy(() => import('./habit/HabitPage')),
   },
+  {
+    id: 'counter',
+    name: '回数カウンター',
+    description: 'タップで+1、長押しでリセット',
+    icon: '🔢',
+    category: 'note',
+    status: 'ready',
+    keywords: ['counter', 'かうんたー', 'タリー', 'tally', '数える'],
+    component: lazy(() => import('./counter/CounterPage')),
+  },
 
   // ---- あそび ----
   // 3本とも「日替わりのお題（日付シード）+ 結果の共有カード」で友人と競える。ADR-0008 参照。
