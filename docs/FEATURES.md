@@ -178,16 +178,24 @@
   - **3D地球儀(T-820、2026-08-04)**: 画面上部に、スワイプで自由に回せる3Dの地球儀を
     表示する。タップすると、その位置に最も近い主要都市の時刻を表示する。
     - `three` を新規依存として追加した(ユーザー承認、ADR-0032)。
-    - 実際の海岸線データ(GeoJSON等)は持たず、緯度経度の格子線(ワイヤーフレーム)+
-      大陸の輪郭線+主要都市(約48件、`globeCities.ts`)の点だけの簡略化した
-      見た目にした(外部から地図画像を取得しない方針・ライセンスの両面から)。
-    - **大陸の輪郭線(2026-08-04追記、ADR-0034)**: 「地球儀に世界地図を貼り付ける
-      か描いてほしい」というユーザー要望を受け、`worldMapOutline.ts` に大陸ごとの
-      手作業近似の輪郭(緯度経度、実測データではない)を用意し、`THREE.Line` で
-      球面に沿って描く。頂点間は `subdivideOnSphere()` で細分割してから正規化し、
-      直線(弦)で球の内側に沈んで見えるのを防ぐ。都市マーカーと同じ
-      `latLonToVector3()` を使うため、大陸の位置・都市マーカー・タップ判定は
-      すべて同じ座標系で一致する。
+    - 緯度経度の格子線(ワイヤーフレーム)+陸地の輪郭線+主要都市(約48件、
+      `globeCities.ts`)の点、という見た目にした。
+    - **陸地の輪郭線(2026-08-04〜05、ADR-0034→ADR-0035)**: 当初は大陸ごとの
+      手作業近似の座標だったが、「ちゃんとした地図がいい」というユーザー要望を
+      受け、実測データ(`land-110m.json`、`world-atlas` パッケージ由来の
+      TopoJSON、Natural Earthデータ、パブリックドメイン)に差し替えた。
+      **npm依存としては追加せず**、データファイルだけを
+      `src/features/world-clock/land-110m.json` として同梱し、TopoJSONの
+      デコード(量子化差分の復元・arcの連結)は `topojson.ts` に自前の純関数
+      (`decodeArc`/`joinArcsForRing`/`landPolygonsFromTopology`)として実装した
+      (`topojson-client` 等のライブラリは使わない)。`worldMapOutline.ts` は
+      このデータをデコードして `CONTINENT_POLYGONS` を組み立てる薄いラッパー。
+      描画は `THREE.Line` で、頂点間は `subdivideOnSphere()` で細分割してから
+      正規化し、直線(弦)で球の内側に沈んで見えるのを防ぐ(実測データは
+      頂点間隔が既に密なため細分割は3分割の安全マージンのみ)。都市マーカーと
+      同じ `latLonToVector3()` を使うため、陸地の位置・都市マーカー・タップ判定は
+      すべて同じ座標系で一致する。詳細な出典は
+      `src/features/world-clock/land-110m.SOURCE.md` を参照。
     - タップ→時刻は、タップした緯度経度に最も近い都市(大円距離、
       `nearestCity()`)で近似する。海上や国境付近では実際とズレることがある。
     - `Globe.tsx`(three.jsを使う本体)は `React.lazy()` + `Suspense` で
@@ -195,10 +203,11 @@
       しないようにした。
     - 常時アニメーションはせず、ドラッグ中・タップ直後だけ再描画する
       「必要なときだけ描画」方式(バッテリー消費を避けるため)。
-    - 座標変換・最寄り都市探索は `globeGeometry.ts` / `globeCities.ts` として
-      three.js に依存しない純関数に切り出し、ユニットテストで検証している。
-      `Globe.tsx` 自体はjsdomでWebGLが使えないためユニットテスト対象外とし、
-      実ブラウザで動くE2Eと目視確認で検証した。
+    - 座標変換・最寄り都市探索・TopoJSONデコードは `globeGeometry.ts` /
+      `globeCities.ts` / `topojson.ts` として three.js に依存しない純関数に
+      切り出し、ユニットテストで検証している。`Globe.tsx` 自体はjsdomでWebGLが
+      使えないためユニットテスト対象外とし、実ブラウザで動くE2Eと目視確認で
+      検証した。
   - 時刻の整形は `Intl.DateTimeFormat(locale, { timeZone })`。date-fns のタイムゾーン拡張を入れない。
   - 候補は `Intl.supportedValuesOf('timeZone')` から。非対応環境では主要都市の固定リスト
     (`FALLBACK_ZONES`)にフォールバック。
