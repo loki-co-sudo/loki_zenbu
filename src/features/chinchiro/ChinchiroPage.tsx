@@ -33,6 +33,7 @@ import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { Die, randomDiceSpin, type DiceSpin } from '@/shared/ui/Die';
 import { prefersReducedMotion } from '@/shared/ui/prefersReducedMotion';
+import { NumberField } from '@/shared/ui/NumberField';
 import { animateDiceCollision } from './diceCollisionPhysics';
 import styles from './ChinchiroPage.module.css';
 
@@ -393,25 +394,25 @@ export default function ChinchiroPage() {
           <div className={styles.settingsRow}>
             <label className={styles.settingsField}>
               <span>持ち点</span>
-              <input
-                type="number"
+              <NumberField
                 className={styles.numberInput}
                 value={settings.startingScore}
                 min={10}
                 step={10}
-                onChange={(e) => updateSettings({ startingScore: Math.max(10, Number(e.target.value) || 0) })}
+                onCommit={(n) => updateSettings({ startingScore: n })}
+                withBackspace
                 data-testid="chinchiro-starting-score"
               />
             </label>
             <label className={styles.settingsField}>
               <span>掛け金</span>
-              <input
-                type="number"
+              <NumberField
                 className={styles.numberInput}
                 value={settings.bet}
                 min={1}
                 step={1}
-                onChange={(e) => updateSettings({ bet: Math.max(1, Number(e.target.value) || 0) })}
+                onCommit={(n) => updateSettings({ bet: n })}
+                withBackspace
                 data-testid="chinchiro-bet"
               />
             </label>
@@ -429,8 +430,8 @@ export default function ChinchiroPage() {
           <Button variant="primary" block onClick={handleStartGame} data-testid="chinchiro-start">
             はじめる
           </Button>
-          <Button variant="ghost" block onClick={handleStartFreePlay} data-testid="chinchiro-freeplay-start">
-            フリープレイ(1人で役を見るだけ)
+          <Button variant="secondary" block onClick={handleStartFreePlay} data-testid="chinchiro-freeplay-start">
+            フリープレイ
           </Button>
         </div>
       </div>

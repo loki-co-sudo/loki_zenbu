@@ -7,6 +7,8 @@ import { isFlagged, remainingOfPlayer } from './gameClockEngine';
 import { useGameClock } from './gameClockStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { BackgroundAudioNotice } from '@/shared/ui/BackgroundAudioNotice';
+import { NumberField } from '@/shared/ui/NumberField';
 import styles from './GameClockPage.module.css';
 
 const MINUTE_PRESETS = [3, 5, 10, 15];
@@ -74,6 +76,7 @@ export default function GameClockPage() {
   if (!started) {
     return (
       <div className={styles.page}>
+        <BackgroundAudioNotice />
         <div className={styles.card}>
           <p className={styles.fieldLabel}>持ち時間</p>
           <div className={styles.presetRow}>
@@ -91,13 +94,11 @@ export default function GameClockPage() {
           </div>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>カスタム(分)</span>
-            <input
-              type="number"
+            <NumberField
               className={styles.textInput}
               value={draftMinutes}
               min={1}
-              step={1}
-              onChange={(e) => setDraftMinutes(Math.max(1, Number(e.target.value) || 0))}
+              onCommit={setDraftMinutes}
               data-testid="game-clock-custom-minutes"
             />
           </label>
@@ -125,13 +126,11 @@ export default function GameClockPage() {
           {draftRuleKind === 'fischer' ? (
             <label className={styles.field}>
               <span className={styles.fieldLabel}>1手ごとの加算(秒)</span>
-              <input
-                type="number"
+              <NumberField
                 className={styles.textInput}
                 value={draftIncrement}
                 min={1}
-                step={1}
-                onChange={(e) => setDraftIncrement(Math.max(1, Number(e.target.value) || 0))}
+                onCommit={setDraftIncrement}
                 data-testid="game-clock-increment"
               />
             </label>
@@ -173,6 +172,8 @@ export default function GameClockPage() {
           リセット
         </Button>
       </div>
+
+      <BackgroundAudioNotice />
 
       <button
         type="button"

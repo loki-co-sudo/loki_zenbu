@@ -16,6 +16,22 @@ test.describe('単位変換', () => {
     await expectMobileFriendly(page);
   });
 
+  test('値を空にでき、バックスペースボタンでも1文字消せる(2026-08-04)', async ({ page }) => {
+    const fromValue = page.getByTestId('unit-converter-from-value');
+    await expect(fromValue).toHaveValue('1');
+
+    // 空にしても他の仕様を壊さない(前は「空にできない」という報告があった)。
+    await fromValue.fill('');
+    await expect(fromValue).toHaveValue('');
+    await expect(page.getByTestId('unit-converter-to-value')).toHaveValue('');
+
+    await fromValue.fill('170');
+    await page.getByTestId('unit-converter-from-backspace').click();
+    await expect(fromValue).toHaveValue('17');
+
+    await expectMobileFriendly(page);
+  });
+
   test('入れ替えボタンで From/To の単位と値が入れ替わる', async ({ page }) => {
     await page.getByTestId('unit-converter-from-unit').selectOption('m');
     await page.getByTestId('unit-converter-to-unit').selectOption('km');

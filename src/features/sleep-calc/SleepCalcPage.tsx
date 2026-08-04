@@ -9,17 +9,13 @@ import {
 } from './sleepCalcStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { NumberField } from '@/shared/ui/NumberField';
 import styles from './SleepCalcPage.module.css';
 
 type Mode = 'wakeUp' | 'sleepNow';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 const formatTime = (d: Date): string => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-const clampMin = (value: string, min: number): number => {
-  const n = Number(value);
-  return Number.isFinite(n) && n >= min ? Math.floor(n) : min;
-};
 
 export default function SleepCalcPage() {
   const { settings, updateSettings } = useSleepCalc();
@@ -100,22 +96,20 @@ export default function SleepCalcPage() {
         <div className={styles.settingsGrid}>
           <label className={styles.settingRow}>
             <span>睡眠周期(分)</span>
-            <input
-              type="number"
-              min={1}
+            <NumberField
               className={styles.settingInput}
               value={settings.cycleMin}
-              onChange={(e) => updateSettings({ cycleMin: clampMin(e.target.value, 1) })}
+              min={1}
+              onCommit={(n) => updateSettings({ cycleMin: n })}
             />
           </label>
           <label className={styles.settingRow}>
             <span>寝つきの時間(分)</span>
-            <input
-              type="number"
-              min={0}
+            <NumberField
               className={styles.settingInput}
               value={settings.fallAsleepMin}
-              onChange={(e) => updateSettings({ fallAsleepMin: clampMin(e.target.value, 0) })}
+              min={0}
+              onCommit={(n) => updateSettings({ fallAsleepMin: n })}
             />
           </label>
         </div>

@@ -29,6 +29,29 @@ test.describe('チンチロ', () => {
     await expectMobileFriendly(page);
   });
 
+  test('持ち点・掛け金は打ち直す途中で空にでき、バックスペースボタンでも消せる(2026-08-04)', async ({ page }) => {
+    const scoreInput = page.getByTestId('chinchiro-starting-score');
+    await expect(scoreInput).toHaveValue('100');
+
+    // 打ち直す途中で空にしても、毎キー入力ごとに最小値へスナップバックしない。
+    await scoreInput.fill('');
+    await expect(scoreInput).toHaveValue('');
+    await scoreInput.fill('50');
+    await expect(scoreInput).toHaveValue('50');
+
+    // フォーカスを外すと確定する。空のままだと最小値(10)に丸められる。
+    await scoreInput.fill('');
+    await scoreInput.blur();
+    await expect(scoreInput).toHaveValue('10');
+
+    // バックスペースボタン(純正キーボードの右端まで指を伸ばさなくても消せる)。
+    await scoreInput.fill('123');
+    await page.getByTestId('chinchiro-starting-score-backspace').click();
+    await expect(scoreInput).toHaveValue('12');
+
+    await expectMobileFriendly(page);
+  });
+
   test('人数を2〜6人の範囲で変更できる', async ({ page }) => {
     const plus = page.getByLabel('人数を増やす');
     const minus = page.getByLabel('人数を減らす');
@@ -123,6 +146,7 @@ test.describe('チンチロ', () => {
     await expect(page.getByTestId('chinchiro-turn-hand')).toHaveText('ピンゾロ');
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('ロキの加護', { exact: true })).toBeVisible();
   });
 
@@ -157,6 +181,7 @@ test.describe('チンチロ', () => {
     await expect(page.getByTestId('chinchiro-turn-hand')).toHaveText('ピンゾロ');
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('指先の悪戯', { exact: true })).toBeVisible();
   });
 });

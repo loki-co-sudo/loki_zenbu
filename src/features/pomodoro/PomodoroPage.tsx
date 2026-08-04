@@ -5,6 +5,8 @@ import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { Button } from '@/shared/ui/Button';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { BackgroundAudioNotice } from '@/shared/ui/BackgroundAudioNotice';
+import { NumberField } from '@/shared/ui/NumberField';
 import { CircularProgress } from './CircularProgress';
 import {
   PHASE_LABEL,
@@ -16,11 +18,6 @@ import {
   usePomodoro,
 } from './pomodoroStore';
 import styles from './PomodoroPage.module.css';
-
-const clampMin = (value: string, min: number): number => {
-  const n = Number(value);
-  return Number.isFinite(n) && n >= min ? Math.floor(n) : min;
-};
 
 export default function PomodoroPage() {
   const {
@@ -62,6 +59,8 @@ export default function PomodoroPage() {
 
   return (
     <div className={styles.page}>
+      <BackgroundAudioNotice />
+
       <p className={styles.phase} role="status">
         {PHASE_LABEL[phase]}
       </p>
@@ -92,42 +91,38 @@ export default function PomodoroPage() {
         <div className={styles.settingsGrid}>
           <label className={styles.settingRow}>
             <span>作業(分)</span>
-            <input
-              type="number"
-              min={1}
+            <NumberField
               className={styles.settingInput}
               value={settings.focusMin}
-              onChange={(e) => updateSettings({ focusMin: clampMin(e.target.value, 1) })}
+              min={1}
+              onCommit={(n) => updateSettings({ focusMin: n })}
             />
           </label>
           <label className={styles.settingRow}>
             <span>小休憩(分)</span>
-            <input
-              type="number"
-              min={1}
+            <NumberField
               className={styles.settingInput}
               value={settings.shortBreakMin}
-              onChange={(e) => updateSettings({ shortBreakMin: clampMin(e.target.value, 1) })}
+              min={1}
+              onCommit={(n) => updateSettings({ shortBreakMin: n })}
             />
           </label>
           <label className={styles.settingRow}>
             <span>長休憩(分)</span>
-            <input
-              type="number"
-              min={1}
+            <NumberField
               className={styles.settingInput}
               value={settings.longBreakMin}
-              onChange={(e) => updateSettings({ longBreakMin: clampMin(e.target.value, 1) })}
+              min={1}
+              onCommit={(n) => updateSettings({ longBreakMin: n })}
             />
           </label>
           <label className={styles.settingRow}>
             <span>長休憩までのセット数</span>
-            <input
-              type="number"
-              min={1}
+            <NumberField
               className={styles.settingInput}
               value={settings.setsUntilLongBreak}
-              onChange={(e) => updateSettings({ setsUntilLongBreak: clampMin(e.target.value, 1) })}
+              min={1}
+              onCommit={(n) => updateSettings({ setsUntilLongBreak: n })}
             />
           </label>
         </div>

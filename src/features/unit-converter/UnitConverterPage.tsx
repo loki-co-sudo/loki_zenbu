@@ -11,6 +11,7 @@ import {
 } from './unitConverterStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { BackspaceButton } from '@/shared/ui/BackspaceButton';
 import styles from './UnitConverterPage.module.css';
 
 type Side = 'from' | 'to';
@@ -77,6 +78,18 @@ export default function UnitConverterPage() {
     setEditingSide('from');
   };
 
+  /**
+   * 純正キーボードのバックスペースは画面最右端にあり片手では届きにくい、
+   * というユーザー指摘(2026-08-04)を受けた専用ボタン。タップした側が
+   * 編集対象になっていなければ、まず今表示中の値を編集対象にしてから
+   * 最後の1文字を消す。
+   */
+  const handleBackspace = (side: Side) => {
+    const current = side === 'from' ? fromDisplay : toDisplay;
+    setEditingSide(side);
+    setRaw(current.slice(0, -1));
+  };
+
   return (
     <div className={styles.page}>
       <div className={styles.tabs} role="tablist">
@@ -108,6 +121,7 @@ export default function UnitConverterPage() {
             </option>
           ))}
         </select>
+        <BackspaceButton onClick={() => handleBackspace('from')} data-testid="unit-converter-from-backspace" />
         <input
           type="text"
           inputMode="decimal"
@@ -146,6 +160,7 @@ export default function UnitConverterPage() {
             </option>
           ))}
         </select>
+        <BackspaceButton onClick={() => handleBackspace('to')} data-testid="unit-converter-to-backspace" />
         <input
           type="text"
           inputMode="decimal"
