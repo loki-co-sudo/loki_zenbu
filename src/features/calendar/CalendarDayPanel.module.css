@@ -1,3 +1,20 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
 .backdrop {
   position: fixed;
   inset: 0;
@@ -29,6 +46,10 @@
   text-align: center;
 }
 
+.panelHead .title {
+  text-align: left;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -43,7 +64,7 @@
   min-height: var(--tap-min);
   padding: var(--sp-2) var(--sp-3);
   text-align: left;
-  background: var(--surface-2);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
 }

@@ -4,7 +4,7 @@ import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { isFullMoon } from '@/shared/secrets/fullMoon';
-import { CalendarDaySheet } from './CalendarDaySheet';
+import { CalendarDayPanel } from './CalendarDayPanel';
 import {
   dateKeyOf,
   datesWithEvents,
@@ -184,6 +184,18 @@ export default function CalendarPage() {
 
       <p className={styles.legend}>祝日は赤字で表示します。</p>
 
+      {selectedDate ? (
+        <CalendarDayPanel
+          date={selectedDate}
+          dateLabel={formatDateLabel(selectedDate)}
+          events={eventsOn(events, selectedDate)}
+          onAdd={add}
+          onUpdate={update}
+          onRemove={remove}
+          onClose={() => setSelectedDate(null)}
+        />
+      ) : null}
+
       <details className={styles.trashSettings}>
         <summary>ゴミ出し日の設定</summary>
         <div className={styles.trashSettingsBody}>
@@ -238,18 +250,6 @@ export default function CalendarPage() {
           </div>
         </div>
       </details>
-
-      {selectedDate ? (
-        <CalendarDaySheet
-          date={selectedDate}
-          dateLabel={formatDateLabel(selectedDate)}
-          events={eventsOn(events, selectedDate)}
-          onAdd={add}
-          onUpdate={update}
-          onRemove={remove}
-          onClose={() => setSelectedDate(null)}
-        />
-      ) : null}
     </div>
   );
 }
