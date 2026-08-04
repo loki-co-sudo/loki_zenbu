@@ -11,18 +11,24 @@ test.describe('習慣トラッカー', () => {
     await expectMobileFriendly(page);
   });
 
-  test('追加するとカードが出て、5週間ぶんのヒートマップが35マスある', async ({ page }) => {
+  test('追加するとカードが出て、今月のカレンダー(月の日数ぶんのマス)が表示される', async ({ page }) => {
     await page.getByTestId('habit-name-input').fill('筋トレ');
     await page.getByTestId('habit-add').click();
 
     await expect(page.getByTestId('habit-card')).toHaveCount(1);
     await expect(page.getByTestId('habit-card').getByText('筋トレ')).toBeVisible();
-    await expect(page.getByTestId('habit-heat-cell')).toHaveCount(35);
+
+    const daysInMonth = await page.evaluate(() => {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    });
+    await expect(page.getByTestId('habit-day-cell')).toHaveCount(daysInMonth);
+    await expect(page.locator('[data-testid="habit-day-cell"][data-today]')).toHaveCount(1);
     await expect(page.getByTestId('habit-streak')).toHaveText('🔥 0日連続');
     await expectMobileFriendly(page);
   });
 
-  test('今日チェックすると連続日数が1になり、ヒートマップの最後のマスがチェック済みになる', async ({ page }) => {
+  test('今日チェックすると連続日数が1になり、今日のマスがチェック済みになる', async ({ page }) => {
     await page.getByTestId('habit-name-input').fill('読書');
     await page.getByTestId('habit-add').click();
 
@@ -31,8 +37,8 @@ test.describe('習慣トラッカー', () => {
     await expect(page.getByTestId('habit-streak')).toHaveText('🔥 1日連続');
     await expect(page.getByTestId('habit-check-today')).toHaveText('✓ 今日チェック済み');
 
-    const lastCell = page.getByTestId('habit-heat-cell').last();
-    await expect(lastCell).toHaveAttribute('data-checked', 'true');
+    const todayCell = page.locator('[data-testid="habit-day-cell"][data-today]');
+    await expect(todayCell).toHaveAttribute('data-checked', 'true');
 
     // もう一度押すと取り消せる
     await page.getByTestId('habit-check-today').click();

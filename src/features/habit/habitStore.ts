@@ -58,17 +58,27 @@ export function currentStreak(checkedDates: string[], today: Date = new Date()):
   return streak;
 }
 
-export type HeatmapDay = { date: string; checked: boolean };
+export type MonthDayCell = { date: string | null; checked: boolean };
 
-/** today を含む直近 weeks 週間(既定5週=35日)ぶんのチェック状況。古い順。 */
-export function heatmapDays(checkedDates: string[], today: Date = new Date(), weeks = 5): HeatmapDay[] {
+/**
+ * `year`年`month`月のカレンダー形式(6週=42マス、日曜始まり)でのチェック状況。
+ * 月をまたぐ空マスは `date: null`。「いつチェックしたか年月日で分かるように」
+ * というユーザー要望(2026-08-04)を受け、直近N日のヒートマップから
+ * 月めくりのカレンダー表示に変更した際に追加した。
+ */
+export function monthDays(year: number, month: number, checkedDates: string[]): MonthDayCell[] {
   const checked = new Set(checkedDates);
-  const days: HeatmapDay[] = [];
-  for (let i = weeks * 7 - 1; i >= 0; i--) {
-    const key = dateKeyOf(addDays(today, -i));
-    days.push({ date: key, checked: checked.has(key) });
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+
+  const cells: MonthDayCell[] = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push({ date: null, checked: false });
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = dateKeyOf(new Date(year, month - 1, d));
+    cells.push({ date: key, checked: checked.has(key) });
   }
-  return days;
+  while (cells.length < 42) cells.push({ date: null, checked: false });
+  return cells;
 }
 
 export type HabitState = {

@@ -136,18 +136,63 @@
   white-space: nowrap;
 }
 
-.heatmap {
+.monthNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.navButton {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font-size: var(--fs-lg);
+  color: var(--accent);
+}
+
+.monthTitle {
+  min-width: 7em;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
 }
 
-.heatCell {
-  aspect-ratio: 1;
-  border-radius: var(--r-sm);
-  background: var(--surface-3);
+.weekday {
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
 }
 
-.heatChecked {
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.dayCell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.dayChecked {
   background: var(--habit-color);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.dayToday {
+  box-shadow: inset 0 0 0 2px var(--text);
 }

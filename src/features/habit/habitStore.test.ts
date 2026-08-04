@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { currentStreak, dateKeyOf, heatmapDays, useHabit } from './habitStore';
+import { currentStreak, dateKeyOf, monthDays, useHabit } from './habitStore';
 
 function daysAgoKey(today: Date, n: number): string {
   const d = new Date(today);
@@ -40,21 +40,36 @@ describe('currentStreak', () => {
   });
 });
 
-describe('heatmapDays', () => {
-  const today = new Date(2026, 7, 15);
+describe('monthDays', () => {
+  it('42マス(6週間ぶん)を返す', () => {
+    expect(monthDays(2026, 8, [])).toHaveLength(42);
+  });
 
-  it('既定は5週間ぶん(35日)を古い順に返す', () => {
-    const days = heatmapDays([], today);
-    expect(days).toHaveLength(35);
-    expect(days[0]?.date).toBe(daysAgoKey(today, 34));
-    expect(days[34]?.date).toBe(daysAgoKey(today, 0));
+  it('月初の曜日ぶん、先頭に date: null の空マスが入る(2026年8月1日は土曜)', () => {
+    const days = monthDays(2026, 8, []);
+    expect(days[0]?.date).toBeNull();
+    expect(days[5]?.date).toBeNull();
+    expect(days[6]?.date).toBe('2026-08-01');
+  });
+
+  it('末尾の月をまたぐマスは date: null', () => {
+    const days = monthDays(2026, 8, []);
+    // 2026年8月は31日ぶん、先頭6マスが空 → 6+31=37マス目までが日付、残り5マスは空。
+    expect(days[36]?.date).toBe('2026-08-31');
+    expect(days[37]?.date).toBeNull();
+    expect(days[41]?.date).toBeNull();
   });
 
   it('チェック済みの日は checked: true になる', () => {
-    const days = heatmapDays([daysAgoKey(today, 0), daysAgoKey(today, 3)], today);
-    expect(days[34]?.checked).toBe(true);
-    expect(days[31]?.checked).toBe(true);
-    expect(days[33]?.checked).toBe(false);
+    const days = monthDays(2026, 8, ['2026-08-01', '2026-08-15']);
+    expect(days.find((d) => d.date === '2026-08-01')?.checked).toBe(true);
+    expect(days.find((d) => d.date === '2026-08-15')?.checked).toBe(true);
+    expect(days.find((d) => d.date === '2026-08-02')?.checked).toBe(false);
+  });
+
+  it('月が違えばチェック済みでも含まれない', () => {
+    const days = monthDays(2026, 8, ['2026-07-15', '2026-09-01']);
+    expect(days.every((d) => d.checked === false)).toBe(true);
   });
 });
 
