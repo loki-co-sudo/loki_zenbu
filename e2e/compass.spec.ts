@@ -31,6 +31,7 @@ test.describe('方位磁針', () => {
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('真実を曲げる神', { exact: true })).toBeVisible();
   });
 

@@ -98,6 +98,7 @@ test.describe('サイコロ・抽選', () => {
     }
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('スレイプニル', { exact: true })).toBeVisible();
   });
 });

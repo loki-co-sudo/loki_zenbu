@@ -121,6 +121,7 @@ test.describe('カレンダー', () => {
     await expect(page.locator('[data-testid="calendar-day"][data-today] [data-testid="calendar-moon"]')).toBeVisible();
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('満月の夜', { exact: true })).toBeVisible();
   });
 

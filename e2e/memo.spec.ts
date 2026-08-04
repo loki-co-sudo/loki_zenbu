@@ -100,6 +100,7 @@ test.describe('メモ', () => {
     await expect(page.getByText('メモはまだありません')).toHaveCount(0);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('暴言モード', { exact: true })).toBeVisible();
   });
 });

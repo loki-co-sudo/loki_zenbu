@@ -59,6 +59,7 @@ test.describe('割り勘', () => {
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('公平は退屈', { exact: true })).toBeVisible();
   });
 

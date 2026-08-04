@@ -78,6 +78,7 @@ test.describe('電卓', () => {
     await expect(page.getByTestId('calculator-display')).not.toHaveText('0');
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('暴言モード', { exact: true })).toBeVisible();
   });
 
@@ -93,6 +94,7 @@ test.describe('電卓', () => {
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('境界を試す者', { exact: true })).toBeVisible();
   });
 });

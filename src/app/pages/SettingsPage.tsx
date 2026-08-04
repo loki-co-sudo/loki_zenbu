@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTheme, type ThemeMode } from '@/app/theme';
 import { clearAll, exportAll, importAll, useHydrated } from '@/shared/storage/persist';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import { SECRETS, buildSecretEntries, isCollectionComplete } from '@/shared/secrets/secrets';
+import { SECRETS, buildSecretEntries } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
@@ -27,12 +28,6 @@ const TRANSFORM_DURATION_MS = 5000;
 const DARK_MODE_TAP_REQUIRED_TAPS = 3;
 const DARK_MODE_TAP_WINDOW_MS = 1200;
 
-/** T-717「図鑑コンプリート」: 全発見時、締めの演出として「変身」を長めに借りる。 */
-const COLLECTION_COMPLETE_TRANSFORM_MS = 8000;
-const COLLECTION_COMPLETE_MESSAGE =
-  '全ての正体を見抜いたか。ロキも、もう隠れる場所が無いようだ。';
-const COLLECTION_COMPLETE_ID = 'collection-complete';
-
 export function SettingsPage() {
   const mode = useTheme((s) => s.mode);
   const setMode = useTheme((s) => s.setMode);
@@ -47,8 +42,7 @@ export function SettingsPage() {
 
   const discoveredIds = useSecrets((s) => s.discoveredIds);
   const secretsHydrated = useHydrated(useSecrets);
-  const secretEntries = buildSecretEntries(SECRETS, discoveredIds);
-  const discoveredCount = secretEntries.filter((e) => e.discovered).length;
+  const discoveredCount = buildSecretEntries(SECRETS, discoveredIds).filter((e) => e.discovered).length;
 
   const discoverSecret = useSecrets((s) => s.discoverSecret);
   const transformEnabled = useSecrets((s) => s.isSecretEnabled('transform'));
@@ -58,17 +52,6 @@ export function SettingsPage() {
     activateTransform(TRANSFORM_DURATION_MS);
     discoverSecret('transform');
   }, TRANSFORM_LONG_PRESS_MS);
-
-  const collectionCompleteEnabled = useSecrets((s) => s.isSecretEnabled(COLLECTION_COMPLETE_ID));
-  const collectionComplete = isCollectionComplete(SECRETS, discoveredIds, COLLECTION_COMPLETE_ID);
-  useEffect(() => {
-    // discoveredIds に既に含まれていれば「お祝い済み」なので、再訪問のたびに
-    // 演出を出し直さない(一度だけの立ち上がりで発動させる)。
-    if (!collectionComplete || !collectionCompleteEnabled) return;
-    if (discoveredIds.includes(COLLECTION_COMPLETE_ID)) return;
-    discoverSecret(COLLECTION_COMPLETE_ID);
-    activateTransform(COLLECTION_COMPLETE_TRANSFORM_MS);
-  }, [collectionComplete, collectionCompleteEnabled, discoveredIds, discoverSecret, activateTransform]);
 
   const darkModeTapEnabled = useSecrets((s) => s.isSecretEnabled('dark-mode-tap'));
   const darkModeTapStateRef = useRef<RapidTapState>(INITIAL_RAPID_TAP_STATE);
@@ -199,38 +182,14 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <h2 className={styles.groupTitle}>見つけた隠し要素</h2>
+        <h2 className={styles.groupTitle}>隠し要素</h2>
         {secretsHydrated ? (
-          SECRETS.length === 0 ? (
-            <p className={styles.note} data-testid="secrets-empty">
-              まだありません。
-            </p>
-          ) : (
-            <>
-              <p className={styles.note} data-testid="secrets-progress">
-                {discoveredCount} / {SECRETS.length} 発見
-              </p>
-              {collectionComplete && collectionCompleteEnabled ? (
-                <p className={styles.collectionComplete} data-testid="secrets-complete-banner">
-                  {COLLECTION_COMPLETE_MESSAGE}
-                </p>
-              ) : null}
-              <ul className={styles.secretList} data-testid="secret-list">
-                {secretEntries.map((entry) => (
-                  <li key={entry.id} className={styles.secretRow} data-testid="secret-row" data-discovered={entry.discovered}>
-                    {entry.discovered ? (
-                      <>
-                        <span className={styles.secretName}>{entry.name}</span>
-                        <span className={styles.secretDesc}>{entry.description}</span>
-                      </>
-                    ) : (
-                      <span className={styles.secretUnknown}>???</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )
+          <Link to="/secrets" className={styles.navRow} data-testid="secrets-page-link">
+            <span>見つけた隠し要素</span>
+            <span className={styles.navRowHint}>
+              {SECRETS.length > 0 ? `${discoveredCount} / ${SECRETS.length} ` : ''}›
+            </span>
+          </Link>
         ) : (
           <HydrationPending />
         )}

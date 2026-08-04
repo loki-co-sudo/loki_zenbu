@@ -160,6 +160,7 @@ test.describe('世界時計', () => {
     await expect(page.getByTestId('world-clock-card')).toHaveCount(initialCount + zones.length);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('ヨルムンガンド', { exact: true })).toBeVisible();
   });
 });

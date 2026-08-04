@@ -11,14 +11,25 @@ test.describe('設定', () => {
     await expect(page.getByRole('heading', { name: '設定' })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: '外観' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'バックアップを書き出す' })).toBeVisible();
+    await expect(page.getByTestId('secrets-page-link')).toBeVisible();
     await expectMobileFriendly(page);
   });
 
-  test('見つけた隠し要素: 未発見は???、件数が表示される', async ({ page }) => {
+  test('見つけた隠し要素: 設定画面のボタンから専用画面に飛び、未発見は???、件数が表示される', async ({ page }) => {
+    await expect(page.getByTestId('secrets-page-link')).toContainText(`0 / ${SECRETS.length}`);
+
+    await page.getByTestId('secrets-page-link').click();
+    await expect(page).toHaveURL(/\/secrets$/);
+    await expect(page.getByRole('heading', { name: '見つけた隠し要素' })).toBeVisible();
+
     // SECRETS の件数はフェーズ7のタスクが進むたびに増えるため、ハードコードせず
     // アプリ側の定義(src/shared/secrets/secrets.ts)から直接参照する。
     await expect(page.getByTestId('secrets-progress')).toHaveText(`0 / ${SECRETS.length} 発見`);
     await expect(page.getByTestId('secret-row').first()).toHaveText('???');
+    await expectMobileFriendly(page);
+
+    await page.getByLabel('戻る').click();
+    await expect(page.getByRole('heading', { name: '設定' })).toBeVisible();
   });
 
   test('変身: 外観の見出しを長押しするとロゴが数秒だけ別バージョンになり、自動で戻る(T-703)', async ({ page }) => {
@@ -31,6 +42,7 @@ test.describe('設定', () => {
     // 集計件数は同じ画面遷移でT-702(化けの皮)も低確率で偶発的に発見されうる
     // ため、アサーションには使わない(flakyになる)。
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('変身', { exact: true })).toBeVisible();
 
     // 5秒(TRANSFORM_DURATION_MS)経つと自動で元に戻る。
@@ -96,6 +108,7 @@ test.describe('設定', () => {
     }, otherIds);
 
     await page.reload();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByTestId('secrets-progress')).toHaveText(`${SECRETS.length} / ${SECRETS.length} 発見`);
     await expect(page.getByTestId('secrets-complete-banner')).toBeVisible();
     await expectMobileFriendly(page);

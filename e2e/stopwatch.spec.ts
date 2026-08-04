@@ -56,6 +56,7 @@ test.describe('ストップウォッチ', () => {
     await page.clock.fastForward(24 * 60 * 60 * 1000 + 1000);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('フェンリルの咆哮', { exact: true })).toBeVisible();
   });
 });

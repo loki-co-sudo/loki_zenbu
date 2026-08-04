@@ -3,6 +3,7 @@ import { AppShell } from './layout/AppShell';
 import { HomePage } from './pages/HomePage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import SecretsPage from './pages/SecretsPage';
 import { ToolRoute } from './pages/ToolRoute';
 import { RouteErrorPage } from './pages/RouteErrorPage';
 
@@ -23,6 +24,7 @@ const router = createBrowserRouter([
       { index: true, element: <HomePage />, errorElement: <RouteErrorPage /> },
       { path: 'favorites', element: <FavoritesPage />, errorElement: <RouteErrorPage /> },
       { path: 'settings', element: <SettingsPage />, errorElement: <RouteErrorPage /> },
+      { path: 'secrets', element: <SecretsPage />, errorElement: <RouteErrorPage /> },
       { path: 't/:toolId', element: <ToolRoute />, errorElement: <RouteErrorPage /> },
       { path: '*', element: <ToolRoute />, errorElement: <RouteErrorPage /> },
     ],

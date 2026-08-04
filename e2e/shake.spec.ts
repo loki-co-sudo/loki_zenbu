@@ -18,6 +18,7 @@ test.describe('シェイクジェスチャー(T-711)', () => {
     await expect(page.locator('[data-tool="stopwatch"][data-shake-shuffle="true"]')).toBeVisible();
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('悪戯シャッフル', { exact: true })).toBeVisible();
   });
 
