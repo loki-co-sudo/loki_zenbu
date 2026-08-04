@@ -70,7 +70,7 @@ test.describe('反応速度', () => {
     await expectMobileFriendly(page);
   });
 
-  test('ロギの俊足: 自己ベストを更新すると一言が出る(T-715)', async ({ page }) => {
+  test('ロキの俊足: 自己ベストを更新すると一言が出る(T-715)', async ({ page }) => {
     // MAX_WAIT_MS(5000ms)より大きく進めれば、乱数の待ち時間によらず必ず光る。
     const OVER_MAX_WAIT_MS = 5100;
 
@@ -87,7 +87,7 @@ test.describe('反応速度', () => {
       await page.getByTestId('game-reflex-field').click();
     }
     await expect(page.getByTestId('game-result')).toBeVisible();
-    await expect(page.getByTestId('game-reflex-logi-best')).toHaveCount(0);
+    await expect(page.getByTestId('game-reflex-loki-best')).toHaveCount(0);
 
     // 2回目: 即座にタップして明確に自己ベストを更新する。
     await page.getByTestId('game-retry').click();
@@ -96,11 +96,11 @@ test.describe('反応速度', () => {
       await expect(page.getByTestId('game-reflex-field')).toContainText('タップ');
       await page.getByTestId('game-reflex-field').click();
     }
-    await expect(page.getByTestId('game-reflex-logi-best')).toBeVisible();
+    await expect(page.getByTestId('game-reflex-loki-best')).toBeVisible();
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: '設定' }).click();
     await page.getByTestId('secrets-page-link').click();
-    await expect(page.getByText('ロギの俊足', { exact: true })).toBeVisible();
+    await expect(page.getByText('ロキの俊足', { exact: true })).toBeVisible();
   });
 });

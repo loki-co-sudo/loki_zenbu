@@ -10,7 +10,7 @@ import { useSecrets } from '@/shared/secrets/secretsStore';
 import {
   DEFAULT_FREE_ROUNDS,
   FREE_ROUND_OPTIONS,
-  LOGI_BEST_LINE,
+  LOKI_BEST_LINE,
   ROUNDS,
   averageReactionMs,
   judgeTap,
@@ -39,7 +39,7 @@ export default function GameReflexPage() {
   const [isNewBestResult, setIsNewBestResult] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const logiBestEnabled = useSecrets((s) => s.isSecretEnabled('logi-best'));
+  const lokiBestEnabled = useSecrets((s) => s.isSecretEnabled('loki-best'));
   const discoverSecret = useSecrets((s) => s.discoverSecret);
 
   const todayKey = dailyDateKey();
@@ -118,7 +118,7 @@ export default function GameReflexPage() {
       const newBest = isNewBest(scores.games[GAME_ID], average);
       scores.record(GAME_ID, 'low', average, mode === 'daily' ? todayKey : undefined);
       setIsNewBestResult(newBest);
-      if (newBest && logiBestEnabled) discoverSecret('logi-best');
+      if (newBest && lokiBestEnabled) discoverSecret('loki-best');
       return;
     }
     startWaiting(seed, nextAttemptIndex);
@@ -186,8 +186,8 @@ export default function GameReflexPage() {
             平均 {displayAverage ?? 0}ms
           </p>
           {isNewBestResult ? (
-            <p className={styles.logiBestLine} data-testid="game-reflex-logi-best">
-              {LOGI_BEST_LINE}
+            <p className={styles.lokiBestLine} data-testid="game-reflex-loki-best">
+              {LOKI_BEST_LINE}
             </p>
           ) : null}
         </>

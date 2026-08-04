@@ -90,9 +90,9 @@ export const SECRETS: SecretDefinition[] = [
     description: '割り勘の端数調整が要らず全員ぴったり同額になると、皮肉な一言が表示される。',
   },
   {
-    id: 'logi-best',
-    name: 'ロギの俊足',
-    description: '反応速度で自己ベストを更新すると、大食い競争で負けた炎の巨人「ロギ」にちなむ一言が出る。',
+    id: 'loki-best',
+    name: 'ロキの俊足',
+    description: '反応速度で自己ベストを更新すると、トリックスター「ロキ」にちなむ一言が出る。',
   },
   {
     id: 'true-north',
