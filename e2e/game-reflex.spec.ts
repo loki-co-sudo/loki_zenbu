@@ -56,7 +56,7 @@ test.describe('反応速度', () => {
     await page.getByTestId('game-mode-free').click();
 
     const options = page.getByTestId('game-reflex-round-option');
-    await expect(options).toHaveCount(4);
+    await expect(options).toHaveCount(5);
     await options.filter({ hasText: '3回' }).click();
 
     await page.getByTestId('game-reflex-start').click();
@@ -100,6 +100,7 @@ test.describe('反応速度', () => {
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('ロギの俊足', { exact: true })).toBeVisible();
   });
 });

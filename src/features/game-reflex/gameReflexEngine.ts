@@ -13,7 +13,7 @@ const MAX_WAIT_MS = 5000;
  * フリープレイでの計測回数の選択肢。デイリー(`ROUNDS`固定、全員同じ条件で競う)
  * とは違い、フリープレイは自分のペースで試せる場なので回数を選べるようにする。
  */
-export const FREE_ROUND_OPTIONS = [3, 5, 10, 20] as const;
+export const FREE_ROUND_OPTIONS = [1, 3, 5, 10, 20] as const;
 export const DEFAULT_FREE_ROUNDS: number = ROUNDS;
 
 /**
