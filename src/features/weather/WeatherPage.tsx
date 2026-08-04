@@ -162,26 +162,6 @@ export default function WeatherPage() {
             </div>
           ) : null}
 
-          <ul className={styles.shortTermList} data-testid="weather-short-term-list">
-            {forecast.shortTerm.map((period) => {
-              const { label, emoji } = weatherLabel(period.weatherCode);
-              return (
-                <li key={period.dateKey} className={styles.shortTermCard} data-testid="weather-short-term-card">
-                  <div className={styles.shortTermHead}>
-                    <span className={styles.shortTermDate}>
-                      {monthDay(period.dateKey)}({weekdayOf(period.dateKey)})
-                    </span>
-                    <span className={styles.shortTermEmoji} aria-hidden="true" title={label}>
-                      {emoji}
-                    </span>
-                  </div>
-                  {period.wind ? <p className={styles.shortTermSub}>風: {period.wind}</p> : null}
-                  {period.wave ? <p className={styles.shortTermSub}>波: {period.wave}</p> : null}
-                </li>
-              );
-            })}
-          </ul>
-
           {hourlyDisplay.length > 0 ? (
             <div className={styles.hourlySection}>
               <h3 className={styles.sectionTitle}>

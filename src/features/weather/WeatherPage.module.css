@@ -40,43 +40,6 @@
   color: var(--text);
 }
 
-.shortTermList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.shortTermCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
-}
-
-.shortTermHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.shortTermEmoji {
-  font-size: var(--fs-lg);
-}
-
-.shortTermDate {
-  font-weight: 700;
-  font-size: var(--fs-sm);
-}
-
-.shortTermSub {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
 .hourlySection {
   display: flex;
   flex-direction: column;

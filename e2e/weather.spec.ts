@@ -55,7 +55,6 @@ test.describe('天気予報(T-800)', () => {
     await page.getByTestId('weather-area-130000').click();
 
     await expect(page.getByTestId('weather-area-name')).toHaveText('東京地方');
-    await expect(page.getByTestId('weather-short-term-list').locator('li')).toHaveCount(3);
     await expect(page.getByTestId('weather-weekly-list').locator('li')).toHaveCount(7);
     // 時間ごとの天気(Open-Meteo、24件表示)。
     await expect(page.getByTestId('weather-hourly-list')).toBeVisible();
