@@ -1226,8 +1226,13 @@
 ユーザーとの相談(2026-08-02)で方向性を決定。`docs/ROADMAP.md` フェーズ7を参照。
 
 - **図鑑の基盤(T-700)**: `src/shared/secrets/secrets.ts` に全隠し要素を列挙する
-  `SECRETS: SecretDefinition[]`(`id`/`name`/`description`)を持つ。`registry.ts` と
-  同じ設計で、新しい隠し要素はここに1行足すだけで設定画面に反映される。
+  `SECRETS: SecretDefinition[]`(`id`/`name`/`description`/`difficulty`)を持つ。
+  `registry.ts` と同じ設計で、新しい隠し要素はここに1行足すだけで設定画面に反映される。
+  - **発見難易度(2026-08-05、ユーザー要望)**: `difficulty: 1〜5`(1が最も見つけやすい)を
+    AIが目視で判断した目安として各項目に付けた。実際の確率・所要時間を厳密に計測した
+    ものではない。`difficultyStars()` が★☆の文字列に変換し、`SecretsPage.tsx` の
+    各行に表示する(未発見の「???」行にも表示する。名前や条件は明かさず、
+    見つけやすさの手がかりだけを出す)。
 - **発見の記録**: `src/shared/secrets/secretsStore.ts` の `useSecrets` が
   発見済み `id` を `persisted()` 経由で保存する。各いたずら機能は発動した瞬間に
   `discoverSecret(id)` を呼ぶ(重複しても増えない)。
@@ -1279,7 +1284,8 @@
     実バグを発見した。`AppShell` の `<main>` と `<TabBar />` の間に通常の
     レイアウト要素として組み込む形に変更し、構造的に重ならないようにした。
 - **検証**: `src/shared/secrets/secrets.test.ts`(`buildSecretEntries()` の
-  discovered フラグ付与・並び順)、`src/shared/secrets/secretsStore.test.ts`
+  discovered フラグ付与・並び順、`difficultyStars()` の★☆変換)、
+  `src/shared/secrets/secretsStore.test.ts`
   (発見の記録・重複防止・ON/OFF切替・確率設定のクランプ)、
   `src/shared/secrets/rapidTaps.test.ts`(規定回数への到達・時間切れの失効)、
   `src/shared/secrets/tricksterIcon.test.ts`(確率判定・候補選択)、

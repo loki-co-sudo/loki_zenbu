@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ToolScreen } from '@/app/layout/ToolScreen';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
-import { SECRETS, buildSecretEntries, isCollectionComplete } from '@/shared/secrets/secrets';
+import { SECRETS, buildSecretEntries, difficultyStars, isCollectionComplete } from '@/shared/secrets/secrets';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
 import styles from './SecretsPage.module.css';
@@ -60,14 +60,21 @@ export default function SecretsPage() {
               <ul className={styles.secretList} data-testid="secret-list">
                 {secretEntries.map((entry) => (
                   <li key={entry.id} className={styles.secretRow} data-testid="secret-row" data-discovered={entry.discovered}>
-                    {entry.discovered ? (
-                      <>
+                    <div className={styles.secretRowHead}>
+                      {entry.discovered ? (
                         <span className={styles.secretName}>{entry.name}</span>
-                        <span className={styles.secretDesc}>{entry.description}</span>
-                      </>
-                    ) : (
-                      <span className={styles.secretUnknown}>???</span>
-                    )}
+                      ) : (
+                        <span className={styles.secretUnknown}>???</span>
+                      )}
+                      <span
+                        className={styles.secretDifficulty}
+                        data-testid="secret-difficulty"
+                        aria-label={`発見難易度 ${entry.difficulty} / 5`}
+                      >
+                        {difficultyStars(entry.difficulty)}
+                      </span>
+                    </div>
+                    {entry.discovered ? <span className={styles.secretDesc}>{entry.description}</span> : null}
                   </li>
                 ))}
               </ul>

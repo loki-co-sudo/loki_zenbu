@@ -25,7 +25,9 @@ test.describe('設定', () => {
     // SECRETS の件数はフェーズ7のタスクが進むたびに増えるため、ハードコードせず
     // アプリ側の定義(src/shared/secrets/secrets.ts)から直接参照する。
     await expect(page.getByTestId('secrets-progress')).toHaveText(`0 / ${SECRETS.length} 発見`);
-    await expect(page.getByTestId('secret-row').first()).toHaveText('???');
+    await expect(page.getByTestId('secret-row').first()).toContainText('???');
+    // 未発見でも発見難易度の★は表示される(ヒント)。
+    await expect(page.getByTestId('secret-difficulty').first()).toBeVisible();
     await expectMobileFriendly(page);
 
     await page.getByLabel('戻る').click();
