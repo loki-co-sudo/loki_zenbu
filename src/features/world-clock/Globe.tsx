@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { cityLabel, formatZoneTime } from './worldClockStore';
 import { GLOBE_CITIES, nearestCity } from './globeCities';
-import { DRAG_SENSITIVITY, latLonToVector3, vector3ToLatLon } from './globeGeometry';
+import { CONTINENT_POLYGONS } from './worldMapOutline';
+import { continentOutlinePositions, DRAG_SENSITIVITY, latLonToVector3, vector3ToLatLon } from './globeGeometry';
 import { useTicker } from '@/shared/time/useTicker';
 import styles from './Globe.module.css';
 
@@ -10,9 +11,11 @@ import styles from './Globe.module.css';
  * 世界時計上部の3D地球儀(T-820)。
  *
  * - three.js を新規依存として追加した(ユーザー承認済み、ADR-0032)。
- * - 実際の海岸線データ(GeoJSON等、数MB級)は持たない。緯度経度の格子線 + 主要都市の
- *   点だけの簡略化した見た目にした(本物の地図画像を外部から取得すると、
- *   オフラインで動くPWAという方針・著作権の両面で問題があるため)。
+ * - 大陸の輪郭線(`worldMapOutline.ts`)+緯度経度の格子線+主要都市の点、という
+ *   簡略化した見た目にしている。実測の海岸線データ(GeoJSON等、数MB級)は持たない。
+ *   本物の地図画像・ベクターデータを外部から取得するのは、オフラインで動くPWAという
+ *   方針・著作権の両面で問題があるため、手作業で目視近似した輪郭線を自前で用意した
+ *   (ADR-0032→ADR-0034で方針転換の経緯を記録している)。
  * - タップ→時刻は、タップした緯度経度に最も近い主要都市(`globeCities.ts`)を
  *   見つけて、その都市のタイムゾーンで時刻を出す近似(海上や国境付近では
  *   実際とズレることがある)。
@@ -22,6 +25,7 @@ import styles from './Globe.module.css';
 
 const GLOBE_RADIUS = 1;
 const CITY_MARKER_RADIUS = 0.015;
+const LAND_LINE_RADIUS = GLOBE_RADIUS * 1.002;
 const TAP_MOVE_THRESHOLD_PX = 6;
 const TAP_MAX_DURATION_MS = 500;
 const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -39,7 +43,7 @@ function buildGlobeGroup(): { group: THREE.Group; sphere: THREE.Mesh } {
   const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
   group.add(sphere);
 
-  // 緯度経度の格子線(海岸線データの代わりに、球であることが分かる最低限の見た目)。
+  // 緯度経度の格子線(球であることが分かる最低限の見た目)。
   const gridGeometry = new THREE.SphereGeometry(GLOBE_RADIUS * 1.001, 24, 16);
   const gridMaterial = new THREE.MeshBasicMaterial({
     color: 0x9fc6ff,
@@ -48,6 +52,17 @@ function buildGlobeGroup(): { group: THREE.Group; sphere: THREE.Mesh } {
     opacity: 0.25,
   });
   group.add(new THREE.Mesh(gridGeometry, gridMaterial));
+
+  // 大陸の輪郭線(手作業で近似した簡略データ、`worldMapOutline.ts` 参照)。
+  // 格子線よりわずかに外側の半径に置き、Zファイティングを避ける。
+  const landMaterial = new THREE.LineBasicMaterial({ color: 0x9bdba0, transparent: true, opacity: 0.95 });
+  for (const polygon of CONTINENT_POLYGONS) {
+    const unitPositions = continentOutlinePositions(polygon);
+    const positions = unitPositions.map((v) => v * LAND_LINE_RADIUS);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    group.add(new THREE.Line(geometry, landMaterial));
+  }
 
   // 主要都市を小さな点で示す。
   const markerGeometry = new THREE.SphereGeometry(CITY_MARKER_RADIUS, 8, 8);

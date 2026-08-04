@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { greatCircleDistanceKm, latLonToVector3, vector3ToLatLon } from './globeGeometry';
+import {
+  continentOutlinePositions,
+  greatCircleDistanceKm,
+  latLonToVector3,
+  subdivideOnSphere,
+  vector3ToLatLon,
+} from './globeGeometry';
 
 describe('latLonToVector3', () => {
   it('赤道・経度0は+z方向', () => {
@@ -84,5 +90,67 @@ describe('greatCircleDistanceKm', () => {
   it('対蹠点(地球の裏側)はおよそ地球半周(約20,015km)', () => {
     const d = greatCircleDistanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 180 });
     expect(d).toBeCloseTo(Math.PI * 6371, 0);
+  });
+});
+
+describe('subdivideOnSphere', () => {
+  it('端点を含み、両端は入力とそのまま一致する', () => {
+    const a = latLonToVector3(0, 0);
+    const b = latLonToVector3(0, 90);
+    const points = subdivideOnSphere(a, b, 4);
+    expect(points).toHaveLength(5);
+    expect(points[0]).toEqual(a);
+    expect(points[4]!.x).toBeCloseTo(b.x, 10);
+    expect(points[4]!.y).toBeCloseTo(b.y, 10);
+    expect(points[4]!.z).toBeCloseTo(b.z, 10);
+  });
+
+  it('中間点も含めてすべて単位ベクトル(球面上)になる', () => {
+    const a = latLonToVector3(10, -20);
+    const b = latLonToVector3(-30, 50);
+    for (const p of subdivideOnSphere(a, b, 6)) {
+      expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(1, 10);
+    }
+  });
+});
+
+describe('continentOutlinePositions', () => {
+  const triangle = [
+    { lat: 0, lon: 0 },
+    { lat: 10, lon: 10 },
+    { lat: 0, lon: 20 },
+  ];
+
+  it('先頭の頂点は多角形の最初の点と一致する', () => {
+    const positions = continentOutlinePositions(triangle, 3);
+    const first = latLonToVector3(triangle[0]!.lat, triangle[0]!.lon);
+    expect(positions[0]).toBeCloseTo(first.x, 10);
+    expect(positions[1]).toBeCloseTo(first.y, 10);
+    expect(positions[2]).toBeCloseTo(first.z, 10);
+  });
+
+  it('多角形を閉じて最初の点に戻る(最後の3つの数値=先頭の頂点)', () => {
+    const positions = continentOutlinePositions(triangle, 3);
+    const n = positions.length;
+    const first = latLonToVector3(triangle[0]!.lat, triangle[0]!.lon);
+    expect(positions[n - 3]).toBeCloseTo(first.x, 10);
+    expect(positions[n - 2]).toBeCloseTo(first.y, 10);
+    expect(positions[n - 1]).toBeCloseTo(first.z, 10);
+  });
+
+  it('すべての点が単位球面上にある(x²+y²+z²=1)', () => {
+    const positions = continentOutlinePositions(triangle, 5);
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i]!;
+      const y = positions[i + 1]!;
+      const z = positions[i + 2]!;
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1, 10);
+    }
+  });
+
+  it('頂点数×辺の細分割数と一致する点数を返す(各辺の始点だけ数える)', () => {
+    // n辺、辺ごとに segmentsPerEdge 分割 → 各辺の始点ぶん(重複除去済み)+最後に閉じる1点。
+    const positions = continentOutlinePositions(triangle, 4);
+    expect(positions.length / 3).toBe(triangle.length * 4 + 1);
   });
 });

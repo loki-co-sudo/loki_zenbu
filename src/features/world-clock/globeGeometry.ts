@@ -47,6 +47,44 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
+/**
+ * 単位ベクトル2点(球面上)を近似的に結ぶ中間点列。線形補間してから正規化し直す
+ * (厳密な大円のslerpではないが、`worldMapOutline.ts` の頂点間隔は十分細かいため
+ * 見た目の差はほぼ無い)。細分割しないと、隣接頂点を直線(弦)で結んだときに
+ * 球の内側へ沈み込んで見えてしまう。
+ */
+export function subdivideOnSphere(a: Vector3, b: Vector3, segments: number): Vector3[] {
+  const points: Vector3[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const len = Math.hypot(x, y, z) || 1;
+    points.push({ x: x / len, y: y / len, z: z / len });
+  }
+  return points;
+}
+
+/**
+ * 大陸の輪郭(緯度経度の多角形、`worldMapOutline.ts` 参照)を、半径1の球面に沿った
+ * 閉じた折れ線の頂点座標(x,y,z順に並んだフラット配列)に変換する。
+ * `THREE.BufferAttribute` にそのまま渡せる形。最後の頂点は最初の頂点に戻る
+ * (多角形を閉じる)。`THREE.Line`(閉路も含めて明示的に頂点で表現する)向けで、
+ * `THREE.LineLoop` 用の暗黙の閉じ辺は使わない(二重に閉じ辺を描かないため)。
+ */
+export function continentOutlinePositions(polygon: readonly LatLon[], segmentsPerEdge = 8): number[] {
+  const positions: number[] = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const segment = subdivideOnSphere(latLonToVector3(a.lat, a.lon), latLonToVector3(b.lat, b.lon), segmentsPerEdge);
+    const points = i === 0 ? segment : segment.slice(1);
+    for (const p of points) positions.push(p.x, p.y, p.z);
+  }
+  return positions;
+}
+
 /** 地球上の2点間の大円距離(km)。地球の平均半径6371kmで計算する。 */
 export function greatCircleDistanceKm(a: LatLon, b: LatLon): number {
   const EARTH_RADIUS_KM = 6371;
