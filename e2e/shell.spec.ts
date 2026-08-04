@@ -58,49 +58,6 @@ test.describe('アプリの土台', () => {
     await expect(page.getByText('このツールはまだありません')).toBeVisible();
   });
 
-  test('長押しドラッグでツールの並び順を変更でき、リロードしても保たれる(T-602)', async ({ page }) => {
-    await page.goto('/');
-    const grid = page.getByTestId('tool-grid').first();
-
-    const idsBefore = await grid
-      .locator('[data-tool]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
-    expect(idsBefore.length).toBeGreaterThanOrEqual(3);
-
-    const handles = grid.getByTestId('tool-drag-handle');
-    const firstBox = await handles.nth(0).boundingBox();
-    const thirdBox = await handles.nth(2).boundingBox();
-    if (!firstBox || !thirdBox) throw new Error('boundingBox が取れない');
-
-    const startX = firstBox.x + firstBox.width / 2;
-    const startY = firstBox.y + firstBox.height / 2;
-    const endX = thirdBox.x + thirdBox.width / 2;
-    const endY = thirdBox.y + thirdBox.height / 2;
-
-    // グリッドはDOM順で自動配置されるため、ドラッグ中に順序が変わるたびに
-    // 各タイルの画面位置も入れ替わる。中間地点を経由すると経由先で先に
-    // 並べ替わってしまい狙った位置に届かなくなるため、1回のジャンプで
-    // 目的地(3番目のタイルの元の位置)まで直接動かす。
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    await page.waitForTimeout(500); // 長押しのしきい値(400ms)を超えるまで待つ
-    await page.mouse.move(endX, endY);
-    await page.mouse.up();
-
-    const idsAfterDrag = await grid
-      .locator('[data-tool]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
-    expect(idsAfterDrag[2]).toBe(idsBefore[0]);
-    expect(idsAfterDrag).not.toEqual(idsBefore);
-    await expectMobileFriendly(page);
-
-    await page.reload();
-    const idsAfterReload = await grid
-      .locator('[data-tool]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-tool')));
-    expect(idsAfterReload).toEqual(idsAfterDrag);
-  });
-
   test('ロゴを5回連続タップすると裏メニューが開く(T-701)', async ({ page }) => {
     await page.goto('/');
     const logo = page.getByTestId('home-logo');
@@ -144,9 +101,11 @@ test.describe('アプリの土台', () => {
 
     // 裏メニューを開いた時点で「裏メニュー」も発見済みになっているため2件。
     // 総数はフェーズ7のタスクが進むたびに増えるため、ハードコードせずアプリ側の
-    // 定義(src/shared/secrets/secrets.ts)から直接参照する。
+    // 定義(src/shared/secrets/secrets.ts)から直接参照する。設定画面の
+    // 「見つけた隠し要素」リンクにも件数バッジが出るので、そこで確認する
+    // (専用画面 `/secrets` への遷移そのものは `e2e/settings.spec.ts` で確認済み)。
     await page.getByRole('link', { name: '設定' }).click();
-    await expect(page.getByTestId('secrets-progress')).toHaveText(`2 / ${SECRETS.length} 発見`);
+    await expect(page.getByTestId('secrets-page-link')).toContainText(`2 / ${SECRETS.length}`);
   });
 
   test('4月1日限定演出: ロゴとテーマカラーが「変身」と同じ姿になる(T-709)', async ({ page }) => {
@@ -157,6 +116,7 @@ test.describe('アプリの土台', () => {
     await expect(page.locator('html')).toHaveAttribute('data-transform', 'true');
 
     await page.getByRole('link', { name: '設定' }).click();
+    await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('ラグナロク前夜', { exact: true })).toBeVisible();
   });
 

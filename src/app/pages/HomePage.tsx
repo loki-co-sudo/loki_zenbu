@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CATEGORY_LABEL,
-  CATEGORY_ORDER,
-  PLANNED_TOOLS,
-  READY_TOOLS,
-  searchTools,
-  type ToolCategory,
-} from '@/features/registry';
-import { applyCustomOrder, useToolOrder } from '@/app/toolOrder';
+import { CATEGORY_LABEL, CATEGORY_ORDER, PLANNED_TOOLS, READY_TOOLS, searchTools } from '@/features/registry';
 import { INITIAL_RAPID_TAP_STATE, recordRapidTap, type RapidTapState } from '@/shared/secrets/rapidTaps';
 import { useSecrets } from '@/shared/secrets/secretsStore';
 import { useTransformMode } from '@/shared/secrets/transformMode';
@@ -40,24 +32,6 @@ export function HomePage() {
   const ready = useMemo(() => searchTools(query, READY_TOOLS), [query]);
   const planned = useMemo(() => searchTools(query, PLANNED_TOOLS), [query]);
 
-  const toolOrder = useToolOrder((s) => s.order);
-  const reorderTools = useToolOrder((s) => s.reorder);
-  // 検索中は一覧がカテゴリ横断でフィルタされた部分集合になるため、並べ替えは
-  // 検索していないとき(通常のカテゴリ別グリッド)だけ有効にする。
-  const reorderingAllowed = query === '';
-
-  const handleReorderCategory = (category: ToolCategory, newIdsForCategory: string[]) => {
-    const effectiveOrder = applyCustomOrder(READY_TOOLS, toolOrder);
-    let i = 0;
-    const nextOrder = effectiveOrder.map((tool) => {
-      if (tool.category !== category) return tool.id;
-      const id = newIdsForCategory[i]!;
-      i++;
-      return id;
-    });
-    reorderTools(nextOrder);
-  };
-
   const handleLogoTap = () => {
     const result = recordRapidTap(tapStateRef.current, Date.now(), HIDDEN_MENU_REQUIRED_TAPS, HIDDEN_MENU_WINDOW_MS);
     tapStateRef.current = result.state;
@@ -89,14 +63,10 @@ export function HomePage() {
       {CATEGORY_ORDER.map((cat) => {
         const categoryTools = ready.filter((t) => t.category === cat);
         if (categoryTools.length === 0) return null;
-        const tools = reorderingAllowed ? applyCustomOrder(categoryTools, toolOrder) : categoryTools;
         return (
           <section key={cat} className={styles.section}>
             <h2 className={styles.sectionTitle}>{CATEGORY_LABEL[cat]}</h2>
-            <ToolGrid
-              tools={tools}
-              {...(reorderingAllowed ? { onReorder: (ids: string[]) => handleReorderCategory(cat, ids) } : {})}
-            />
+            <ToolGrid tools={categoryTools} />
           </section>
         );
       })}

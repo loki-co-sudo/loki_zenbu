@@ -59,29 +59,3 @@
   color: var(--text-faint);
   font-size: 10px;
 }
-
-/* T-602: 並べ替え可能なとき、タイル本体(Linkの兄弟)にドラッグハンドルを重ねる。 */
-.tileWrapper {
-  position: relative;
-  height: 100%;
-}
-
-.tile.dragging {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-2);
-  opacity: 0.85;
-}
-
-.dragHandle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: var(--tap-min);
-  height: var(--tap-min);
-  font-size: var(--fs-md);
-  color: var(--text-faint);
-  background: none;
-  border: none;
-  /* ドラッグ中にブラウザ側のスクロール等ジェスチャーに奪われないようにする。 */
-  touch-action: none;
-}
