@@ -6,6 +6,7 @@ import { playAlarmSound, unlockAudio, vibrate } from '@/shared/audio/sound';
 import { isPhaseDue, isRunning, remainingOf, useWorkoutTimer } from './workoutTimerStore';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
+import { BackgroundAudioNotice } from '@/shared/ui/BackgroundAudioNotice';
 import styles from './WorkoutTimerPage.module.css';
 
 const EXERCISE_PRESETS = [20, 30, 45, 60];
@@ -71,6 +72,7 @@ export default function WorkoutTimerPage() {
   if (currentRound === 0) {
     return (
       <div className={styles.page}>
+        <BackgroundAudioNotice />
         <div className={styles.card}>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>種目名(任意)</span>
@@ -202,6 +204,7 @@ export default function WorkoutTimerPage() {
 
   return (
     <div className={styles.page}>
+      <BackgroundAudioNotice />
       <div className={styles.card}>
         <p className={styles.setLabel} data-testid="workout-round-label">
           {exerciseName ? `${exerciseName} ` : ''}
