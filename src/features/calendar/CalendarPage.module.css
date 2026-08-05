@@ -1,11 +1,36 @@
+/*
+ * 開いて日付をタップした瞬間に、スクロールせずその日の予定が見えることを最優先する。
+ *
+ * .page の高さは `height: 100%` ではなく `100dvh` からの引き算で決める。
+ * ToolScreen/AppShell は min-height の連鎖でできているため、下の .extra
+ * (ゴミ出しカードや凡例)がどれだけ長くても、それに引っ張られて先祖の実高さが
+ * 膨らむ(min-height の床を超えて育つ)。`height: 100%` だとその膨らんだ後の
+ * 値を親から継承してしまい、日別パネルがタブバーの裏まで溢れて見えなくなる
+ * (2026-08-05 実機相当のビューポートで検証して発覚)。`dvh` は兄弟要素の
+ * 中身に左右されない実ビューポート基準なので、ここでだけ確実に「今見えている
+ * 画面ぴったり」を作れる。差し引く値は ToolScreen/AppShell 側の固定要素
+ * (ヘッダー高・タブバー避けの余白など)と一致させること。
+ */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
+  height: calc(
+    100dvh - var(--safe-top) - var(--safe-bottom) - var(--header-h) - var(--sp-2) - var(--tabbar-h) -
+      var(--sp-5)
+  );
   padding-top: var(--sp-2);
 }
 
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
 .header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,6 +58,7 @@
 }
 
 .weekdays {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: var(--sp-1);
@@ -49,6 +75,7 @@
 }
 
 .grid {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: var(--sp-1);
@@ -66,7 +93,15 @@
   border-radius: var(--r-sm);
 }
 
+/* 日付の数字は丸バッジとして持つ(今日=塗りつぶし、選択中=枠線)。
+   セル全体を塗ると押しにくい大きな面になってしまうため、数字だけを丸くする。 */
 .day {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full);
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-sm);
@@ -88,24 +123,21 @@
   line-height: 1;
 }
 
-.today .dot {
-  background: var(--accent-ink);
-}
-
 .today {
   background: var(--accent);
-}
-
-.today .day {
   color: var(--accent-ink);
   font-weight: 700;
 }
 
-.holiday .day {
+.selected {
+  border: 2px solid var(--accent);
+}
+
+.cell.holiday .day {
   color: var(--danger);
 }
 
-.today.holiday .day {
+.cell.holiday .day.today {
   color: var(--accent-ink);
 }
 

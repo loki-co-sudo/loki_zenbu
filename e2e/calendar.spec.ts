@@ -17,6 +17,21 @@ test.describe('カレンダー', () => {
     await expectMobileFriendly(page);
   });
 
+  test('開いた直後から今日の予定パネルが画面内に収まって見える(スクロール不要)', async ({ page }) => {
+    const panel = page.getByTestId('calendar-day-panel');
+    await expect(panel).toBeVisible();
+    await expect(page.getByText('予定はありません')).toBeVisible();
+
+    const box = await panel.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    if (box && viewport) {
+      // パネルの見出し部分(日付+追加ボタン)が最初のビューポート内に収まっていること。
+      expect(box.y).toBeLessThan(viewport.height);
+    }
+  });
+
   test('次の月/前の月へ移動できる', async ({ page }) => {
     const title = page.getByTestId('calendar-month-title');
     const before = await title.textContent();
@@ -56,7 +71,7 @@ test.describe('カレンダー', () => {
     const today = page.locator('[data-testid="calendar-day"][data-today]');
     await today.click();
 
-    await expect(page.getByText('予定はまだありません')).toBeVisible();
+    await expect(page.getByText('予定はありません')).toBeVisible();
 
     await page.getByTestId('calendar-event-add').click();
     // タイトル欄はスクリーンリーダー用のラベルが付いている(T-604)。
@@ -64,8 +79,6 @@ test.describe('カレンダー', () => {
     await page.getByTestId('calendar-event-save').click();
 
     await expect(page.getByTestId('calendar-event-row').getByText('歯医者')).toBeVisible();
-    await page.getByRole('button', { name: '閉じる' }).click();
-
     await expect(today.getByTestId('calendar-dot')).toBeVisible();
     await expectMobileFriendly(page);
   });
@@ -94,8 +107,7 @@ test.describe('カレンダー', () => {
     await page.getByTestId('calendar-event-row').click();
     await page.getByRole('button', { name: '削除' }).click();
 
-    await expect(page.getByText('予定はまだありません')).toBeVisible();
-    await page.getByRole('button', { name: '閉じる' }).click();
+    await expect(page.getByText('予定はありません')).toBeVisible();
     await expect(today.getByTestId('calendar-dot')).toHaveCount(0);
   });
 
@@ -105,7 +117,6 @@ test.describe('カレンダー', () => {
     await page.getByTestId('calendar-event-add').click();
     await page.getByTestId('calendar-event-title').fill('永続化テスト');
     await page.getByTestId('calendar-event-save').click();
-    await page.getByRole('button', { name: '閉じる' }).click();
 
     await page.reload();
 

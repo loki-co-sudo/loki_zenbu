@@ -56,7 +56,7 @@ export default function CalendarPage() {
   }, [fullMoonEnabled, discoverSecret, todayKey]);
 
   const [viewed, setViewed] = useState({ year: today.getFullYear(), month: today.getMonth() + 1 });
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
 
   const grid = useMemo(
     () => monthGrid(viewed.year, viewed.month, settings.weekStart),
@@ -68,7 +68,10 @@ export default function CalendarPage() {
 
   const goPrev = () => setViewed((v) => addMonths(v.year, v.month, -1));
   const goNext = () => setViewed((v) => addMonths(v.year, v.month, 1));
-  const goToday = () => setViewed({ year: today.getFullYear(), month: today.getMonth() + 1 });
+  const goToday = () => {
+    setViewed({ year: today.getFullYear(), month: today.getMonth() + 1 });
+    setSelectedDate(todayKey);
+  };
 
   const touchStartX = useRef<number | null>(null);
   const handleTouchStart = (e: TouchEvent) => {
@@ -105,86 +108,77 @@ export default function CalendarPage() {
   const tomorrowTrash = categoriesForDate(trashCategories, tomorrowKey);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <Button onClick={goToday}>今日</Button>
-        <div className={styles.navGroup}>
-          <button type="button" className={styles.navButton} onClick={goPrev} aria-label="前の月">
-            ‹
-          </button>
-          <p className={styles.monthTitle} data-testid="calendar-month-title">
-            {viewed.year}年{viewed.month}月
-          </p>
-          <button type="button" className={styles.navButton} onClick={goNext} aria-label="次の月">
-            ›
-          </button>
-        </div>
-      </div>
-
-      {trashCategories.length > 0 ? (
-        <div className={styles.trashCard} data-testid="calendar-trash-card">
-          <p className={styles.trashRow}>
-            <span className={styles.trashDay}>今日</span>
-            <span data-testid="calendar-trash-today">
-              {todayTrash.length > 0 ? todayTrash.map((c) => c.label).join('・') : 'なし'}
-            </span>
-          </p>
-          <p className={styles.trashRow}>
-            <span className={styles.trashDay}>明日</span>
-            <span data-testid="calendar-trash-tomorrow">
-              {tomorrowTrash.length > 0 ? tomorrowTrash.map((c) => c.label).join('・') : 'なし'}
-            </span>
-          </p>
-        </div>
-      ) : null}
-
-      <div className={styles.weekdays} aria-hidden="true">
-        {labels.map((label) => (
-          <span key={label} className={styles.weekday}>
-            {label}
-          </span>
-        ))}
-      </div>
-
-      <div
-        className={styles.grid}
-        data-testid="calendar-grid"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {grid.map((cell, i) => {
-          if (cell.date === null) return <div key={i} className={styles.cell} />;
-          const isToday = cell.date === todayKey;
-          const holidayName = holidays.get(cell.date);
-          const hasEvents = eventDates.has(cell.date);
-          const day = Number(cell.date.slice(-2));
-          const fullMoonNight = fullMoonEnabled && isFullMoon(dateOf(cell.date));
-          return (
-            <button
-              key={cell.date}
-              type="button"
-              className={`${styles.cell} ${isToday ? styles.today : ''} ${holidayName ? styles.holiday : ''}`}
-              onClick={() => setSelectedDate(cell.date)}
-              aria-label={formatDateLabel(cell.date) + (holidayName ? `(${holidayName})` : '')}
-              data-testid="calendar-day"
-              data-date={cell.date}
-              data-today={isToday || undefined}
-            >
-              {fullMoonNight ? (
-                <span className={styles.moon} aria-hidden="true" data-testid="calendar-moon">
-                  🌕
-                </span>
-              ) : null}
-              <span className={styles.day}>{day}</span>
-              {hasEvents ? <span className={styles.dot} data-testid="calendar-dot" /> : null}
+    <>
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <Button onClick={goToday}>今日</Button>
+          <div className={styles.navGroup}>
+            <button type="button" className={styles.navButton} onClick={goPrev} aria-label="前の月">
+              ‹
             </button>
-          );
-        })}
-      </div>
+            <p className={styles.monthTitle} data-testid="calendar-month-title">
+              {viewed.year}年{viewed.month}月
+            </p>
+            <button type="button" className={styles.navButton} onClick={goNext} aria-label="次の月">
+              ›
+            </button>
+          </div>
+        </div>
 
-      <p className={styles.legend}>祝日は赤字で表示します。</p>
+        <div className={styles.weekdays} aria-hidden="true">
+          {labels.map((label) => (
+            <span key={label} className={styles.weekday}>
+              {label}
+            </span>
+          ))}
+        </div>
 
-      {selectedDate ? (
+        <div
+          className={styles.grid}
+          data-testid="calendar-grid"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {grid.map((cell, i) => {
+            if (cell.date === null) return <div key={i} className={styles.cell} />;
+            const date = cell.date;
+            const isToday = date === todayKey;
+            const isSelected = date === selectedDate;
+            const holidayName = holidays.get(date);
+            const hasEvents = eventDates.has(date);
+            const day = Number(date.slice(-2));
+            const fullMoonNight = fullMoonEnabled && isFullMoon(dateOf(date));
+            const dayClass = [
+              styles.day,
+              isToday ? styles.today : '',
+              !isToday && isSelected ? styles.selected : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return (
+              <button
+                key={date}
+                type="button"
+                className={`${styles.cell} ${holidayName ? styles.holiday : ''}`}
+                onClick={() => setSelectedDate(date)}
+                aria-label={formatDateLabel(date) + (holidayName ? `(${holidayName})` : '')}
+                data-testid="calendar-day"
+                data-date={date}
+                data-today={isToday || undefined}
+                data-selected={isSelected || undefined}
+              >
+                {fullMoonNight ? (
+                  <span className={styles.moon} aria-hidden="true" data-testid="calendar-moon">
+                    🌕
+                  </span>
+                ) : null}
+                <span className={dayClass}>{day}</span>
+                {hasEvents ? <span className={styles.dot} data-testid="calendar-dot" /> : null}
+              </button>
+            );
+          })}
+        </div>
+
         <CalendarDayPanel
           date={selectedDate}
           dateLabel={formatDateLabel(selectedDate)}
@@ -192,64 +186,84 @@ export default function CalendarPage() {
           onAdd={add}
           onUpdate={update}
           onRemove={remove}
-          onClose={() => setSelectedDate(null)}
         />
-      ) : null}
+      </div>
 
-      <details className={styles.trashSettings}>
-        <summary>ゴミ出し日の設定</summary>
-        <div className={styles.trashSettingsBody}>
-          {trashCategories.length > 0 ? (
-            <ul className={styles.trashList} data-testid="calendar-trash-list">
-              {trashCategories.map((c) => (
-                <li key={c.id} className={styles.trashListItem} data-testid="calendar-trash-item">
-                  <span>
-                    {c.label}({c.weekdays.map((d) => WEEKDAY_JA[d]).join('・')})
-                  </span>
-                  <button
-                    type="button"
-                    className={styles.trashRemove}
-                    onClick={() => removeTrashCategory(c.id)}
-                    aria-label={`${c.label}を削除`}
-                    data-testid="calendar-trash-remove"
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className={styles.trashAddForm}>
-            <input
-              type="text"
-              className={styles.trashLabelInput}
-              value={trashLabel}
-              onChange={(e) => setTrashLabel(e.target.value)}
-              placeholder="区分名(例: 燃えるゴミ)"
-              aria-label="ゴミの区分名"
-              data-testid="calendar-trash-label-input"
-            />
-            <div className={styles.trashWeekdayRow} role="group" aria-label="曜日">
-              {WEEKDAY_JA.map((label, i) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={trashWeekdays.includes(i)}
-                  className={styles.trashWeekdayButton}
-                  onClick={() => toggleTrashWeekday(i)}
-                  data-testid="calendar-trash-weekday"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <Button variant="primary" block onClick={handleAddTrash} data-testid="calendar-trash-add">
-              追加
-            </Button>
+      <div className={styles.extra}>
+        {trashCategories.length > 0 ? (
+          <div className={styles.trashCard} data-testid="calendar-trash-card">
+            <p className={styles.trashRow}>
+              <span className={styles.trashDay}>今日</span>
+              <span data-testid="calendar-trash-today">
+                {todayTrash.length > 0 ? todayTrash.map((c) => c.label).join('・') : 'なし'}
+              </span>
+            </p>
+            <p className={styles.trashRow}>
+              <span className={styles.trashDay}>明日</span>
+              <span data-testid="calendar-trash-tomorrow">
+                {tomorrowTrash.length > 0 ? tomorrowTrash.map((c) => c.label).join('・') : 'なし'}
+              </span>
+            </p>
           </div>
-        </div>
-      </details>
-    </div>
+        ) : null}
+
+        <p className={styles.legend}>祝日は赤字で表示します。</p>
+
+        <details className={styles.trashSettings}>
+          <summary>ゴミ出し日の設定</summary>
+          <div className={styles.trashSettingsBody}>
+            {trashCategories.length > 0 ? (
+              <ul className={styles.trashList} data-testid="calendar-trash-list">
+                {trashCategories.map((c) => (
+                  <li key={c.id} className={styles.trashListItem} data-testid="calendar-trash-item">
+                    <span>
+                      {c.label}({c.weekdays.map((d) => WEEKDAY_JA[d]).join('・')})
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.trashRemove}
+                      onClick={() => removeTrashCategory(c.id)}
+                      aria-label={`${c.label}を削除`}
+                      data-testid="calendar-trash-remove"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={styles.trashAddForm}>
+              <input
+                type="text"
+                className={styles.trashLabelInput}
+                value={trashLabel}
+                onChange={(e) => setTrashLabel(e.target.value)}
+                placeholder="区分名(例: 燃えるゴミ)"
+                aria-label="ゴミの区分名"
+                data-testid="calendar-trash-label-input"
+              />
+              <div className={styles.trashWeekdayRow} role="group" aria-label="曜日">
+                {WEEKDAY_JA.map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={trashWeekdays.includes(i)}
+                    className={styles.trashWeekdayButton}
+                    onClick={() => toggleTrashWeekday(i)}
+                    data-testid="calendar-trash-weekday"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Button variant="primary" block onClick={handleAddTrash} data-testid="calendar-trash-add">
+                追加
+              </Button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </>
   );
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
-import { EmptyState } from '@/shared/ui/EmptyState';
 import type { CalendarEvent, CalendarEventInput } from './calendarStore';
 import styles from './CalendarDayPanel.module.css';
 
@@ -13,54 +12,57 @@ type Props = {
   onAdd: (input: CalendarEventInput) => void;
   onUpdate: (id: string, input: CalendarEventInput) => void;
   onRemove: (id: string) => void;
-  onClose: () => void;
 };
 
 type ViewState = { view: 'list' } | { view: 'form'; editing?: CalendarEvent };
 
 /**
- * 選択した日の予定パネル。カレンダーグリッドを覆わない、画面下部に並ぶ
- * インラインの一覧(モーダルではない)。予定の追加・編集フォームだけは
- * その場で入力に集中できるようモーダルのまま残す。
+ * 選択した日の予定パネル。月グリッドの直下に常時表示され、日付をタップするたびに
+ * 中身だけが差し替わる(開閉するモーダルではない)。ここが .page の残り高さを
+ * flex:1 で埋めるので、開いてタップした瞬間にスクロールせず当日の予定が見える。
+ * 予定の追加・編集フォームだけは、その場で入力に集中できるようモーダルのまま残す。
  */
-export function CalendarDayPanel({ date, dateLabel, events, onAdd, onUpdate, onRemove, onClose }: Props) {
+export function CalendarDayPanel({ date, dateLabel, events, onAdd, onUpdate, onRemove }: Props) {
   const [state, setState] = useState<ViewState>({ view: 'list' });
 
   return (
     <section className={styles.panel} aria-label={`${dateLabel}の予定`} data-testid="calendar-day-panel">
       <div className={styles.panelHead}>
         <h2 className={styles.title}>{dateLabel}</h2>
-        <Button onClick={onClose}>閉じる</Button>
+        <button
+          type="button"
+          className={styles.addButton}
+          onClick={() => setState({ view: 'form' })}
+          aria-label="予定を追加"
+          data-testid="calendar-event-add"
+        >
+          +
+        </button>
       </div>
 
-      {events.length === 0 ? (
-        <EmptyState icon="🗓️" title="予定はまだありません" />
-      ) : (
-        <ul className={styles.list} data-testid="calendar-event-list">
-          {events.map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                className={styles.eventRow}
-                onClick={() => setState({ view: 'form', editing: e })}
-                data-testid="calendar-event-row"
-              >
-                <span className={styles.eventTime}>{e.allDay ? '終日' : (e.startTime ?? '')}</span>
-                <span className={styles.eventTitle}>{e.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Button
-        variant="primary"
-        block
-        onClick={() => setState({ view: 'form' })}
-        data-testid="calendar-event-add"
-      >
-        + 予定を追加
-      </Button>
+      <div className={styles.listArea}>
+        {events.length === 0 ? (
+          <div className={styles.emptyWrap}>
+            <p className={styles.emptyText}>予定はありません</p>
+          </div>
+        ) : (
+          <ul className={styles.list} data-testid="calendar-event-list">
+            {events.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  className={styles.eventRow}
+                  onClick={() => setState({ view: 'form', editing: e })}
+                  data-testid="calendar-event-row"
+                >
+                  <span className={styles.eventTime}>{e.allDay ? '終日' : (e.startTime ?? '')}</span>
+                  <span className={styles.eventTitle}>{e.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {state.view === 'form' ? (
         <EventForm
