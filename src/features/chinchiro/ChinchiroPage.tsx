@@ -304,6 +304,12 @@ export default function ChinchiroPage() {
     if (startY === null || endY === undefined) return;
     if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) handleRoll(false);
   };
+  // touchend が来ずに touchcancel で終わるタッチ(システムのジェスチャー割り込みなど)でも
+  // 2本指フラグをリセットしないと、次の普通の1本指タップに「指先の悪戯」が漏れて発動してしまう。
+  const handleTouchCancel = () => {
+    touchStartYRef.current = null;
+    multiTouchRef.current = false;
+  };
 
   const handleTurnResultNext = () => {
     if (turnQueue.length > 0) {
@@ -480,6 +486,7 @@ export default function ChinchiroPage() {
           onClick={() => handleRoll(false)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchCancel}
           data-testid="chinchiro-bowl"
           ref={bowlRef}
         >

@@ -184,4 +184,75 @@ test.describe('チンチロ', () => {
     await page.getByTestId('secrets-page-link').click();
     await expect(page.getByText('指先の悪戯', { exact: true })).toBeVisible();
   });
+
+  test('指先の悪戯: 2本指タッチが touchcancel で終わっても、直後の普通の1本指タップには有利さが漏れない', async ({
+    page,
+  }) => {
+    // 1回目(=唯一のロールになるはず)の候補: [1,1,3](出目3) → 2回目の候補: [1,1,1](ピンゾロ)。
+    // バグがあれば2回分消費して強い方(ピンゾロ)を採用してしまう。直っていれば1回分だけで「出目3」になる。
+    await page.evaluate(() => {
+      const seq = [0, 0, 0.34, 0, 0, 0];
+      let i = 0;
+      Math.random = () => seq[i++ % seq.length] ?? 0;
+    });
+
+    await page.getByTestId('chinchiro-freeplay-start').click();
+
+    // Playwright に touchcancel を送る API が無いため、Touch/TouchEvent を直接組み立てて発火する。
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="chinchiro-bowl"]') as HTMLElement;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.x + rect.width / 2;
+      const cy = rect.y + rect.height / 2;
+      const mk = (id: number) => new Touch({ identifier: id, target: el, clientX: cx, clientY: cy });
+
+      // 1. 一瞬2本指が触れるが、system側の割り込みで touchend が来ず touchcancel になる。
+      const twoTouches = [mk(1), mk(2)];
+      el.dispatchEvent(
+        new TouchEvent('touchstart', {
+          touches: twoTouches,
+          targetTouches: twoTouches,
+          changedTouches: twoTouches,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      el.dispatchEvent(
+        new TouchEvent('touchcancel', {
+          touches: [],
+          targetTouches: [],
+          changedTouches: twoTouches,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      // 2. 直後に普通の1本指タップ(スワイプではない)をする。
+      //    実機ではタップ完了後にブラウザが合成 click を発火し、それが通常ロールの
+      //    実際のトリガーになる(touchend 自体はスワイプ判定にしか使わない)ので、
+      //    ここでも touchstart/touchend に続けて click を発火させる。
+      const oneTouch = [mk(3)];
+      el.dispatchEvent(
+        new TouchEvent('touchstart', {
+          touches: oneTouch,
+          targetTouches: oneTouch,
+          changedTouches: oneTouch,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      el.dispatchEvent(
+        new TouchEvent('touchend', {
+          touches: [],
+          targetTouches: [],
+          changedTouches: oneTouch,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    await expect(page.getByTestId('chinchiro-turn-hand')).toHaveText('出目3');
+  });
 });
