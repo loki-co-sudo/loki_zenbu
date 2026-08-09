@@ -12,6 +12,15 @@ test.describe('設定', () => {
     await expect(page.getByRole('radiogroup', { name: '外観' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'バックアップを書き出す' })).toBeVisible();
     await expect(page.getByTestId('secrets-page-link')).toBeVisible();
+    await expect(page.getByTestId('privacy-page-link')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
+  test('プライバシーポリシー: 設定画面のリンクから専用画面に飛べる(ADR-0037)', async ({ page }) => {
+    await page.getByTestId('privacy-page-link').click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(page.getByRole('heading', { name: 'プライバシーポリシー' })).toBeVisible();
+    await expect(page.getByText('外部と通信する機能')).toBeVisible();
     await expectMobileFriendly(page);
   });
 

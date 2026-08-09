@@ -4,6 +4,7 @@ import { HomePage } from './pages/HomePage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import SecretsPage from './pages/SecretsPage';
+import PrivacyPage from './pages/PrivacyPage';
 import { ToolRoute } from './pages/ToolRoute';
 import { RouteErrorPage } from './pages/RouteErrorPage';
 
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
       { path: 'favorites', element: <FavoritesPage />, errorElement: <RouteErrorPage /> },
       { path: 'settings', element: <SettingsPage />, errorElement: <RouteErrorPage /> },
       { path: 'secrets', element: <SecretsPage />, errorElement: <RouteErrorPage /> },
+      { path: 'privacy', element: <PrivacyPage />, errorElement: <RouteErrorPage /> },
       { path: 't/:toolId', element: <ToolRoute />, errorElement: <RouteErrorPage /> },
       { path: '*', element: <ToolRoute />, errorElement: <RouteErrorPage /> },
     ],

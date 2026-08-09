@@ -6,6 +6,7 @@ import { useTransformMode } from '@/shared/secrets/transformMode';
 import { isAprilFirst } from '@/shared/secrets/aprilFools';
 import { HiddenMenu } from '@/app/HiddenMenu';
 import { StatusCards } from '@/app/StatusCards';
+import { AdBanner } from '@/shared/ads/AdBanner';
 import { ToolGrid } from './ToolGrid';
 import styles from './HomePage.module.css';
 
@@ -81,6 +82,8 @@ export function HomePage() {
           <ToolGrid tools={planned} dimmed />
         </section>
       ) : null}
+
+      <AdBanner />
 
       {hiddenMenuOpen ? <HiddenMenu onClose={() => setHiddenMenuOpen(false)} /> : null}
     </div>

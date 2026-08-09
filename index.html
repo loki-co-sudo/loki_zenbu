@@ -16,6 +16,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Loki Zenbu</title>
+    <!-- Google AdSense のサイト確認/読み込みスクリプト(ADR-0037)。
+         Client ID は公開情報(どのページのHTMLソースにも出る値で秘密ではない)。
+         これ自体は広告を表示しない。実際の広告枠は AdSense でユニットを
+         作成して Slot ID が発行されてから `src/shared/ads/AdBanner.tsx` が
+         ホーム画面下部にだけ出す(VITE_ADSENSE_SLOT_ID 未設定の間は非表示のまま)。 -->
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3229305142182704"
+      crossorigin="anonymous"
+    ></script>
     <script>
       // 設定は IndexedDB(非同期)にあるため、読み込む前に一瞬ダークが見えてしまう。
       // 前回のテーマを同期的に読める localStorage の控えから先に反映しておく。

@@ -1,0 +1,4 @@
+# AdSense(ADR-0037)。アカウントが承認されたら、AdSenseダッシュボードの
+# 「サイトの収益化」→「ads.txt」に表示される行をそのまま1行だけ足すこと。
+# 例: google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# (Publisher IDは想像で埋めない。ダッシュボードの実際の値を使う)

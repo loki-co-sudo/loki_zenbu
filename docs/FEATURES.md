@@ -67,6 +67,17 @@
   - **検証**: `src/features/calendar/calendarStore.test.ts`
     (`nextUpcomingEvent` の境界値)、`e2e/home-status.spec.ts`。
 
+- **広告(ADR-0037、2026-08-10、ユーザー要望「マネタイズしたい」)**: `AdBanner`
+  (`src/shared/ads/AdBanner.tsx`)をホーム画面の一番下だけに置く。各ツール画面には
+  出さない。AdSenseのサイト確認スクリプトは `index.html` で無条件に読み込むが
+  (Client IDは公開情報なので直書き、`adsConfig.ts`)、これだけでは広告は出ない。
+  `VITE_ADSENSE_SLOT_ID`(`.env`、広告ユニット作成後に発行される)が未設定の間は
+  `AdBanner` 自体が何も描画せず、広告リクエストも送らない。オフライン時は
+  リクエスト自体を試みない。小さく「広告」ラベルを添える(隠さない・コンテンツに
+  偽装しない)。詳細は ADR-0037(追記含む)参照。
+  - **検証**: `src/shared/ads/adsConfig.test.ts`(設定の有無の判定)、
+    `e2e/shell.spec.ts`(Slot ID未設定の既定状態では広告枠が描画されないこと)。
+
 ---
 
 ## 時間

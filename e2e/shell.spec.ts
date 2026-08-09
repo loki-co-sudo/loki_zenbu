@@ -13,6 +13,11 @@ test.describe('アプリの土台', () => {
     await expectMobileFriendly(page);
   });
 
+  test('AdSenseのSlot IDが未設定の既定状態では、広告枠が一切描画されない(ADR-0037)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('ad-banner')).toHaveCount(0);
+  });
+
   test('タブバーで3つの画面を行き来できる', async ({ page }) => {
     await page.goto('/');
 

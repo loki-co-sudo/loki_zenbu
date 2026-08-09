@@ -179,6 +179,10 @@ export function SettingsPage() {
             すべてのデータを削除
           </Button>
         </div>
+        <Link to="/privacy" className={styles.navRow} data-testid="privacy-page-link">
+          <span>プライバシーポリシー</span>
+          <span className={styles.navRowHint}>›</span>
+        </Link>
       </Card>
 
       <Card>
