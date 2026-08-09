@@ -49,14 +49,14 @@ test.describe('設定', () => {
 
     // 5秒(TRANSFORM_DURATION_MS)経つと自動で元に戻る。
     await page.getByRole('link', { name: 'ホーム' }).click();
-    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ', { timeout: 8000 });
+    await expect(page.getByTestId('home-logo')).toHaveText('Zenbu', { timeout: 8000 });
   });
 
   test('変身: 短いタップでは発動しない', async ({ page }) => {
     await page.getByTestId('appearance-title').click();
 
     await page.getByRole('link', { name: 'ホーム' }).click();
-    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ');
+    await expect(page.getByTestId('home-logo')).toHaveText('Zenbu');
   });
 
   test('化かし合い: バージョン表記を素早く3回タップするとダーク/ライトが切り替わる(T-704)', async ({ page }) => {

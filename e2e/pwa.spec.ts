@@ -65,7 +65,7 @@ test.describe('PWA としての要件', () => {
     await context.setOffline(true);
     try {
       await page.reload();
-      await expect(page.getByRole('heading', { name: 'ぜんぶ' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Zenbu' })).toBeVisible();
     } finally {
       await context.setOffline(false);
     }

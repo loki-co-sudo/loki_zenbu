@@ -45,7 +45,7 @@ export function HomePage() {
     <div className={styles.page}>
       <header className={styles.head}>
         <h1 className={styles.logo} onClick={handleLogoTap} data-testid="home-logo">
-          {transformActive ? TRANSFORMED_LOGO : 'ぜんぶ'}
+          {transformActive ? TRANSFORMED_LOGO : 'Zenbu'}
         </h1>
         <input
           className={styles.search}

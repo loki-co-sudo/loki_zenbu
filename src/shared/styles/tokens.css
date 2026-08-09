@@ -55,6 +55,8 @@
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   /* 数字を等幅で並べたい表示（タイマー・電卓）用 */
   --font-numeric: var(--font-mono);
+  /* ロゴなど、装飾的に見せたい見出し用（外部フォントは読み込まない。CLAUDE.md 参照） */
+  --font-display: ui-serif, Georgia, 'Times New Roman', serif;
 
   --fs-xs: 12px;
   --fs-sm: 14px;

@@ -6,7 +6,7 @@ test.describe('アプリの土台', () => {
   test('ホームが開き、ツールが並び、スマホで崩れていない', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'ぜんぶ' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zenbu' })).toBeVisible();
     await expect(page.getByTestId('tool-grid').first()).toBeVisible();
     await expect(page.locator('[data-tool="stopwatch"]')).toBeVisible();
 
@@ -25,7 +25,7 @@ test.describe('アプリの土台', () => {
     await expectMobileFriendly(page);
 
     await page.getByRole('link', { name: 'ホーム' }).click();
-    await expect(page.getByRole('heading', { name: 'ぜんぶ' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zenbu' })).toBeVisible();
   });
 
   test('検索でツールを絞り込める', async ({ page }) => {
@@ -42,7 +42,7 @@ test.describe('アプリの土台', () => {
     await expect(page).toHaveURL(/\/t\/stopwatch$/);
 
     await page.getByLabel('戻る').click();
-    await expect(page.getByRole('heading', { name: 'ぜんぶ' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zenbu' })).toBeVisible();
   });
 
   test('お気に入りに追加すると お気に入りタブに出る', async ({ page }) => {
@@ -124,7 +124,7 @@ test.describe('アプリの土台', () => {
     await page.clock.install({ time: new Date(2026, 3, 2, 12, 0) });
     await page.goto('/');
 
-    await expect(page.getByTestId('home-logo')).toHaveText('ぜんぶ');
+    await expect(page.getByTestId('home-logo')).toHaveText('Zenbu');
     await expect(page.locator('html')).not.toHaveAttribute('data-transform', 'true');
   });
 });
