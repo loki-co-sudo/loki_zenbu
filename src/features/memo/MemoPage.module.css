@@ -143,6 +143,25 @@
   border: none;
 }
 
+.editorActions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.shareButton {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--accent);
+  background: none;
+  border: none;
+}
+
+.shareButton:disabled {
+  color: var(--text-faint);
+}
+
 .deleteButton {
   min-height: var(--tap-min);
   padding: 0 var(--sp-3);
@@ -150,6 +169,12 @@
   color: var(--danger);
   background: none;
   border: none;
+}
+
+.shareNote {
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 
 .textarea {

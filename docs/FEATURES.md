@@ -596,11 +596,17 @@
     **AND条件**(選んだタグをすべて持つメモだけ)に絞り込める。検索とタグ絞り込みは
     併用できる。保存形式が変わるため `persisted()` の `version` を2に上げ、`migrate`
     (`migrateToTagged`)で既存メモに `tags: []` を補っている(黙ってデータを消さないため)。
+  - **共有(2026-08-09、ユーザー要望で追加)**。編集画面のヘッダーに「共有」ボタンを置き、
+    本文をそのまま `navigator.share()`(OSの共有シート)に渡す。非対応環境や失敗時は
+    クリップボードへコピーする。バックエンドを持たない方針(CLAUDE.md)のため、
+    サーバー経由のリンク共有や複数端末同期はやらない。共通ロジックは
+    `shared/share/share.ts`(`pickShareMethod` / `shareResult`)に切り出し、
+    ゲームの結果共有(`shared/game/share.ts`)と共用している。
 - **検証**: `src/features/memo/memoStore.test.ts`(タイトル抽出〈空メモの表示〉、検索
   〈本文とタグの両方が対象〉、更新日時順のソート、CRUD、タグの正規化・抽出・AND絞り込み、
-  `migrateToTagged` によるv1→v2の補完)、
+  `migrateToTagged` によるv1→v2の補完)、`src/shared/share/share.test.ts`(共有方法の判定)、
   `e2e/memo.spec.ts`(自動保存のデバウンス、検索、空メモを保持しないこと、削除確認、
-  編集の反映、タグ付けとタグでの絞り込み)。
+  編集の反映、タグ付けとタグでの絞り込み、共有)。
 
 ### ToDo `todo` — T-302 — 実装済み
 

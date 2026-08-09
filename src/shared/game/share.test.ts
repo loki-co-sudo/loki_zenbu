@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShareText, pickShareMethod } from './share';
+import { buildShareText } from './share';
 
 describe('buildShareText', () => {
   it('仕様どおりの形式(デイリー・自己ベスト更新)', () => {
@@ -46,15 +46,5 @@ describe('buildShareText', () => {
       isDaily: true,
     });
     expect(text).toBe('ぜんぶ ⚡反応速度  8/1\n平均 245ms');
-  });
-});
-
-describe('pickShareMethod', () => {
-  it('navigator.share があれば share を選ぶ', () => {
-    expect(pickShareMethod(true)).toBe('share');
-  });
-
-  it('無ければ clipboard を選ぶ', () => {
-    expect(pickShareMethod(false)).toBe('clipboard');
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { shareResult } from '@/shared/share/share';
 import {
   allTags,
   filterByTags,
@@ -37,6 +38,7 @@ export default function MemoPage() {
   const [draftTags, setDraftTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lokasennaLine, setLokasennaLine] = useState<string | null>(null);
@@ -67,6 +69,12 @@ export default function MemoPage() {
     setDraft(body);
     setDraftTags(tags);
     setTagInput('');
+    setShareStatus(undefined);
+  };
+
+  const handleShare = async () => {
+    const result = await shareResult(draft);
+    setShareStatus(result);
   };
 
   const handleNew = () => {
@@ -147,16 +155,35 @@ export default function MemoPage() {
           <button type="button" className={styles.backButton} onClick={closeEditor} data-testid="memo-back">
             ← 一覧
           </button>
-          <button
-            type="button"
-            className={styles.deleteButton}
-            onClick={() => setConfirmingDelete(true)}
-            aria-label="削除"
-            data-testid="memo-delete"
-          >
-            削除
-          </button>
+          <div className={styles.editorActions}>
+            <button
+              type="button"
+              className={styles.shareButton}
+              onClick={handleShare}
+              disabled={draft.trim() === ''}
+              aria-label="共有"
+              data-testid="memo-share"
+            >
+              共有
+            </button>
+            <button
+              type="button"
+              className={styles.deleteButton}
+              onClick={() => setConfirmingDelete(true)}
+              aria-label="削除"
+              data-testid="memo-delete"
+            >
+              削除
+            </button>
+          </div>
         </div>
+        {shareStatus ? (
+          <p className={styles.shareNote} data-testid="memo-share-note">
+            {shareStatus === 'copied' ? 'コピーしました' : null}
+            {shareStatus === 'shared' ? '共有しました' : null}
+            {shareStatus === 'failed' ? '共有できませんでした' : null}
+          </p>
+        ) : null}
         <div className={styles.tagBar} data-testid="memo-tag-bar">
           {draftTags.map((tag) => (
             <button

@@ -94,6 +94,16 @@ test.describe('メモ', () => {
     await expect(page.getByTestId('memo-card').getByText('書き換えた内容')).toBeVisible();
   });
 
+  test('編集画面で共有ボタンを押すと、共有かコピーの結果が表示される', async ({ page }) => {
+    await page.getByTestId('memo-new').click();
+    await page.getByTestId('memo-textarea').fill('共有したいメモ');
+
+    await page.getByTestId('memo-share').click();
+
+    await expect(page.getByTestId('memo-share-note')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
   test('暴言モード: 空状態を長押しすると毒舌な一言が数秒だけ表示される(T-708)', async ({ page }) => {
     await page.getByTestId('memo-empty-state').click({ delay: 700 });
 
