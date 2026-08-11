@@ -187,3 +187,9 @@ Vercel に静的サイトとして出す。設定は `vercel.json` 済み。
 - Build Command: `npm run build` / Output: `dist`
 - SPA なので全パスを `index.html` に rewrite している（`/t/stopwatch` を直接開けるように）。
 - **初回のプロジェクト連携はユーザーが行う。** AI は `vercel` CLI を勝手に実行しない。
+
+## 記事化について
+
+`npm run verify` が通って機能が一区切りしたら、`~/projects/Loki-Saga`(技術記事の下書き
+リポジトリ)への記事化を聞かれなくても提案してよい。公開の可否は必ずチャットで確認する
+(このリポジトリのpush方針とは別枠)。詳細は `Loki-Saga/CLAUDE.md` 参照。
