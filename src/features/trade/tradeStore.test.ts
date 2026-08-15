@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STARTING_BALANCE } from './tradeEngine';
+import { STARTING_BALANCE, TURN_MS, turnAt } from './tradeEngine';
 import { useTrade } from './tradeStore';
 
 describe('useTrade: デイリーとフリーの分離', () => {
@@ -228,5 +228,90 @@ describe('useTrade: endSession(フリープレイの無制限ターンを自分�
   it('セッションが無いモードへのendSessionは何もしない(落ちない)', () => {
     expect(() => useTrade.getState().endSession('daily')).not.toThrow();
     expect(useTrade.getState().daily).toBeNull();
+  });
+});
+
+describe('useTrade: abandonFree(フリープレイの中断、T-846)', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+  });
+
+  it('中断するとフリーのセッションが無くなる(アイドルに戻る)', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().trade('free', 'buy', 'wheat', 100, 1, 5, 100);
+    useTrade.getState().abandonFree();
+    expect(useTrade.getState().free).toBeNull();
+  });
+
+  it('デイリーには一切影響しない', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 1);
+    useTrade.getState().ensureFree(2);
+    const dailyBefore = useTrade.getState().daily;
+    useTrade.getState().abandonFree();
+    expect(useTrade.getState().daily).toBe(dailyBefore);
+  });
+
+  it('中断してからensureFreeを呼べば新しいセッションを作れる', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().abandonFree();
+    useTrade.getState().ensureFree(2);
+    expect(useTrade.getState().free?.balance).toBe(STARTING_BALANCE);
+  });
+
+  it('セッションが無い状態で呼んでも落ちない', () => {
+    expect(() => useTrade.getState().abandonFree()).not.toThrow();
+    expect(useTrade.getState().free).toBeNull();
+  });
+});
+
+describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-849)', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+  });
+
+  it('startedAtをちょうど1ターンぶん過去にずらす(ターン数を導出するturnAtで1つ進んだと分かる)', () => {
+    useTrade.getState().ensureFree(1);
+    const before = useTrade.getState().free!.startedAt;
+    const turnBefore = turnAt(Date.now(), before);
+
+    useTrade.getState().skipTurn('free');
+
+    const after = useTrade.getState().free!.startedAt;
+    expect(before - after).toBe(TURN_MS);
+    expect(turnAt(Date.now(), after)).toBe(turnBefore + 1);
+  });
+
+  it('連続で呼べば、そのぶんターンが進む', () => {
+    useTrade.getState().ensureFree(1);
+    const start = useTrade.getState().free!.startedAt;
+    useTrade.getState().skipTurn('free');
+    useTrade.getState().skipTurn('free');
+    useTrade.getState().skipTurn('free');
+    expect(start - useTrade.getState().free!.startedAt).toBe(TURN_MS * 3);
+  });
+
+  it('デイリー・フリーそれぞれ独立に動く', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 1);
+    useTrade.getState().ensureFree(2);
+    const dailyBefore = useTrade.getState().daily!.startedAt;
+    const freeBefore = useTrade.getState().free!.startedAt;
+
+    useTrade.getState().skipTurn('free');
+
+    expect(useTrade.getState().daily!.startedAt).toBe(dailyBefore);
+    expect(useTrade.getState().free!.startedAt).toBe(freeBefore - TURN_MS);
+  });
+
+  it('セッションが無いモードへの呼び出しは何もしない(落ちない)', () => {
+    expect(() => useTrade.getState().skipTurn('daily')).not.toThrow();
+    expect(useTrade.getState().daily).toBeNull();
+  });
+
+  it('すでに終えたセッション(endedAt設定済み)には効かない', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().endSession('free');
+    const before = useTrade.getState().free;
+    useTrade.getState().skipTurn('free');
+    expect(useTrade.getState().free).toBe(before);
   });
 });

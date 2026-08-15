@@ -10,16 +10,52 @@ import { createRng } from '@/shared/game/rng';
  * 一部にすることで、リロードしても・巻き戻しても常に同じ結果になる。
  */
 
-export type CommodityId = 'wheat' | 'spice' | 'silk' | 'rare-metal' | 'gem';
+export type CommodityId =
+  | 'wheat'
+  | 'salt'
+  | 'tea'
+  | 'wine'
+  | 'spice'
+  | 'coffee'
+  | 'cotton'
+  | 'wool'
+  | 'timber'
+  | 'iron'
+  | 'silk'
+  | 'leather'
+  | 'porcelain'
+  | 'glassware'
+  | 'tobacco'
+  | 'rare-metal'
+  | 'ivory'
+  | 'amber'
+  | 'gem'
+  | 'gold';
 
 export type Commodity = { id: CommodityId; name: string; basePrice: number };
 
+/** 20商品(T-844、ユーザー要望「商品を20ほどに増やしてほしい」)。基準価格の昇順。 */
 export const COMMODITIES: readonly Commodity[] = [
   { id: 'wheat', name: '小麦', basePrice: 100 },
+  { id: 'salt', name: '塩', basePrice: 150 },
+  { id: 'timber', name: '木材', basePrice: 200 },
+  { id: 'tea', name: '茶葉', basePrice: 250 },
+  { id: 'cotton', name: '綿花', basePrice: 300 },
+  { id: 'wine', name: '葡萄酒', basePrice: 350 },
+  { id: 'wool', name: '羊毛', basePrice: 400 },
+  { id: 'iron', name: '鉄鉱石', basePrice: 450 },
   { id: 'spice', name: '香辛料', basePrice: 500 },
+  { id: 'coffee', name: '珈琲豆', basePrice: 550 },
+  { id: 'leather', name: '革', basePrice: 600 },
+  { id: 'glassware', name: 'ガラス細工', basePrice: 700 },
+  { id: 'tobacco', name: '煙草', basePrice: 750 },
   { id: 'silk', name: '絹', basePrice: 800 },
-  { id: 'rare-metal', name: 'レアメタル', basePrice: 2000 },
-  { id: 'gem', name: '宝石', basePrice: 5000 },
+  { id: 'porcelain', name: '陶磁器', basePrice: 900 },
+  { id: 'amber', name: '琥珀', basePrice: 1_800 },
+  { id: 'rare-metal', name: 'レアメタル', basePrice: 2_000 },
+  { id: 'ivory', name: '象牙', basePrice: 2_500 },
+  { id: 'gem', name: '宝石', basePrice: 5_000 },
+  { id: 'gold', name: '金塊', basePrice: 6_000 },
 ];
 
 export const TURNS_PER_DAY = 15;
@@ -27,6 +63,11 @@ export const TURNS_PER_DAY = 15;
 export const TURN_MS = 60_000;
 export const STARTING_BALANCE = 10_000;
 
+/**
+ * 7段階(0〜6)。ユーザーが用意したイラスト(`ShipIllustration.tsx`が
+ * `public/images/trade/ship-{tier}.png`を参照する)が筏→旗艦まで7隻ぶんある
+ * ため、それに合わせて1段追加した(元は6段〈tier5まで〉、T-850)。
+ */
 export const SHIP_TIERS: readonly { capacity: number; upgradeCost: number }[] = [
   { capacity: 100, upgradeCost: 0 },
   { capacity: 200, upgradeCost: 30_000 },
@@ -34,6 +75,7 @@ export const SHIP_TIERS: readonly { capacity: number; upgradeCost: number }[] = 
   { capacity: 800, upgradeCost: 800_000 },
   { capacity: 1_600, upgradeCost: 5_000_000 },
   { capacity: 3_200, upgradeCost: 30_000_000 },
+  { capacity: 6_400, upgradeCost: 150_000_000 },
 ];
 
 /**
@@ -55,16 +97,25 @@ export type NewsHint = { commodityId: CommodityId; direction: 1 | -1 };
 /**
  * 商品の相関(ニュース連鎖)。ある商品のニュースが出ると、相関先の商品にも
  * 弱い予兆が波及する(値幅と同じく数値は示唆せず、UI 上は方向のニュアンスだけ見せる)。
- * `wheat`↔`spice` は同方向(不作のニュースは穀物・香辛料をまとめて押し上げる)、
- * `silk`↔`rare-metal` は逆方向(戦争のニュースはレアメタルの軍需を押し上げつつ、
- * 絹の交易路を混乱させて下げる)。`gem` は他と連動しない独立した相場にした
- * (すべてを相関させると読みが複雑になりすぎるため、あえて1つ独立枠を残す)。
+ * `wheat`↔`salt`・`tea`↔`coffee`・`cotton`↔`wool`は同方向(同種の生活必需品/
+ * 嗜好品/繊維原料はまとめて動く、という想定)、`silk`↔`rare-metal`は逆方向
+ * (戦争のニュースはレアメタルの軍需を押し上げつつ絹の交易路を混乱させて下げる)、
+ * `gem`↔`gold`は同方向(どちらも資産保全先としての貴金属・宝飾の需要が連動する
+ * 想定)。残り10商品(timber/wine/iron/leather/porcelain/glassware/tobacco/
+ * ivory/amber)はあえてどれとも連動しない独立枠のまま残した
+ * (全商品を相関させると読みが複雑になりすぎるため)。
  */
 const CORRELATIONS: Partial<Record<CommodityId, { partner: CommodityId; sameDirection: boolean }>> = {
-  wheat: { partner: 'spice', sameDirection: true },
-  spice: { partner: 'wheat', sameDirection: true },
+  wheat: { partner: 'salt', sameDirection: true },
+  salt: { partner: 'wheat', sameDirection: true },
+  tea: { partner: 'coffee', sameDirection: true },
+  coffee: { partner: 'tea', sameDirection: true },
+  cotton: { partner: 'wool', sameDirection: true },
+  wool: { partner: 'cotton', sameDirection: true },
   silk: { partner: 'rare-metal', sameDirection: false },
   'rare-metal': { partner: 'silk', sameDirection: false },
+  gem: { partner: 'gold', sameDirection: true },
+  gold: { partner: 'gem', sameDirection: true },
 };
 /** 相関で波及する側の精度。直接のニュース(HINT_ACCURACY)より弱い「余波」にする。 */
 const SECONDARY_HINT_ACCURACY = 0.55;
@@ -83,18 +134,57 @@ export function correlationPartnerOf(id: CommodityId): { partner: CommodityId; s
 }
 
 /**
+ * 港ごとの取り扱い商品数(T-844、ユーザー要望「港ごとに扱う商品は5から8種程度」)。
+ * 全20商品のうち、この範囲の個数だけをその港が扱う。扱っていない商品は
+ * その港では買えず、売る場合は `OFF_MARKET_SELL_RATIO`(基準価格の半分)になる。
+ */
+export const PORT_ASSORTMENT_MIN = 5;
+export const PORT_ASSORTMENT_MAX = 8;
+/** 取り扱っていない商品を売るときの、基準価格に対する割合(ユーザー決定)。 */
+export const OFF_MARKET_SELL_RATIO = 0.5;
+
+/**
+ * turn(1始まり)の港が扱う商品のIDの配列(5〜8種)。(シード, ターン)だけから
+ * 決定的に決まる(Fisher-Yatesで20商品をシャッフルし、先頭から必要数だけ取る)。
+ */
+export function portAssortmentForTurn(daySeed: number, turn: number): CommodityId[] {
+  const rng = createRng(subSeed(daySeed, turn, 0, 500));
+  const count =
+    PORT_ASSORTMENT_MIN + Math.floor(rng() * (PORT_ASSORTMENT_MAX - PORT_ASSORTMENT_MIN + 1));
+  const indices = COMMODITIES.map((_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = indices[i]!;
+    indices[i] = indices[j]!;
+    indices[j] = tmp;
+  }
+  return indices.slice(0, count).map((i) => COMMODITIES[i]!.id);
+}
+
+/**
  * turn(1始まり)の港に着いた瞬間に見るニュース。「次の港」(turn+1)の相場予想。
  * 精度は100%ではなく、値幅は示唆しない(呼び出し側は方向だけを見せる)。
  * `turnLimit`(既定 `TURNS_PER_DAY`)に達した最終ターン(次の港が無い)には出ない。
  * デイリーは1日の上限があるのでこの既定のまま使う。フリープレイ(ターン数無制限、
  * T-842)は `turnLimit: null` を渡し、上限による打ち切りを無くす。
+ *
+ * **ヒント商品は「今の港と次の港の両方が扱っている」ものだけから選ぶ**(T-844)。
+ * そうでないと「次の港で上がる」と予言されても、今の港でそもそも買えない、
+ * あるいは次の港で普通に売れない(投げ売りになる)という死んだ情報になってしまう。
+ * 両方の品揃えに共通する商品が無いターンはニュース自体が出ない(それも自然な変化として許容する)。
  */
 export function newsHintForTurn(daySeed: number, turn: number, turnLimit: number | null = TURNS_PER_DAY): NewsHint | null {
   if (turn < 1 || (turnLimit !== null && turn >= turnLimit)) return null;
+
+  const current = portAssortmentForTurn(daySeed, turn);
+  const next = portAssortmentForTurn(daySeed, turn + 1);
+  const tradeable = current.filter((id) => next.includes(id));
+  if (tradeable.length === 0) return null;
+
   const rng = createRng(subSeed(daySeed, turn, 0, 900));
-  const commodityIndex = Math.floor(rng() * COMMODITIES.length);
+  const index = Math.floor(rng() * tradeable.length);
   const direction: 1 | -1 = rng() < 0.5 ? 1 : -1;
-  return { commodityId: COMMODITIES[commodityIndex]!.id, direction };
+  return { commodityId: tradeable[index]!, direction };
 }
 
 function priceMultiplier(
@@ -132,22 +222,41 @@ function priceMultiplier(
   return Math.exp(sign * magnitude);
 }
 
-export type PortPrices = Record<CommodityId, number>;
+/** その港が扱っている商品だけキーを持つ(扱っていない商品は含まれない、T-844)。 */
+export type PortPrices = Partial<Record<CommodityId, number>>;
 
 /**
- * turn(1始まり)の港での各商品の価格。1つ前のターン(turn-1)で見たニュースがあれば、
- * その商品・方向に70%の確率で沿う(=当たることもハズれることもある)。
- * turn=1(その日最初の港)にはまだ誰も見ていないので予言の影響を受けない。
+ * turn(1始まり)の港での、**その港が扱っている商品(5〜8種)だけ**の価格。
+ * 1つ前のターン(turn-1)で見たニュースがあれば、その商品・方向に70%の確率で
+ * 沿う(=当たることもハズれることもある)。turn=1(その日最初の港)には
+ * まだ誰も見ていないので予言の影響を受けない。
  * `turnLimit` は `newsHintForTurn` にそのまま渡す(フリープレイでは`null`にして、
  * 上限を超えたターンでもニュースの影響が途切れないようにする)。
  */
 export function pricesAtTurn(daySeed: number, turn: number, turnLimit: number | null = TURNS_PER_DAY): PortPrices {
   const hint = turn > 1 ? newsHintForTurn(daySeed, turn - 1, turnLimit) : null;
-  const prices = {} as Record<CommodityId, number>;
-  COMMODITIES.forEach((c, i) => {
-    prices[c.id] = Math.max(1, Math.round(c.basePrice * priceMultiplier(daySeed, turn, i, hint)));
+  const assortment = portAssortmentForTurn(daySeed, turn);
+  const prices: PortPrices = {};
+  assortment.forEach((id) => {
+    const i = commodityIndexOf(id);
+    const c = COMMODITIES[i]!;
+    prices[id] = Math.max(1, Math.round(c.basePrice * priceMultiplier(daySeed, turn, i, hint)));
   });
   return prices;
+}
+
+/**
+ * 今この港で商品を売ったらいくらになるかを求める。取り扱っていれば `pricesAtTurn`
+ * が返した市場価格をそのまま使い、扱っていなければ基準価格の半額(投げ売り、
+ * `OFF_MARKET_SELL_RATIO`)になる。`sellCommodity` 自体はどちらの価格が渡されても
+ * 同じ手数料(`SELL_FEE`)で処理するので、エンジン側にシグネチャの変更は無い
+ * (呼び出し側がこの関数で「実際にいくらで売れるか」を求めてから渡すだけ)。
+ */
+export function effectiveSellPrice(commodityId: CommodityId, prices: PortPrices): number {
+  const marketPrice = prices[commodityId];
+  if (marketPrice !== undefined) return marketPrice;
+  const commodity = COMMODITIES[commodityIndexOf(commodityId)]!;
+  return Math.max(1, Math.round(commodity.basePrice * OFF_MARKET_SELL_RATIO));
 }
 
 /** 実時間の経過から今何ターン目の港にいるかを求める(1〜TURNS_PER_DAY、上限あり)。 */

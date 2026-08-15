@@ -1,5 +1,34 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
+
+/**
+ * 港のニュース(嵐・海賊はT-843でOFFなので実質ニュースのみ)は、今の港と次の港の
+ * 品揃えに共通商品が無いターンでは出ない(T-844)。出ていれば閉じる、出ていなければ
+ * 何もしない。
+ */
+async function dismissNewsIfShown(page: Page): Promise<void> {
+  await page
+    .getByTestId('trade-news-dismiss')
+    .click({ timeout: 2000 })
+    .catch(() => {});
+}
+
+/**
+ * 「仕入れ」タブの先頭から、実際に1個買えるだけの残高がある商品を探して
+ * 取引シートを開く。まれに価格急騰(最大100倍)で1個も買えない商品に当たることが
+ * あるため、開いて`trade-confirm`が出るものが見つかるまで順に試す。
+ */
+async function openFirstAffordableBuySheet(page: Page): Promise<void> {
+  const rows = page.getByTestId('trade-buy-list').locator('button[data-testid^="trade-commodity-"]');
+  const count = await rows.count();
+  for (let i = 0; i < count; i++) {
+    await rows.nth(i).click();
+    if (await page.getByTestId('trade-confirm').isVisible().catch(() => false)) return;
+    await page.getByTestId('trade-sheet-close').click();
+  }
+  throw new Error('買える商品が1つも見つからなかった(極めて低確率のはず)');
+}
 
 test.describe('貿易ゲーム', () => {
   test.beforeEach(async ({ page }) => {
@@ -11,35 +40,51 @@ test.describe('貿易ゲーム', () => {
     await expectMobileFriendly(page);
   });
 
-  test('今日の航海を始めると港1に着き、取引ができて残高・在庫に反映される', async ({ page }) => {
+  test('今日の航海を始めると港1に着き、仕入れて在庫タブに反映される', async ({ page }) => {
     await page.getByTestId('trade-start-daily').click();
 
     await expect(page.getByTestId('trade-turn')).toHaveText('港 1/15');
+    await dismissNewsIfShown(page);
 
-    // 港1でも必ずニュース(港2の予言)が出るので、まず閉じる。
-    await expect(page.getByTestId('trade-news-text')).toBeVisible();
-    await page.getByTestId('trade-news-dismiss').click();
-    await expect(page.getByTestId('trade-news-text')).toHaveCount(0);
+    await openFirstAffordableBuySheet(page);
+    await expect(page.getByTestId('trade-qty-slider')).toBeVisible();
+    await page.getByTestId('trade-confirm').click();
 
-    await page.getByTestId('trade-commodity-wheat').click();
-    await expect(page.getByTestId('trade-quantity')).toBeVisible();
-
-    await page.getByTestId('trade-buy-max').click();
-
-    // 残高が減り、行の「保有」が0から動く。
+    // 残高が減っている。
     await expect(page.getByTestId('trade-balance')).not.toHaveText('¥10,000');
-    await page.getByTestId('trade-sheet-close').click();
-    await expect(page.getByTestId('trade-commodity-wheat')).not.toContainText('保有 0');
+
+    // 在庫タブに切り替えると、買った商品が保有として出る(仕入れタブとは別)。
+    await page.getByTestId('trade-subtab-inventory').click();
+    await expect(page.getByTestId('trade-inventory-list').locator('[data-testid^="trade-commodity-"]')).toHaveCount(
+      1,
+    );
 
     await expectMobileFriendly(page);
   });
 
+  test('数量はプラス/マイナスボタンとスライダーで決める', async ({ page }) => {
+    await page.getByTestId('trade-start-daily').click();
+    await dismissNewsIfShown(page);
+    await openFirstAffordableBuySheet(page);
+
+    const before = await page.getByTestId('trade-qty-value').textContent();
+    const plus = page.getByTestId('trade-qty-plus');
+    if (await plus.isEnabled()) {
+      await plus.click();
+      const after = await page.getByTestId('trade-qty-value').textContent();
+      expect(after).not.toBe(before);
+
+      await page.getByTestId('trade-qty-minus').click();
+      const afterMinus = await page.getByTestId('trade-qty-value').textContent();
+      expect(afterMinus).toBe(before);
+    }
+  });
+
   test('リロードしても残高・在庫が保たれる(日をまたがない限り)', async ({ page }) => {
     await page.getByTestId('trade-start-daily').click();
-    await page.getByTestId('trade-news-dismiss').click();
-    await page.getByTestId('trade-commodity-wheat').click();
-    await page.getByTestId('trade-buy-max').click();
-    await page.getByTestId('trade-sheet-close').click();
+    await dismissNewsIfShown(page);
+    await openFirstAffordableBuySheet(page);
+    await page.getByTestId('trade-confirm').click();
 
     const balanceBefore = await page.getByTestId('trade-balance').textContent();
 
@@ -47,23 +92,51 @@ test.describe('貿易ゲーム', () => {
 
     await expect(page.getByTestId('trade-turn')).toBeVisible();
     await expect(page.getByTestId('trade-balance')).toHaveText(balanceBefore ?? '');
-    await expect(page.getByTestId('trade-commodity-wheat')).not.toContainText('保有 0');
+    await page.getByTestId('trade-subtab-inventory').click();
+    await expect(page.getByTestId('trade-inventory-list').locator('[data-testid^="trade-commodity-"]')).toHaveCount(
+      1,
+    );
   });
 
   test('フリープレイに切り替えられ、デイリーとは別の財布で始まる', async ({ page }) => {
-    await page.getByTestId('trade-start-daily').click();
-    await page.getByTestId('trade-news-dismiss').click();
-    await page.getByTestId('trade-commodity-wheat').click();
-    await page.getByTestId('trade-buy-max').click();
-    await page.getByTestId('trade-sheet-close').click();
-    const dailyBalance = await page.getByTestId('trade-balance').textContent();
-    expect(dailyBalance).not.toBe('¥10,000');
+    // デイリーはまだ未開始(アイドル画面)であることをまず確認しておく。
+    await expect(page.getByTestId('trade-start-daily')).toBeVisible();
 
     await page.getByTestId('game-mode-free').click();
-    await expect(page.getByTestId('trade-start-free')).toBeVisible();
     await page.getByTestId('trade-start-free').click();
+    await dismissNewsIfShown(page);
+    await openFirstAffordableBuySheet(page);
+    await page.getByTestId('trade-confirm').click();
+    const freeBalance = await page.getByTestId('trade-balance').textContent();
+    expect(freeBalance).not.toBe('¥10,000');
 
-    await expect(page.getByTestId('trade-balance')).toHaveText('¥10,000');
+    // プレイ中はタブが隠れる(T-848)ので、リロードしてアイドルに戻ってから
+    // タブでフリーに切り替え、進行中のセッションがそのまま続くことを確認する。
+    await page.reload();
+    await expect(page.getByTestId('trade-start-daily')).toBeVisible(); // デイリーは相変わらず未開始
+    await page.getByTestId('game-mode-free').click();
+    await expect(page.getByTestId('trade-balance')).toHaveText(freeBalance ?? '');
+  });
+
+  test('プレイ中はデイリー/フリープレイの切替タブが隠れる(T-848)', async ({ page }) => {
+    await expect(page.getByTestId('game-mode-daily')).toBeVisible();
+    await expect(page.getByTestId('game-mode-free')).toBeVisible();
+
+    await page.getByTestId('trade-start-daily').click();
+
+    await expect(page.getByTestId('game-mode-daily')).toHaveCount(0);
+    await expect(page.getByTestId('game-mode-free')).toHaveCount(0);
+  });
+
+  test('制限時間内でも「待たずに次の港へ進む」で能動的にターンを進められる(T-849)', async ({ page }) => {
+    await page.getByTestId('trade-start-daily').click();
+    await expect(page.getByTestId('trade-turn')).toHaveText('港 1/15');
+
+    await dismissNewsIfShown(page);
+    await page.getByTestId('trade-skip-turn').click();
+    await dismissNewsIfShown(page);
+
+    await expect(page.getByTestId('trade-turn')).toHaveText('港 2/15');
   });
 
   test('フリープレイはターン数無制限で、いつでも「航海を終える」で結果を出せる(T-842)', async ({ page }) => {
@@ -80,11 +153,30 @@ test.describe('貿易ゲーム', () => {
     await page.clock.fastForward(60_000 * 20);
     await expect(page.getByTestId('trade-turn')).toHaveText('港 21');
 
-    await page.getByTestId('trade-news-dismiss').click();
+    await dismissNewsIfShown(page);
     await expect(page.getByTestId('trade-end-free')).toBeVisible();
     await page.getByTestId('trade-end-free').click();
 
     await expect(page.getByTestId('trade-result-balance')).toBeVisible();
     await expect(page.getByTestId('game-retry')).toBeVisible();
+  });
+
+  test('フリープレイは中断すると確認ダイアログが出て、中断するとデータが消える(T-846)', async ({ page }) => {
+    await page.getByTestId('game-mode-free').click();
+    await page.getByTestId('trade-start-free').click();
+    await expect(page.getByTestId('trade-turn')).toBeVisible();
+    await dismissNewsIfShown(page);
+
+    await page.getByTestId('trade-abandon-free').click();
+    await expect(page.getByTestId('trade-abandon-confirm')).toBeVisible();
+
+    // キャンセルすればプレイは続く。
+    await page.getByTestId('trade-abandon-cancel').click();
+    await expect(page.getByTestId('trade-turn')).toBeVisible();
+
+    // 中断すればアイドル画面(はじめるボタン)に戻る。
+    await page.getByTestId('trade-abandon-free').click();
+    await page.getByTestId('trade-abandon-confirm').click();
+    await expect(page.getByTestId('trade-start-free')).toBeVisible();
   });
 });

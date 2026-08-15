@@ -3,6 +3,7 @@ import { persisted } from '@/shared/storage/persist';
 import {
   RISK_EVENTS_ENABLED,
   STARTING_BALANCE,
+  TURN_MS,
   applyPortEvent,
   applyShipUpgrade,
   buyCommodity,
@@ -99,6 +100,13 @@ export type TradeState = {
   ensureFree: (daySeed: number) => void;
   /** フリープレイをゼロから始め直す。デイリーの残高には一切影響しない。 */
   retryFree: (daySeed: number) => void;
+  /**
+   * フリープレイを中断し、データを消してアイドル画面に戻す(T-846、ユーザー要望)。
+   * `retryFree` と違い新しいセッションをすぐには作らない(「最初から」は
+   * 「またゼロから始められる状態」であって、勝手に始まるわけではない)。
+   * デイリーは中断の概念が無い(実時間クロックなので損はしても消しはしない)。
+   */
+  abandonFree: () => void;
 
   trade: (mode: Mode, kind: TradeKind, commodityId: CommodityId, price: number, turn: number, requestedUnits: number, capacity: number) => void;
   upgradeShip: (mode: Mode) => void;
@@ -114,6 +122,13 @@ export type TradeState = {
    * 無制限のため、これがプレイヤーにとって唯一の「終わらせる」手段になる(T-842)。
    */
   endSession: (mode: Mode) => void;
+  /**
+   * 制限時間を待たずに次の港へ能動的に進む(T-849、ユーザー要望)。ターンは
+   * 常に実時間の経過(`Date.now() - startedAt`)から導出するので、`startedAt`を
+   * ちょうど1ターンぶん過去にずらすだけで「1ターン進んだ」ことになる
+   * (新しいフィールドを増やさず、既存の時間ベース設計にそのまま乗せる)。
+   */
+  skipTurn: (mode: Mode) => void;
 };
 
 function sessionKey(mode: Mode): 'daily' | 'free' {
@@ -138,6 +153,8 @@ export const useTrade = create<TradeState>()(
       },
 
       retryFree: (daySeed) => set({ free: freshSession(daySeed) }),
+
+      abandonFree: () => set({ free: null }),
 
       trade: (mode, kind, commodityId, price, turn, requestedUnits, capacity) => {
         const key = sessionKey(mode);
@@ -196,6 +213,13 @@ export const useTrade = create<TradeState>()(
         const session = get()[key];
         if (!session || session.endedAt !== null) return;
         set({ [key]: { ...session, endedAt: Date.now() } } as Pick<TradeState, 'daily' | 'free'>);
+      },
+
+      skipTurn: (mode) => {
+        const key = sessionKey(mode);
+        const session = get()[key];
+        if (!session || session.endedAt !== null) return;
+        set({ [key]: { ...session, startedAt: session.startedAt - TURN_MS } } as Pick<TradeState, 'daily' | 'free'>);
       },
     }),
     {

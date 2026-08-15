@@ -70,6 +70,29 @@
   border-radius: var(--r-full);
 }
 
+.subTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.subTab {
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.subTab[aria-selected='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
 .commodityList {
   display: flex;
   flex-direction: column;
@@ -119,6 +142,17 @@
   text-align: right;
 }
 
+.offMarketBadge {
+  display: inline-block;
+  margin-left: var(--sp-1);
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-sm);
+}
+
 .shipCard {
   display: flex;
   flex-direction: column;
@@ -129,6 +163,12 @@
 .maxed {
   font-size: var(--fs-sm);
   color: var(--text-muted);
+}
+
+.freeActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
 }
 
 .backdrop {
@@ -162,10 +202,24 @@
   font-weight: 700;
 }
 
-.sheetActions {
+.quantityControl {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
   gap: var(--sp-2);
+}
+
+.quantitySlider {
+  width: 100%;
+  min-height: var(--tap-min);
+}
+
+.quantityValue {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: center;
 }
 
 .newsTitle {

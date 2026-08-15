@@ -23,6 +23,13 @@ type Props = {
   canRetry: boolean;
   onShare: () => void;
   shareStatus?: 'shared' | 'copied' | 'failed';
+  /**
+   * デイリー/フリープレイの切替タブを出すかどうか(既定 true)。
+   * プレイ中に誤って切り替えて集中を切らさないよう、呼び出し側が
+   * `phase === 'playing'` の間だけ `false` を渡す、という使い方を想定する
+   * (貿易ゲームの要望、T-848)。他のゲームは既定のまま常に表示。
+   */
+  showModeTabs?: boolean;
 };
 
 /**
@@ -42,31 +49,34 @@ export function GameShell({
   canRetry,
   onShare,
   shareStatus,
+  showModeTabs = true,
 }: Props) {
   return (
     <div className={styles.shell}>
-      <div className={styles.modeTabs} role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'daily'}
-          className={styles.modeTab}
-          onClick={() => onModeChange('daily')}
-          data-testid="game-mode-daily"
-        >
-          デイリー
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'free'}
-          className={styles.modeTab}
-          onClick={() => onModeChange('free')}
-          data-testid="game-mode-free"
-        >
-          フリープレイ
-        </button>
-      </div>
+      {showModeTabs ? (
+        <div className={styles.modeTabs} role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'daily'}
+            className={styles.modeTab}
+            onClick={() => onModeChange('daily')}
+            data-testid="game-mode-daily"
+          >
+            デイリー
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'free'}
+            className={styles.modeTab}
+            onClick={() => onModeChange('free')}
+            data-testid="game-mode-free"
+          >
+            フリープレイ
+          </button>
+        </div>
+      ) : null}
 
       {phase === 'idle' ? idleContent : null}
       {phase === 'playing' ? children : null}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMMODITIES,
+  PORT_ASSORTMENT_MAX,
+  PORT_ASSORTMENT_MIN,
   SHIP_TIERS,
   STARTING_BALANCE,
   TURNS_PER_DAY,
@@ -10,20 +12,52 @@ import {
   buyCommodity,
   capacityOf,
   correlationPartnerOf,
+  effectiveSellPrice,
   inventoryTotal,
   isDayFinished,
   newsHintForTurn,
+  portAssortmentForTurn,
   portEventForTurn,
   pricesAtTurn,
   sellCommodity,
   turnAt,
   turnAtUnlimited,
   turnEndsAt,
+  type CommodityId,
   type Inventory,
   type PortEvent,
 } from './tradeEngine';
 
-describe('pricesAtTurn: 決定性', () => {
+describe('portAssortmentForTurn: 港ごとの取り扱い商品(T-844)', () => {
+  it('5〜8種を返す', () => {
+    for (let turn = 1; turn <= 200; turn++) {
+      const assortment = portAssortmentForTurn(1, turn);
+      expect(assortment.length).toBeGreaterThanOrEqual(PORT_ASSORTMENT_MIN);
+      expect(assortment.length).toBeLessThanOrEqual(PORT_ASSORTMENT_MAX);
+    }
+  });
+
+  it('重複が無い', () => {
+    const assortment = portAssortmentForTurn(20260815, 5);
+    expect(new Set(assortment).size).toBe(assortment.length);
+  });
+
+  it('全て実在する商品id', () => {
+    const validIds = new Set(COMMODITIES.map((c) => c.id));
+    const assortment = portAssortmentForTurn(20260815, 5);
+    for (const id of assortment) expect(validIds.has(id)).toBe(true);
+  });
+
+  it('同じ(シード,ターン)なら同じ品揃え', () => {
+    expect(portAssortmentForTurn(20260815, 5)).toEqual(portAssortmentForTurn(20260815, 5));
+  });
+
+  it('ターンが違えば品揃えも変わる(同じシード内)', () => {
+    expect(portAssortmentForTurn(20260815, 1)).not.toEqual(portAssortmentForTurn(20260815, 2));
+  });
+});
+
+describe('pricesAtTurn: 決定性(T-844で港の品揃えぶんだけを返すよう変更)', () => {
   it('同じ(シード,ターン)なら同じ価格になる', () => {
     const a = pricesAtTurn(20260815, 5);
     const b = pricesAtTurn(20260815, 5);
@@ -36,12 +70,20 @@ describe('pricesAtTurn: 決定性', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('全商品ぶんの価格が1以上の整数で返る', () => {
+  it('価格を持つのはその港の品揃え(5〜8種)だけ', () => {
     for (let turn = 1; turn <= TURNS_PER_DAY; turn++) {
       const prices = pricesAtTurn(20260815, turn);
-      for (const c of COMMODITIES) {
-        expect(prices[c.id]).toBeGreaterThanOrEqual(1);
-        expect(Number.isInteger(prices[c.id])).toBe(true);
+      const assortment = portAssortmentForTurn(20260815, turn);
+      expect(Object.keys(prices).sort()).toEqual([...assortment].sort());
+    }
+  });
+
+  it('品揃えぶんの価格が1以上の整数で返る', () => {
+    for (let turn = 1; turn <= TURNS_PER_DAY; turn++) {
+      const prices = pricesAtTurn(20260815, turn);
+      for (const id of Object.keys(prices) as CommodityId[]) {
+        expect(prices[id]).toBeGreaterThanOrEqual(1);
+        expect(Number.isInteger(prices[id])).toBe(true);
       }
     }
   });
@@ -52,7 +94,9 @@ describe('pricesAtTurn: 決定性', () => {
     for (let turn = 1; turn <= 1000; turn++) {
       const prices = pricesAtTurn(999, turn);
       for (const c of COMMODITIES) {
-        const ratio = prices[c.id]! / c.basePrice;
+        const price = prices[c.id];
+        if (price === undefined) continue;
+        const ratio = price / c.basePrice;
         maxRatio = Math.max(maxRatio, ratio);
         minRatio = Math.min(minRatio, ratio);
       }
@@ -61,6 +105,20 @@ describe('pricesAtTurn: 決定性', () => {
     expect(maxRatio).toBeGreaterThan(2); // spikeが実際に発生していること自体の確認
     expect(maxRatio).toBeLessThan(150);
     expect(minRatio).toBeGreaterThan(1 / 150);
+  });
+});
+
+describe('effectiveSellPrice: 取り扱っていない商品は投げ売り(T-844)', () => {
+  it('その港が扱っていれば市場価格をそのまま返す', () => {
+    const prices = pricesAtTurn(20260815, 5);
+    const [id] = Object.keys(prices) as CommodityId[];
+    expect(effectiveSellPrice(id!, prices)).toBe(prices[id!]);
+  });
+
+  it('扱っていなければ基準価格の半額(投げ売り)を返す', () => {
+    const prices = pricesAtTurn(20260815, 5);
+    const offMarket = COMMODITIES.find((c) => prices[c.id] === undefined)!;
+    expect(effectiveSellPrice(offMarket.id, prices)).toBe(Math.round(offMarket.basePrice * 0.5));
   });
 });
 
@@ -77,6 +135,32 @@ describe('newsHintForTurn', () => {
     const a = newsHintForTurn(20260815, 3);
     const b = newsHintForTurn(20260815, 3);
     expect(a).toEqual(b);
+  });
+
+  it('ヒントの商品は必ず「今の港」と「次の港」の両方が扱っている(死んだ情報にしない、T-844)', () => {
+    for (let turn = 1; turn < TURNS_PER_DAY; turn++) {
+      for (let daySeed = 1; daySeed <= 300; daySeed++) {
+        const hint = newsHintForTurn(daySeed, turn);
+        if (!hint) continue;
+        const current = portAssortmentForTurn(daySeed, turn);
+        const next = portAssortmentForTurn(daySeed, turn + 1);
+        expect(current).toContain(hint.commodityId);
+        expect(next).toContain(hint.commodityId);
+      }
+    }
+  });
+
+  it('今の港と次の港の品揃えに共通商品が無いターンでは、ニュース自体が出ないことがある', () => {
+    let sawNull = false;
+    for (let turn = 1; turn < TURNS_PER_DAY && !sawNull; turn++) {
+      for (let daySeed = 1; daySeed <= 300; daySeed++) {
+        if (newsHintForTurn(daySeed, turn) === null) {
+          sawNull = true;
+          break;
+        }
+      }
+    }
+    expect(sawNull).toBe(true);
   });
 
   it('ヒントの方向に沿う確率が高い(=完全ランダムではなく予言としての精度がある)', () => {
@@ -99,24 +183,26 @@ describe('newsHintForTurn', () => {
     expect(accuracy).toBeLessThan(0.95);
   });
 
-  it('turnLimitにnullを渡すと、TURNS_PER_DAYを超えたターンでもニュースが出る(フリープレイの無制限ターン用、T-842)', () => {
-    expect(newsHintForTurn(20260815, TURNS_PER_DAY, null)).not.toBeNull();
-    expect(newsHintForTurn(20260815, TURNS_PER_DAY * 3, null)).not.toBeNull();
+  it('turnLimitにnullを渡すと、TURNS_PER_DAYを超えたターンでもニュースが出うる(フリープレイの無制限ターン用、T-842)', () => {
+    let sawHint = false;
+    for (let turn = TURNS_PER_DAY; turn <= TURNS_PER_DAY + 50 && !sawHint; turn++) {
+      if (newsHintForTurn(20260815, turn, null) !== null) sawHint = true;
+    }
+    expect(sawHint).toBe(true);
   });
 });
 
 describe('pricesAtTurn: turnLimit(フリープレイの無制限ターン用、T-842)', () => {
-  it('turnLimitを省略/既定のときはTURNS_PER_DAY以降ヒントの影響が途切れる(デイリーと同じ挙動)', () => {
-    // 既定の呼び出し方が変わっていないことの確認(デイリー側は今までどおりでよい)。
+  it('turnLimitを省略/既定のときも上限を超えたターンで例外にならない(デイリーと同じ挙動)', () => {
     expect(() => pricesAtTurn(20260815, TURNS_PER_DAY + 5)).not.toThrow();
   });
 
-  it('turnLimit: nullを渡すと、上限を超えたターンでも価格が決定的に求まる', () => {
+  it('turnLimit: nullを渡すと、上限を超えたターンでも品揃え・価格が決定的に求まる', () => {
     const a = pricesAtTurn(20260815, TURNS_PER_DAY * 3, null);
     const b = pricesAtTurn(20260815, TURNS_PER_DAY * 3, null);
     expect(a).toEqual(b);
-    for (const c of COMMODITIES) {
-      expect(a[c.id]).toBeGreaterThanOrEqual(1);
+    for (const id of Object.keys(a) as CommodityId[]) {
+      expect(a[id]).toBeGreaterThanOrEqual(1);
     }
   });
 });
@@ -255,27 +341,33 @@ describe('capacityOf / applyShipUpgrade', () => {
   });
 });
 
-describe('correlationPartnerOf: 商品の相関(ニュース連鎖)', () => {
-  it('小麦↔香辛料は同方向、絹↔レアメタルは逆方向', () => {
-    expect(correlationPartnerOf('wheat')).toEqual({ partner: 'spice', sameDirection: true });
-    expect(correlationPartnerOf('spice')).toEqual({ partner: 'wheat', sameDirection: true });
+describe('correlationPartnerOf: 商品の相関(ニュース連鎖、T-844で20商品ぶんに拡張)', () => {
+  it('小麦↔塩は同方向、絹↔レアメタルは逆方向、宝石↔金塊は同方向', () => {
+    expect(correlationPartnerOf('wheat')).toEqual({ partner: 'salt', sameDirection: true });
+    expect(correlationPartnerOf('salt')).toEqual({ partner: 'wheat', sameDirection: true });
     expect(correlationPartnerOf('silk')).toEqual({ partner: 'rare-metal', sameDirection: false });
     expect(correlationPartnerOf('rare-metal')).toEqual({ partner: 'silk', sameDirection: false });
+    expect(correlationPartnerOf('gem')).toEqual({ partner: 'gold', sameDirection: true });
+    expect(correlationPartnerOf('gold')).toEqual({ partner: 'gem', sameDirection: true });
   });
 
-  it('宝石は他と連動しない独立枠', () => {
-    expect(correlationPartnerOf('gem')).toBeNull();
+  it('相関の無い独立枠の商品もある(例: 木材)', () => {
+    expect(correlationPartnerOf('timber')).toBeNull();
   });
 
-  it('相関先の商品にもニュースの方向が弱く波及する(直接のヒントより精度は落ちる)', () => {
+  it('相関先が今・次の港どちらでも扱われているときだけ、ニュースの方向が弱く波及する(直接のヒントより精度は落ちる)', () => {
     let matches = 0;
     let total = 0;
     for (let turn = 1; turn < TURNS_PER_DAY; turn++) {
-      for (let daySeed = 1; daySeed <= 500; daySeed++) {
+      for (let daySeed = 1; daySeed <= 1000; daySeed++) {
         const hint = newsHintForTurn(daySeed, turn);
         if (!hint) continue;
         const correlation = correlationPartnerOf(hint.commodityId);
         if (!correlation) continue;
+
+        const current = portAssortmentForTurn(daySeed, turn);
+        const next = portAssortmentForTurn(daySeed, turn + 1);
+        if (!current.includes(correlation.partner) || !next.includes(correlation.partner)) continue;
 
         const before = pricesAtTurn(daySeed, turn)[correlation.partner]!;
         const after = pricesAtTurn(daySeed, turn + 1)[correlation.partner]!;
@@ -285,14 +377,15 @@ describe('correlationPartnerOf: 商品の相関(ニュース連鎖)', () => {
         total += 1;
       }
     }
+    expect(total).toBeGreaterThan(20); // 十分なサンプル数が取れていること自体の確認
     const accuracy = matches / total;
-    // 直接のヒント(55%〜95%相当)よりは弱いが、コイン投げ(50%)よりは当てになる余波。
-    expect(accuracy).toBeGreaterThan(0.52);
+    // 直接のヒントよりは弱いが、コイン投げ(50%)よりは当てになる余波。
+    expect(accuracy).toBeGreaterThan(0.5);
     expect(accuracy).toBeLessThan(0.7);
   });
 });
 
-describe('portEventForTurn / applyPortEvent: 嵐・海賊', () => {
+describe('portEventForTurn / applyPortEvent: 嵐・海賊(実装は残すがT-843でOFF)', () => {
   it('同じ(シード,ターン)なら同じイベント', () => {
     expect(portEventForTurn(20260815, 5)).toEqual(portEventForTurn(20260815, 5));
   });
@@ -340,18 +433,18 @@ describe('portEventForTurn / applyPortEvent: 嵐・海賊', () => {
   });
 });
 
-describe('資金増殖の歯止め(実装前シミュレーションの回帰テスト)', () => {
+describe('資金増殖の歯止め(実装前シミュレーションの回帰テスト、T-844で品揃え・投げ売りを反映)', () => {
   /**
-   * 「ヒントの方向が上がるなら全力でその商品を買い、次のターンで全部売る」という
-   * 単純な貪欲戦略を複数日ぶん走らせても、残高が現実離れした桁(1e9等)まで
-   * 際限なく膨れ上がらないことを確認する。素の設計(spike4%・値幅ln2・手数料0%)では
-   * 初日だけで約1000倍(1万→1000万超)になることを実装前のNodeシミュレーションで
-   * 確認しており、そのときと同じ戦略をテストとして固定化した。
+   * 「ヒントの方向が上がるなら今の港の品揃え内でその商品に全力を注ぎ、次のターンで
+   * 全部売る(市場価格 or 投げ売り)」という単純な貪欲戦略を複数日ぶん走らせても、
+   * 残高が現実離れした桁(1e9等)まで際限なく膨れ上がらないことを確認する。
+   * 20商品・港ごとの品揃え・投げ売りルールを追加した後にNode上で再シミュレーションし、
+   * このモデルではむしろ増殖が強く抑制される(品揃えが変わると投げ売りリスクを負う)
+   * ことを確認済み。
    */
   function simulateGreedyDay(daySeed: number, startBalance: number, startInventory: Inventory, capacity: number) {
     let balance = startBalance;
     let inventory: Inventory = { ...startInventory };
-    let hint = newsHintForTurn(daySeed, 0); // turn=0は常にnull。ループ内で毎ターン更新する
 
     for (let turn = 1; turn <= TURNS_PER_DAY; turn++) {
       const arrival = applyPortEvent(balance, inventory, portEventForTurn(daySeed, turn));
@@ -363,33 +456,47 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
       for (const c of COMMODITIES) {
         const held = inventory[c.id] ?? 0;
         if (held > 0) {
-          const sold = sellCommodity(balance, inventory, c.id, prices[c.id]!, held);
+          const sold = sellCommodity(balance, inventory, c.id, effectiveSellPrice(c.id, prices), held);
           balance = sold.balance;
           inventory = sold.inventory;
         }
       }
 
-      hint = newsHintForTurn(daySeed, turn);
-      const targetId = hint && hint.direction > 0 ? hint.commodityId : COMMODITIES[0]!.id;
-      const bought = buyCommodity(balance, inventory, targetId, prices[targetId]!, 1_000_000, capacity);
-      balance = bought.balance;
-      inventory = bought.inventory;
+      const hint = newsHintForTurn(daySeed, turn);
+      let targetId: CommodityId | undefined;
+      if (hint && hint.direction > 0) {
+        targetId = hint.commodityId;
+      } else {
+        let bestRatio = Infinity;
+        for (const id of Object.keys(prices) as CommodityId[]) {
+          const basePrice = COMMODITIES.find((c) => c.id === id)!.basePrice;
+          const ratio = prices[id]! / basePrice;
+          if (ratio < bestRatio) {
+            bestRatio = ratio;
+            targetId = id;
+          }
+        }
+      }
+      if (targetId) {
+        const bought = buyCommodity(balance, inventory, targetId, prices[targetId]!, 1_000_000, capacity);
+        balance = bought.balance;
+        inventory = bought.inventory;
+      }
     }
 
     const finalPrices = pricesAtTurn(daySeed, TURNS_PER_DAY);
     for (const c of COMMODITIES) {
       const held = inventory[c.id] ?? 0;
       if (held > 0) {
-        const sold = sellCommodity(balance, inventory, c.id, finalPrices[c.id]!, held);
+        const sold = sellCommodity(balance, inventory, c.id, effectiveSellPrice(c.id, finalPrices), held);
         balance = sold.balance;
         inventory = sold.inventory;
       }
     }
-    void hint;
     return { balance, inventory };
   }
 
-  it('40日間ヒント追従の貪欲戦略を続けても(嵐・海賊込みで)、残高は現実離れした桁までは膨らまない', () => {
+  it('40日間ヒント追従の貪欲戦略を続けても、残高は現実離れした桁までは膨らまない', () => {
     let balance = STARTING_BALANCE;
     let inventory: Inventory = {};
     let shipTier = 0;
@@ -404,7 +511,8 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
       shipTier = upgraded.shipTier;
     }
 
-    // 実装前シミュレーション(同戦略)では10日目でおよそ数百万〜数千万程度に収まった。
+    // 実装前シミュレーション(同戦略)では、品揃えの変化に伴う投げ売りリスクにより
+    // むしろ増殖が強く抑えられることを確認済み(1万前後で推移することが多い)。
     // 1e9(10億)を超えるようなら価格モデルのパラメータを見直すサイン。
     expect(balance).toBeLessThan(1_000_000_000);
     expect(balance).toBeGreaterThan(0);

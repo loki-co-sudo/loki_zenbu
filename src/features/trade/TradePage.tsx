@@ -6,8 +6,9 @@ import { useHydrated } from '@/shared/storage/persist';
 import { useTicker } from '@/shared/time/useTicker';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { EmptyState } from '@/shared/ui/EmptyState';
 import { HydrationPending } from '@/shared/ui/HydrationPending';
-import { NumberField } from '@/shared/ui/NumberField';
+import { ShipIllustration, shipLabel } from './ShipIllustration';
 import {
   COMMODITIES,
   RISK_EVENTS_ENABLED,
@@ -15,9 +16,11 @@ import {
   TURNS_PER_DAY,
   capacityOf,
   correlationPartnerOf,
+  effectiveSellPrice,
   inventoryTotal,
   isDayFinished,
   newsHintForTurn,
+  portAssortmentForTurn,
   portEventForTurn,
   pricesAtTurn,
   turnAt,
@@ -33,14 +36,33 @@ import styles from './TradePage.module.css';
 
 const COMMODITY_EMOJI: Record<CommodityId, string> = {
   wheat: '🌾',
+  salt: '🧂',
+  timber: '🪵',
+  tea: '🍵',
+  cotton: '☁️',
+  wine: '🍷',
+  wool: '🐑',
+  iron: '⚙️',
   spice: '🌶️',
+  coffee: '☕',
+  leather: '🥾',
+  glassware: '🍾',
+  tobacco: '🚬',
   silk: '🧵',
+  porcelain: '🏺',
+  amber: '🟠',
   'rare-metal': '⛏️',
+  ivory: '🐘',
   gem: '💎',
+  gold: '🪙',
 };
 
 function commodityName(id: CommodityId): string {
   return COMMODITIES.find((c) => c.id === id)?.name ?? id;
+}
+
+function commodityBasePrice(id: CommodityId): number {
+  return COMMODITIES.find((c) => c.id === id)?.basePrice ?? 0;
 }
 
 function formatYen(n: number): string {
@@ -65,10 +87,18 @@ function newsText(hint: NewsHint): string {
     : `${name}の値下がりを警戒する声が、次の港から届いている…`;
 }
 
-/** ニュース連鎖: ヒント商品に相関先があれば、値幅を出さない曖昧な補足文を添える。 */
-function correlationText(hint: NewsHint): string | null {
+/**
+ * ニュース連鎖: ヒント商品に相関先があれば、値幅を出さない曖昧な補足文を添える。
+ * **相関先が「今の港・次の港の両方」で取り扱われているときだけ**表示する
+ * (そうでないと、買うことも次の港で普通に売ることもできない商品について
+ * 予言することになり、死んだ情報になってしまう)。
+ */
+function correlationText(daySeed: number, turn: number, hint: NewsHint): string | null {
   const correlation = correlationPartnerOf(hint.commodityId);
   if (!correlation) return null;
+  const current = portAssortmentForTurn(daySeed, turn);
+  const next = portAssortmentForTurn(daySeed, turn + 1);
+  if (!current.includes(correlation.partner) || !next.includes(correlation.partner)) return null;
   const partnerName = commodityName(correlation.partner);
   return correlation.sameDirection
     ? `${partnerName}も歩調を合わせて動くかもしれない…`
@@ -114,11 +144,16 @@ function infoOf(session: Session | null, isCurrent: boolean, now: number, mode: 
   };
 }
 
+type SubTab = 'buy' | 'inventory';
+type Sheet = { commodityId: CommodityId; kind: 'buy' | 'sell' };
+
 export default function TradePage() {
   const [mode, setMode] = useState<GameMode>('daily');
-  const [sheetCommodity, setSheetCommodity] = useState<CommodityId | null>(null);
+  const [subTab, setSubTab] = useState<SubTab>('buy');
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
   const {
     daily,
@@ -126,11 +161,13 @@ export default function TradePage() {
     ensureDaily,
     ensureFree,
     retryFree,
+    abandonFree,
     trade,
     upgradeShip,
     markNewsSeen,
     resolveArrivals,
     endSession,
+    skipTurn,
   } = useTrade();
   const hydrated = useHydrated(useTrade);
 
@@ -157,9 +194,11 @@ export default function TradePage() {
 
   const handleModeChange = (m: GameMode) => {
     setMode(m);
-    setSheetCommodity(null);
+    setSubTab('buy');
+    setSheet(null);
     setQuantity(1);
     setShareStatus(undefined);
+    setConfirmingAbandon(false);
   };
 
   const handleStart = () => {
@@ -176,15 +215,36 @@ export default function TradePage() {
     endSession('free');
   };
 
-  const openSheet = (commodityId: CommodityId) => {
-    setSheetCommodity(commodityId);
+  const handleSkipTurn = () => {
+    skipTurn(mode);
+  };
+
+  const handleAbandonFree = () => {
+    abandonFree();
+    setSheet(null);
+    setConfirmingAbandon(false);
+  };
+
+  const openBuySheet = (commodityId: CommodityId) => {
+    setSheet({ commodityId, kind: 'buy' });
     setQuantity(1);
   };
 
-  const handleTrade = (kind: 'buy' | 'sell', requestedUnits: number) => {
-    if (info.phase !== 'playing' || !sheetCommodity || !session) return;
+  const openSellSheet = (commodityId: CommodityId) => {
+    setSheet({ commodityId, kind: 'sell' });
+    setQuantity(1);
+  };
+
+  const closeSheet = () => setSheet(null);
+
+  const handleConfirmTrade = () => {
+    if (info.phase !== 'playing' || !sheet || !session) return;
     const capacity = capacityOf(session.shipTier);
-    trade(mode, kind, sheetCommodity, info.prices[sheetCommodity], info.turn, requestedUnits, capacity);
+    const price =
+      sheet.kind === 'buy' ? info.prices[sheet.commodityId] : effectiveSellPrice(sheet.commodityId, info.prices);
+    if (price === undefined) return;
+    trade(mode, sheet.kind, sheet.commodityId, price, info.turn, quantity, capacity);
+    closeSheet();
   };
 
   const handleShare = async () => {
@@ -203,9 +263,10 @@ export default function TradePage() {
     <div className={styles.idle}>
       {mode === 'daily' && daily ? (
         <Card className={styles.idleSummary}>
+          <ShipIllustration tier={daily.shipTier} />
           <p>現在の資産 {formatYen(daily.balance)}</p>
           <p>
-            船 Lv.{daily.shipTier + 1}・積載 {capacityOf(daily.shipTier)}
+            {shipLabel(daily.shipTier)}(Lv.{daily.shipTier + 1})・積載 {capacityOf(daily.shipTier)}
           </p>
         </Card>
       ) : null}
@@ -227,11 +288,12 @@ export default function TradePage() {
 
   const resultSummary = (
     <div className={styles.result}>
+      <ShipIllustration tier={session?.shipTier ?? 0} />
       <p className={styles.resultBalance} data-testid="trade-result-balance">
         {formatYen(session?.balance ?? 0)}
       </p>
       <p>
-        船 Lv.{(session?.shipTier ?? 0) + 1}・積載 {capacityOf(session?.shipTier ?? 0)}
+        {shipLabel(session?.shipTier ?? 0)}(Lv.{(session?.shipTier ?? 0) + 1})・積載 {capacityOf(session?.shipTier ?? 0)}
       </p>
       {mode === 'daily' ? (
         <p className={styles.resultHint}>今日の航海は終了。また明日、続きから出航できる。</p>
@@ -242,10 +304,29 @@ export default function TradePage() {
   );
 
   const nextTier = session ? SHIP_TIERS[session.shipTier + 1] : undefined;
-  const held = sheetCommodity && session ? (session.inventory[sheetCommodity] ?? 0) : 0;
-  const sheetPrice = info.phase === 'playing' && sheetCommodity ? info.prices[sheetCommodity] : 0;
   const currentEvent =
     RISK_EVENTS_ENABLED && info.phase === 'playing' && session ? portEventForTurn(session.daySeed, info.turn) : null;
+
+  // 取引シートに関する導出値
+  const sheetPrice =
+    info.phase === 'playing' && sheet
+      ? sheet.kind === 'buy'
+        ? info.prices[sheet.commodityId]
+        : effectiveSellPrice(sheet.commodityId, info.prices)
+      : undefined;
+  const sheetHeld = sheet && session ? (session.inventory[sheet.commodityId] ?? 0) : 0;
+  const sheetIsOffMarket = sheet?.kind === 'sell' && info.phase === 'playing' && info.prices[sheet.commodityId] === undefined;
+  const sheetMax = (() => {
+    if (!sheet || !session || info.phase !== 'playing' || sheetPrice === undefined) return 0;
+    if (sheet.kind === 'sell') return sheetHeld;
+    const capacity = capacityOf(session.shipTier);
+    const affordable = Math.floor(session.balance / sheetPrice);
+    const spaceLeft = Math.max(0, capacity - inventoryTotal(session.inventory));
+    return Math.max(0, Math.min(affordable, spaceLeft));
+  })();
+
+  const buyList = info.phase === 'playing' ? COMMODITIES.filter((c) => info.prices[c.id] !== undefined) : [];
+  const inventoryList = session ? COMMODITIES.filter((c) => (session.inventory[c.id] ?? 0) > 0) : [];
 
   return (
     <div className={styles.page}>
@@ -259,6 +340,7 @@ export default function TradePage() {
         onShare={handleShare}
         {...(shareStatus ? { shareStatus } : {})}
         resultSummary={resultSummary}
+        showModeTabs={info.phase !== 'playing'}
       >
         {info.phase === 'playing' && session ? (
           <div className={styles.playing}>
@@ -275,6 +357,10 @@ export default function TradePage() {
               </span>
             </div>
 
+            <Button variant="secondary" block onClick={handleSkipTurn} data-testid="trade-skip-turn">
+              待たずに次の港へ進む
+            </Button>
+
             <div className={styles.capacityRow}>
               <span className={styles.capacityLabel}>
                 在庫 {inventoryTotal(session.inventory)} / {capacityOf(session.shipTier)}
@@ -287,32 +373,86 @@ export default function TradePage() {
               </div>
             </div>
 
-            <ul className={styles.commodityList} data-testid="trade-commodity-list">
-              {COMMODITIES.map((c) => {
-                const price = info.prices[c.id];
-                const ratio = price / c.basePrice;
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      className={styles.commodityRow}
-                      onClick={() => openSheet(c.id)}
-                      data-testid={`trade-commodity-${c.id}`}
-                    >
-                      <span className={styles.commodityName}>
-                        {COMMODITY_EMOJI[c.id]} {c.name}
-                      </span>
-                      <span className={ratio >= 1 ? styles.priceUp : styles.priceDown}>{formatYen(price)}</span>
-                      <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className={styles.subTabs} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'buy'}
+                className={styles.subTab}
+                onClick={() => setSubTab('buy')}
+                data-testid="trade-subtab-buy"
+              >
+                仕入れ
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'inventory'}
+                className={styles.subTab}
+                onClick={() => setSubTab('inventory')}
+                data-testid="trade-subtab-inventory"
+              >
+                在庫({inventoryTotal(session.inventory)})
+              </button>
+            </div>
+
+            {subTab === 'buy' ? (
+              <ul className={styles.commodityList} data-testid="trade-buy-list">
+                {buyList.map((c) => {
+                  const price = info.prices[c.id]!;
+                  const ratio = price / c.basePrice;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className={styles.commodityRow}
+                        onClick={() => openBuySheet(c.id)}
+                        data-testid={`trade-commodity-${c.id}`}
+                      >
+                        <span className={styles.commodityName}>
+                          {COMMODITY_EMOJI[c.id]} {c.name}
+                        </span>
+                        <span className={ratio >= 1 ? styles.priceUp : styles.priceDown}>{formatYen(price)}</span>
+                        <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : inventoryList.length === 0 ? (
+              <EmptyState icon="📦" title="まだ何も持っていない" hint="「仕入れ」タブで商品を買うとここに出る" />
+            ) : (
+              <ul className={styles.commodityList} data-testid="trade-inventory-list">
+                {inventoryList.map((c) => {
+                  const price = effectiveSellPrice(c.id, info.prices);
+                  const offMarket = info.prices[c.id] === undefined;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className={styles.commodityRow}
+                        onClick={() => openSellSheet(c.id)}
+                        data-testid={`trade-commodity-${c.id}`}
+                      >
+                        <span className={styles.commodityName}>
+                          {COMMODITY_EMOJI[c.id]} {c.name}
+                        </span>
+                        <span className={offMarket ? styles.priceDown : styles.priceUp}>
+                          {formatYen(price)}
+                          {offMarket ? <span className={styles.offMarketBadge}>投げ売り</span> : null}
+                        </span>
+                        <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             <Card className={styles.shipCard}>
+              <ShipIllustration tier={session.shipTier} />
               <p>
-                船 Lv.{session.shipTier + 1}・積載 {capacityOf(session.shipTier)}
+                {shipLabel(session.shipTier)}(Lv.{session.shipTier + 1})・積載 {capacityOf(session.shipTier)}
               </p>
               {nextTier ? (
                 <Button
@@ -329,9 +469,19 @@ export default function TradePage() {
             </Card>
 
             {mode === 'free' ? (
-              <Button variant="ghost" block onClick={handleEndFree} data-testid="trade-end-free">
-                ここで航海を終える(結果を見る)
-              </Button>
+              <div className={styles.freeActions}>
+                <Button variant="ghost" block onClick={handleEndFree} data-testid="trade-end-free">
+                  ここで航海を終える(結果を見る)
+                </Button>
+                <Button
+                  variant="danger"
+                  block
+                  onClick={() => setConfirmingAbandon(true)}
+                  data-testid="trade-abandon-free"
+                >
+                  中断する
+                </Button>
+              </div>
             ) : null}
 
             {(info.hint || currentEvent) && session.lastSeenTurn < info.turn ? (
@@ -346,9 +496,9 @@ export default function TradePage() {
                     <>
                       <p className={styles.newsTitle}>📰 港のニュース</p>
                       <p data-testid="trade-news-text">{newsText(info.hint)}</p>
-                      {correlationText(info.hint) ? (
+                      {correlationText(session.daySeed, info.turn, info.hint) ? (
                         <p className={styles.newsCaveat} data-testid="trade-news-correlation">
-                          {correlationText(info.hint)}
+                          {correlationText(session.daySeed, info.turn, info.hint)}
                         </p>
                       ) : null}
                       <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
@@ -361,48 +511,99 @@ export default function TradePage() {
               </div>
             ) : null}
 
-            {sheetCommodity ? (
-              <div className={styles.backdrop} onClick={() => setSheetCommodity(null)}>
+            {sheet ? (
+              <div className={styles.backdrop} onClick={closeSheet}>
                 <div
                   className={styles.sheet}
                   onClick={(e) => e.stopPropagation()}
                   role="dialog"
-                  aria-label={`${commodityName(sheetCommodity)}の取引`}
+                  aria-label={`${commodityName(sheet.commodityId)}の取引`}
                 >
                   <p className={styles.sheetTitle}>
-                    {COMMODITY_EMOJI[sheetCommodity]} {commodityName(sheetCommodity)}
+                    {COMMODITY_EMOJI[sheet.commodityId]} {commodityName(sheet.commodityId)}
                   </p>
-                  <p>現在価格 {formatYen(sheetPrice)}</p>
+                  {sheetIsOffMarket ? (
+                    <p className={styles.newsCaveat}>
+                      この港は取り扱っていない。基準価格の半額での投げ売りになる。
+                    </p>
+                  ) : null}
+                  <p>{sheet.kind === 'buy' ? '仕入れ値' : '売却額'} {formatYen(sheetPrice ?? commodityBasePrice(sheet.commodityId))}</p>
                   <p>
-                    保有 {held}個・残高 {formatYen(session.balance)}
+                    保有 {sheetHeld}個・残高 {formatYen(session.balance)}
                   </p>
-                  <NumberField
-                    value={quantity}
-                    min={1}
-                    onCommit={setQuantity}
-                    aria-label="数量"
-                    data-testid="trade-quantity"
-                  />
-                  <div className={styles.sheetActions}>
-                    <Button onClick={() => handleTrade('buy', quantity)} data-testid="trade-buy">
-                      {quantity}個買う
-                    </Button>
-                    <Button variant="secondary" onClick={() => handleTrade('buy', Number.MAX_SAFE_INTEGER)} data-testid="trade-buy-max">
-                      最大まで買う
-                    </Button>
-                    <Button variant="danger" onClick={() => handleTrade('sell', quantity)} data-testid="trade-sell">
-                      {quantity}個売る
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => handleTrade('sell', Number.MAX_SAFE_INTEGER)}
-                      data-testid="trade-sell-all"
-                    >
-                      全部売る
-                    </Button>
-                  </div>
-                  <Button variant="ghost" block onClick={() => setSheetCommodity(null)} data-testid="trade-sheet-close">
+
+                  {sheetMax < 1 ? (
+                    <p className={styles.newsCaveat}>
+                      {sheet.kind === 'buy' ? '残高か在庫の空きが足りず、今は買えない。' : '売れる分が無い。'}
+                    </p>
+                  ) : (
+                    <>
+                      <div className={styles.quantityControl}>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          disabled={quantity <= 1}
+                          aria-label="1個減らす"
+                          data-testid="trade-qty-minus"
+                        >
+                          −
+                        </Button>
+                        <input
+                          type="range"
+                          min={1}
+                          max={sheetMax}
+                          value={Math.min(quantity, sheetMax)}
+                          onChange={(e) => setQuantity(Number(e.target.value))}
+                          className={styles.quantitySlider}
+                          aria-label="数量"
+                          data-testid="trade-qty-slider"
+                        />
+                        <Button
+                          variant="secondary"
+                          onClick={() => setQuantity((q) => Math.min(sheetMax, q + 1))}
+                          disabled={quantity >= sheetMax}
+                          aria-label="1個増やす"
+                          data-testid="trade-qty-plus"
+                        >
+                          +
+                        </Button>
+                      </div>
+                      <p className={styles.quantityValue} data-testid="trade-qty-value">
+                        {Math.min(quantity, sheetMax)}個 / 最大{sheetMax}個
+                      </p>
+                      <Button
+                        variant={sheet.kind === 'buy' ? 'primary' : 'danger'}
+                        block
+                        onClick={handleConfirmTrade}
+                        data-testid="trade-confirm"
+                      >
+                        {Math.min(quantity, sheetMax)}個{sheet.kind === 'buy' ? '買う' : '売る'}
+                      </Button>
+                    </>
+                  )}
+
+                  <Button variant="ghost" block onClick={closeSheet} data-testid="trade-sheet-close">
                     閉じる
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {confirmingAbandon ? (
+              <div className={styles.backdrop} onClick={() => setConfirmingAbandon(false)}>
+                <div
+                  className={styles.sheet}
+                  onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-label="フリープレイを中断"
+                >
+                  <p className={styles.sheetTitle}>フリープレイを中断する?</p>
+                  <p>中断すると、フリープレイのデータは最初からになる。この操作は取り消せない。</p>
+                  <Button variant="danger" block onClick={handleAbandonFree} data-testid="trade-abandon-confirm">
+                    中断する
+                  </Button>
+                  <Button variant="ghost" block onClick={() => setConfirmingAbandon(false)} data-testid="trade-abandon-cancel">
+                    キャンセル
                   </Button>
                 </div>
               </div>

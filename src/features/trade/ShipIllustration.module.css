@@ -1,0 +1,14 @@
+.stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 112px;
+  padding: var(--sp-2) 0;
+}
+
+.image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
