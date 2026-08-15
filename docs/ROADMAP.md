@@ -918,6 +918,28 @@
     (`resolveArrivals`の冪等性・複数ターン一括解決の正しさ)
   - [x] 既存の `e2e/trade.spec.ts` が引き続き通ることを確認(新規E2Eは追加せず、
     決定的な検証はユニットテスト側に寄せた)
+- [x] **T-842 貿易ゲーム: フリープレイをターン数無制限にする(ユーザー提案、2026-08-16)** `trade`
+
+  - > ユーザーから「フリープレイをこっちでのテストも兼ねて無制限ターンあそべる
+    > ようにしてほしい」との要望。デイリー(1日15ターン・実時間15分の実時間クロック)は
+    > そのまま維持し、**フリープレイだけ**上限を外した。
+    >
+
+  - [x] `turnAtUnlimited(now, startedAt)` を追加(`TURNS_PER_DAY` で打ち切らない)。
+    `newsHintForTurn`/`pricesAtTurn` に `turnLimit: number | null` を追加し、
+    フリープレイは `null` を渡して上限を超えたターンでもニュース・価格の
+    生成が途切れないようにした(デイリーは既定値のままで挙動を変えていない)
+  - [x] 自動では終わらないため、`Session` に `endedAt: number | null` を追加し、
+    プレイヤーが「ここで航海を終える」ボタン(`endSession`)を押した時点で
+    結果画面に切り替わるようにした。デイリーは実時間クロック(`isDayFinished`)の
+    ままで、`endedAt` は使わない
+  - [x] ユニットテスト: `tradeEngine.test.ts`(`turnAtUnlimited`が上限を超えても
+    進み続けること、`turnLimit: null`での決定性)、`tradeStore.test.ts`
+    (`endSession`の冪等性、`retryFree`で`endedAt`がnullに戻ること)
+  - [x] E2E: `e2e/trade.spec.ts` に、仮想クロックでデイリーの上限(15ターン)ぶんを
+    大きく超えてもフリープレイの港番号が伸び続け、「航海を終える」で結果画面に
+    切り替わることを確認するテストを追加
+  - [x] `docs/FEATURES.md` の `trade` 節を更新
 
 ---
 

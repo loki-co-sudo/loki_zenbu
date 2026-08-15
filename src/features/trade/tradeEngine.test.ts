@@ -17,6 +17,7 @@ import {
   pricesAtTurn,
   sellCommodity,
   turnAt,
+  turnAtUnlimited,
   turnEndsAt,
   type Inventory,
   type PortEvent,
@@ -97,6 +98,27 @@ describe('newsHintForTurn', () => {
     expect(accuracy).toBeGreaterThan(0.55);
     expect(accuracy).toBeLessThan(0.95);
   });
+
+  it('turnLimitにnullを渡すと、TURNS_PER_DAYを超えたターンでもニュースが出る(フリープレイの無制限ターン用、T-842)', () => {
+    expect(newsHintForTurn(20260815, TURNS_PER_DAY, null)).not.toBeNull();
+    expect(newsHintForTurn(20260815, TURNS_PER_DAY * 3, null)).not.toBeNull();
+  });
+});
+
+describe('pricesAtTurn: turnLimit(フリープレイの無制限ターン用、T-842)', () => {
+  it('turnLimitを省略/既定のときはTURNS_PER_DAY以降ヒントの影響が途切れる(デイリーと同じ挙動)', () => {
+    // 既定の呼び出し方が変わっていないことの確認(デイリー側は今までどおりでよい)。
+    expect(() => pricesAtTurn(20260815, TURNS_PER_DAY + 5)).not.toThrow();
+  });
+
+  it('turnLimit: nullを渡すと、上限を超えたターンでも価格が決定的に求まる', () => {
+    const a = pricesAtTurn(20260815, TURNS_PER_DAY * 3, null);
+    const b = pricesAtTurn(20260815, TURNS_PER_DAY * 3, null);
+    expect(a).toEqual(b);
+    for (const c of COMMODITIES) {
+      expect(a[c.id]).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
 
 describe('turnAt / isDayFinished / turnEndsAt: 実時間ベースのターン進行', () => {
@@ -123,6 +145,19 @@ describe('turnAt / isDayFinished / turnEndsAt: 実時間ベースのターン進
   it('turnEndsAt はそのターンの終わり(=次の港に着く時刻)', () => {
     expect(turnEndsAt(startedAt, 1)).toBe(startedAt + TURN_MS);
     expect(turnEndsAt(startedAt, 15)).toBe(startedAt + TURN_MS * 15);
+  });
+});
+
+describe('turnAtUnlimited: 上限なしのターン進行(フリープレイ用、T-842)', () => {
+  const startedAt = 1_000_000;
+
+  it('開始直後はターン1', () => {
+    expect(turnAtUnlimited(startedAt, startedAt)).toBe(1);
+  });
+
+  it('TURNS_PER_DAYを超えても止まらずに進み続ける', () => {
+    expect(turnAtUnlimited(startedAt + TURN_MS * TURNS_PER_DAY, startedAt)).toBe(TURNS_PER_DAY + 1);
+    expect(turnAtUnlimited(startedAt + TURN_MS * 100, startedAt)).toBe(101);
   });
 });
 

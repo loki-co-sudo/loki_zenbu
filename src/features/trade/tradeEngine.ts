@@ -85,10 +85,12 @@ export function correlationPartnerOf(id: CommodityId): { partner: CommodityId; s
 /**
  * turn(1始まり)の港に着いた瞬間に見るニュース。「次の港」(turn+1)の相場予想。
  * 精度は100%ではなく、値幅は示唆しない(呼び出し側は方向だけを見せる)。
- * 最終ターン(次の港が無い)には出ない。
+ * `turnLimit`(既定 `TURNS_PER_DAY`)に達した最終ターン(次の港が無い)には出ない。
+ * デイリーは1日の上限があるのでこの既定のまま使う。フリープレイ(ターン数無制限、
+ * T-842)は `turnLimit: null` を渡し、上限による打ち切りを無くす。
  */
-export function newsHintForTurn(daySeed: number, turn: number): NewsHint | null {
-  if (turn < 1 || turn >= TURNS_PER_DAY) return null;
+export function newsHintForTurn(daySeed: number, turn: number, turnLimit: number | null = TURNS_PER_DAY): NewsHint | null {
+  if (turn < 1 || (turnLimit !== null && turn >= turnLimit)) return null;
   const rng = createRng(subSeed(daySeed, turn, 0, 900));
   const commodityIndex = Math.floor(rng() * COMMODITIES.length);
   const direction: 1 | -1 = rng() < 0.5 ? 1 : -1;
@@ -136,9 +138,11 @@ export type PortPrices = Record<CommodityId, number>;
  * turn(1始まり)の港での各商品の価格。1つ前のターン(turn-1)で見たニュースがあれば、
  * その商品・方向に70%の確率で沿う(=当たることもハズれることもある)。
  * turn=1(その日最初の港)にはまだ誰も見ていないので予言の影響を受けない。
+ * `turnLimit` は `newsHintForTurn` にそのまま渡す(フリープレイでは`null`にして、
+ * 上限を超えたターンでもニュースの影響が途切れないようにする)。
  */
-export function pricesAtTurn(daySeed: number, turn: number): PortPrices {
-  const hint = turn > 1 ? newsHintForTurn(daySeed, turn - 1) : null;
+export function pricesAtTurn(daySeed: number, turn: number, turnLimit: number | null = TURNS_PER_DAY): PortPrices {
+  const hint = turn > 1 ? newsHintForTurn(daySeed, turn - 1, turnLimit) : null;
   const prices = {} as Record<CommodityId, number>;
   COMMODITIES.forEach((c, i) => {
     prices[c.id] = Math.max(1, Math.round(c.basePrice * priceMultiplier(daySeed, turn, i, hint)));
@@ -146,10 +150,19 @@ export function pricesAtTurn(daySeed: number, turn: number): PortPrices {
   return prices;
 }
 
-/** 実時間の経過から今何ターン目の港にいるかを求める(1〜TURNS_PER_DAY)。 */
+/** 実時間の経過から今何ターン目の港にいるかを求める(1〜TURNS_PER_DAY、上限あり)。 */
 export function turnAt(now: number, startedAt: number): number {
   const elapsed = Math.max(0, now - startedAt);
   return Math.min(TURNS_PER_DAY, Math.floor(elapsed / TURN_MS) + 1);
+}
+
+/**
+ * 実時間の経過から今何ターン目かを、上限なしで求める(フリープレイ用、T-842)。
+ * ユーザーから「フリープレイはテストも兼ねて無制限ターンにしたい」との要望。
+ */
+export function turnAtUnlimited(now: number, startedAt: number): number {
+  const elapsed = Math.max(0, now - startedAt);
+  return Math.floor(elapsed / TURN_MS) + 1;
 }
 
 /** その日の15ターン(実時間15分)を消化しきったか。 */

@@ -48,6 +48,13 @@ export type Session = {
    * 効果はモーダルを閉じるかどうかに関わらず到着した瞬間に反映したいため。
    */
   lastResolvedTurn: number;
+  /**
+   * プレイヤーが自分の意思でこのセッションを終えた実時刻。まだ終えていなければ null。
+   * デイリーは実時間クロック(`isDayFinished`)で自動的に終わるので使わない。
+   * フリープレイはターン数無制限(T-842)にしたため、終わりが時間からは
+   * 導出できず、プレイヤーが「航海を終える」を押した事実そのものを保持する必要がある。
+   */
+  endedAt: number | null;
 };
 
 function freshSession(daySeed: number, dateKey?: string): Session {
@@ -61,6 +68,7 @@ function freshSession(daySeed: number, dateKey?: string): Session {
     history: [],
     lastSeenTurn: 0,
     lastResolvedTurn: 0,
+    endedAt: null,
   };
 }
 
@@ -76,6 +84,7 @@ function carryOverSession(previous: Session | null, dateKey: string, daySeed: nu
     history: previous.history,
     lastSeenTurn: 0,
     lastResolvedTurn: 0,
+    endedAt: null,
   };
 }
 
@@ -99,6 +108,11 @@ export type TradeState = {
    * 取りこぼさず反映する(筋トレタイマーの複数フェーズ追いつきと同じ考え方)。
    */
   resolveArrivals: (mode: Mode, uptoTurn: number) => void;
+  /**
+   * セッションを今すぐ終える(結果画面に切り替える)。フリープレイはターン数
+   * 無制限のため、これがプレイヤーにとって唯一の「終わらせる」手段になる(T-842)。
+   */
+  endSession: (mode: Mode) => void;
 };
 
 function sessionKey(mode: Mode): 'daily' | 'free' {
@@ -173,6 +187,13 @@ export const useTrade = create<TradeState>()(
 
         const next: Session = { ...session, balance, inventory, lastResolvedTurn: uptoTurn };
         set({ [key]: next } as Pick<TradeState, 'daily' | 'free'>);
+      },
+
+      endSession: (mode) => {
+        const key = sessionKey(mode);
+        const session = get()[key];
+        if (!session || session.endedAt !== null) return;
+        set({ [key]: { ...session, endedAt: Date.now() } } as Pick<TradeState, 'daily' | 'free'>);
       },
     }),
     {

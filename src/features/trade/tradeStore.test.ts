@@ -183,3 +183,40 @@ describe('useTrade: 到着イベントの解決(嵐・海賊)', () => {
     expect(useTrade.getState().free).toBeNull();
   });
 });
+
+describe('useTrade: endSession(フリープレイの無制限ターンを自分の意思で終える、T-842)', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+  });
+
+  it('新しいセッションはendedAtがnull(まだ終えていない)', () => {
+    useTrade.getState().ensureFree(1);
+    expect(useTrade.getState().free?.endedAt).toBeNull();
+  });
+
+  it('endSessionを呼ぶとendedAtが設定される', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().endSession('free');
+    expect(useTrade.getState().free?.endedAt).not.toBeNull();
+  });
+
+  it('すでに終えたセッションに再度endSessionを呼んでも変わらない(冪等)', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().endSession('free');
+    const before = useTrade.getState().free;
+    useTrade.getState().endSession('free');
+    expect(useTrade.getState().free).toBe(before);
+  });
+
+  it('retryFreeで新しいセッションを始めるとendedAtはnullに戻る', () => {
+    useTrade.getState().ensureFree(1);
+    useTrade.getState().endSession('free');
+    useTrade.getState().retryFree(2);
+    expect(useTrade.getState().free?.endedAt).toBeNull();
+  });
+
+  it('セッションが無いモードへのendSessionは何もしない(落ちない)', () => {
+    expect(() => useTrade.getState().endSession('daily')).not.toThrow();
+    expect(useTrade.getState().daily).toBeNull();
+  });
+});

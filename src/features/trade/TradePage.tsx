@@ -20,6 +20,7 @@ import {
   portEventForTurn,
   pricesAtTurn,
   turnAt,
+  turnAtUnlimited,
   turnEndsAt,
   type CommodityId,
   type NewsHint,
@@ -91,15 +92,23 @@ type PlayingInfo = {
 type OtherInfo = { phase: 'idle' | 'result' };
 type SessionInfo = PlayingInfo | OtherInfo;
 
-function infoOf(session: Session | null, isCurrent: boolean, now: number): SessionInfo {
+/**
+ * デイリーは1日15ターン(実時間15分)で自動終了する。フリープレイは
+ * ターン数無制限(T-842、ユーザー要望「テストも兼ねて無制限であそべるように」)
+ * で、`endedAt`(プレイヤーが「航海を終える」を押した時刻)でだけ終わる。
+ */
+function infoOf(session: Session | null, isCurrent: boolean, now: number, mode: GameMode): SessionInfo {
   if (!session || !isCurrent) return { phase: 'idle' };
-  if (isDayFinished(now, session.startedAt)) return { phase: 'result' };
-  const turn = turnAt(now, session.startedAt);
+  if (session.endedAt !== null) return { phase: 'result' };
+  if (mode === 'daily' && isDayFinished(now, session.startedAt)) return { phase: 'result' };
+
+  const turnLimit = mode === 'daily' ? TURNS_PER_DAY : null;
+  const turn = mode === 'daily' ? turnAt(now, session.startedAt) : turnAtUnlimited(now, session.startedAt);
   return {
     phase: 'playing',
     turn,
-    prices: pricesAtTurn(session.daySeed, turn),
-    hint: newsHintForTurn(session.daySeed, turn),
+    prices: pricesAtTurn(session.daySeed, turn, turnLimit),
+    hint: newsHintForTurn(session.daySeed, turn, turnLimit),
     msLeft: turnEndsAt(session.startedAt, turn) - now,
   };
 }
@@ -110,8 +119,18 @@ export default function TradePage() {
   const [quantity, setQuantity] = useState(1);
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
 
-  const { daily, free, ensureDaily, ensureFree, retryFree, trade, upgradeShip, markNewsSeen, resolveArrivals } =
-    useTrade();
+  const {
+    daily,
+    free,
+    ensureDaily,
+    ensureFree,
+    retryFree,
+    trade,
+    upgradeShip,
+    markNewsSeen,
+    resolveArrivals,
+    endSession,
+  } = useTrade();
   const hydrated = useHydrated(useTrade);
 
   const todayKey = dailyDateKey();
@@ -120,7 +139,7 @@ export default function TradePage() {
   const session = mode === 'daily' ? daily : free;
   const isCurrent = mode === 'daily' ? session !== null && session.dateKey === todayKey : session !== null;
   const now = useTicker(1000, session !== null);
-  const info = infoOf(session, isCurrent, now);
+  const info = infoOf(session, isCurrent, now, mode);
   const currentTurn = info.phase === 'playing' ? info.turn : null;
 
   // 到着イベント(嵐・海賊)を、そのターンに着いた瞬間に(モーダルを開くかどうかに
@@ -150,6 +169,10 @@ export default function TradePage() {
   const handleRetryFree = () => {
     retryFree(Date.now());
     setShareStatus(undefined);
+  };
+
+  const handleEndFree = () => {
+    endSession('free');
   };
 
   const openSheet = (commodityId: CommodityId) => {
@@ -188,7 +211,7 @@ export default function TradePage() {
       <p className={styles.idleHint}>
         {mode === 'daily'
           ? '港を巡りながら安く仕入れて高く売り、資産を積み上げよう。1日15ターン(実時間およそ15分)。積み上げた資産と船は明日以降も持ち越される。'
-          : 'フリープレイは毎回ゼロから始まるサンドボックス。デイリーの資産には一切影響しない。'}
+          : 'フリープレイは毎回ゼロから始まるサンドボックス。デイリーの資産には一切影響しない。ターン数の上限は無く、好きなだけ航海を続けられる。終えたいときは「航海を終える」で結果を出せる。'}
       </p>
       <Button
         variant="primary"
@@ -209,7 +232,11 @@ export default function TradePage() {
       <p>
         船 Lv.{(session?.shipTier ?? 0) + 1}・積載 {capacityOf(session?.shipTier ?? 0)}
       </p>
-      {mode === 'daily' ? <p className={styles.resultHint}>今日の航海は終了。また明日、続きから出航できる。</p> : null}
+      {mode === 'daily' ? (
+        <p className={styles.resultHint}>今日の航海は終了。また明日、続きから出航できる。</p>
+      ) : (
+        <p className={styles.resultHint}>ここで航海を終えた。「もう一度」で最初からやり直せる。</p>
+      )}
     </div>
   );
 
@@ -235,7 +262,8 @@ export default function TradePage() {
           <div className={styles.playing}>
             <div className={styles.hud}>
               <span className={styles.hudItem} data-testid="trade-turn">
-                港 {info.turn}/{TURNS_PER_DAY}
+                港 {info.turn}
+                {mode === 'daily' ? `/${TURNS_PER_DAY}` : ''}
               </span>
               <span className={styles.hudItem} data-testid="trade-countdown">
                 次の港まで {formatCountdown(info.msLeft)}
@@ -297,6 +325,12 @@ export default function TradePage() {
                 <p className={styles.maxed}>最大の船に到達済み</p>
               )}
             </Card>
+
+            {mode === 'free' ? (
+              <Button variant="ghost" block onClick={handleEndFree} data-testid="trade-end-free">
+                ここで航海を終える(結果を見る)
+              </Button>
+            ) : null}
 
             {(info.hint || currentEvent) && session.lastSeenTurn < info.turn ? (
               <div className={styles.backdrop} onClick={() => markNewsSeen(mode, info.turn)}>
