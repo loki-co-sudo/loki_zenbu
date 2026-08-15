@@ -1,0 +1,333 @@
+import { useState } from 'react';
+import { dailyDateKey, dailySeed } from '@/shared/game/dailySeed';
+import { GameShell, type GameMode } from '@/shared/game/GameShell';
+import { buildShareText, shareResult } from '@/shared/game/share';
+import { useHydrated } from '@/shared/storage/persist';
+import { useTicker } from '@/shared/time/useTicker';
+import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { HydrationPending } from '@/shared/ui/HydrationPending';
+import { NumberField } from '@/shared/ui/NumberField';
+import {
+  COMMODITIES,
+  SHIP_TIERS,
+  TURNS_PER_DAY,
+  capacityOf,
+  inventoryTotal,
+  isDayFinished,
+  newsHintForTurn,
+  pricesAtTurn,
+  turnAt,
+  turnEndsAt,
+  type CommodityId,
+  type NewsHint,
+  type PortPrices,
+} from './tradeEngine';
+import { useTrade, type Session } from './tradeStore';
+import styles from './TradePage.module.css';
+
+const COMMODITY_EMOJI: Record<CommodityId, string> = {
+  wheat: '🌾',
+  spice: '🌶️',
+  silk: '🧵',
+  'rare-metal': '⛏️',
+  gem: '💎',
+};
+
+function commodityName(id: CommodityId): string {
+  return COMMODITIES.find((c) => c.id === id)?.name ?? id;
+}
+
+function formatYen(n: number): string {
+  return `¥${Math.round(n).toLocaleString('ja-JP')}`;
+}
+
+function formatCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function formatDateLabel(d: Date): string {
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function newsText(hint: NewsHint): string {
+  const name = commodityName(hint.commodityId);
+  return hint.direction > 0
+    ? `${name}の値上がりを予感させる噂が、次の港から届いている…`
+    : `${name}の値下がりを警戒する声が、次の港から届いている…`;
+}
+
+type PlayingInfo = {
+  phase: 'playing';
+  turn: number;
+  prices: PortPrices;
+  hint: NewsHint | null;
+  msLeft: number;
+};
+type OtherInfo = { phase: 'idle' | 'result' };
+type SessionInfo = PlayingInfo | OtherInfo;
+
+function infoOf(session: Session | null, isCurrent: boolean, now: number): SessionInfo {
+  if (!session || !isCurrent) return { phase: 'idle' };
+  if (isDayFinished(now, session.startedAt)) return { phase: 'result' };
+  const turn = turnAt(now, session.startedAt);
+  return {
+    phase: 'playing',
+    turn,
+    prices: pricesAtTurn(session.daySeed, turn),
+    hint: newsHintForTurn(session.daySeed, turn),
+    msLeft: turnEndsAt(session.startedAt, turn) - now,
+  };
+}
+
+export default function TradePage() {
+  const [mode, setMode] = useState<GameMode>('daily');
+  const [sheetCommodity, setSheetCommodity] = useState<CommodityId | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
+
+  const { daily, free, ensureDaily, ensureFree, retryFree, trade, upgradeShip, markNewsSeen } = useTrade();
+  const hydrated = useHydrated(useTrade);
+
+  const todayKey = dailyDateKey();
+  const todaySeed = dailySeed();
+
+  const session = mode === 'daily' ? daily : free;
+  const isCurrent = mode === 'daily' ? session !== null && session.dateKey === todayKey : session !== null;
+  const now = useTicker(1000, session !== null);
+  const info = infoOf(session, isCurrent, now);
+
+  if (!hydrated) return <HydrationPending />;
+
+  const handleModeChange = (m: GameMode) => {
+    setMode(m);
+    setSheetCommodity(null);
+    setQuantity(1);
+    setShareStatus(undefined);
+  };
+
+  const handleStart = () => {
+    if (mode === 'daily') ensureDaily(todayKey, todaySeed);
+    else ensureFree(Date.now());
+  };
+
+  const handleRetryFree = () => {
+    retryFree(Date.now());
+    setShareStatus(undefined);
+  };
+
+  const openSheet = (commodityId: CommodityId) => {
+    setSheetCommodity(commodityId);
+    setQuantity(1);
+  };
+
+  const handleTrade = (kind: 'buy' | 'sell', requestedUnits: number) => {
+    if (info.phase !== 'playing' || !sheetCommodity || !session) return;
+    const capacity = capacityOf(session.shipTier);
+    trade(mode, kind, sheetCommodity, info.prices[sheetCommodity], info.turn, requestedUnits, capacity);
+  };
+
+  const handleShare = async () => {
+    if (!session) return;
+    const text = buildShareText({
+      gameLabel: '⛵貿易ゲーム',
+      dateLabel: formatDateLabel(new Date()),
+      statsLine: `資産 ${formatYen(session.balance)}  船 Lv.${session.shipTier + 1}`,
+      isDaily: mode === 'daily',
+    });
+    const result = await shareResult(text);
+    setShareStatus(result);
+  };
+
+  const idleContent = (
+    <div className={styles.idle}>
+      {mode === 'daily' && daily ? (
+        <Card className={styles.idleSummary}>
+          <p>現在の資産 {formatYen(daily.balance)}</p>
+          <p>
+            船 Lv.{daily.shipTier + 1}・積載 {capacityOf(daily.shipTier)}
+          </p>
+        </Card>
+      ) : null}
+      <p className={styles.idleHint}>
+        {mode === 'daily'
+          ? '港を巡りながら安く仕入れて高く売り、資産を積み上げよう。1日15ターン(実時間およそ15分)。積み上げた資産と船は明日以降も持ち越される。'
+          : 'フリープレイは毎回ゼロから始まるサンドボックス。デイリーの資産には一切影響しない。'}
+      </p>
+      <Button
+        variant="primary"
+        block
+        onClick={handleStart}
+        data-testid={mode === 'daily' ? 'trade-start-daily' : 'trade-start-free'}
+      >
+        {mode === 'daily' ? '今日の航海をはじめる' : 'フリープレイをはじめる'}
+      </Button>
+    </div>
+  );
+
+  const resultSummary = (
+    <div className={styles.result}>
+      <p className={styles.resultBalance} data-testid="trade-result-balance">
+        {formatYen(session?.balance ?? 0)}
+      </p>
+      <p>
+        船 Lv.{(session?.shipTier ?? 0) + 1}・積載 {capacityOf(session?.shipTier ?? 0)}
+      </p>
+      {mode === 'daily' ? <p className={styles.resultHint}>今日の航海は終了。また明日、続きから出航できる。</p> : null}
+    </div>
+  );
+
+  const nextTier = session ? SHIP_TIERS[session.shipTier + 1] : undefined;
+  const held = sheetCommodity && session ? (session.inventory[sheetCommodity] ?? 0) : 0;
+  const sheetPrice = info.phase === 'playing' && sheetCommodity ? info.prices[sheetCommodity] : 0;
+
+  return (
+    <div className={styles.page}>
+      <GameShell
+        mode={mode}
+        onModeChange={handleModeChange}
+        phase={info.phase}
+        idleContent={idleContent}
+        canRetry={mode === 'free'}
+        onRetry={handleRetryFree}
+        onShare={handleShare}
+        {...(shareStatus ? { shareStatus } : {})}
+        resultSummary={resultSummary}
+      >
+        {info.phase === 'playing' && session ? (
+          <div className={styles.playing}>
+            <div className={styles.hud}>
+              <span className={styles.hudItem} data-testid="trade-turn">
+                港 {info.turn}/{TURNS_PER_DAY}
+              </span>
+              <span className={styles.hudItem} data-testid="trade-countdown">
+                次の港まで {formatCountdown(info.msLeft)}
+              </span>
+              <span className={styles.hudItem} data-testid="trade-balance">
+                {formatYen(session.balance)}
+              </span>
+            </div>
+
+            <div className={styles.capacityRow}>
+              <span className={styles.capacityLabel}>
+                在庫 {inventoryTotal(session.inventory)} / {capacityOf(session.shipTier)}
+              </span>
+              <div className={styles.capacityBar}>
+                <div
+                  className={styles.capacityFill}
+                  style={{ width: `${(inventoryTotal(session.inventory) / capacityOf(session.shipTier)) * 100}%` }}
+                />
+              </div>
+            </div>
+
+            <ul className={styles.commodityList} data-testid="trade-commodity-list">
+              {COMMODITIES.map((c) => {
+                const price = info.prices[c.id];
+                const ratio = price / c.basePrice;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      className={styles.commodityRow}
+                      onClick={() => openSheet(c.id)}
+                      data-testid={`trade-commodity-${c.id}`}
+                    >
+                      <span className={styles.commodityName}>
+                        {COMMODITY_EMOJI[c.id]} {c.name}
+                      </span>
+                      <span className={ratio >= 1 ? styles.priceUp : styles.priceDown}>{formatYen(price)}</span>
+                      <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <Card className={styles.shipCard}>
+              <p>
+                船 Lv.{session.shipTier + 1}・積載 {capacityOf(session.shipTier)}
+              </p>
+              {nextTier ? (
+                <Button
+                  block
+                  disabled={session.balance < nextTier.upgradeCost}
+                  onClick={() => upgradeShip(mode)}
+                  data-testid="trade-upgrade-ship"
+                >
+                  次の船へ(費用 {formatYen(nextTier.upgradeCost)}・積載 {nextTier.capacity})
+                </Button>
+              ) : (
+                <p className={styles.maxed}>最大の船に到達済み</p>
+              )}
+            </Card>
+
+            {info.hint && session.lastSeenTurn < info.turn ? (
+              <div className={styles.backdrop} onClick={() => markNewsSeen(mode, info.turn)}>
+                <div className={styles.newsSheet} role="dialog" aria-label="今日のニュース">
+                  <p className={styles.newsTitle}>📰 港のニュース</p>
+                  <p data-testid="trade-news-text">{newsText(info.hint)}</p>
+                  <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
+                  <Button block onClick={() => markNewsSeen(mode, info.turn)} data-testid="trade-news-dismiss">
+                    了解
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {sheetCommodity ? (
+              <div className={styles.backdrop} onClick={() => setSheetCommodity(null)}>
+                <div
+                  className={styles.sheet}
+                  onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-label={`${commodityName(sheetCommodity)}の取引`}
+                >
+                  <p className={styles.sheetTitle}>
+                    {COMMODITY_EMOJI[sheetCommodity]} {commodityName(sheetCommodity)}
+                  </p>
+                  <p>現在価格 {formatYen(sheetPrice)}</p>
+                  <p>
+                    保有 {held}個・残高 {formatYen(session.balance)}
+                  </p>
+                  <NumberField
+                    value={quantity}
+                    min={1}
+                    onCommit={setQuantity}
+                    aria-label="数量"
+                    data-testid="trade-quantity"
+                  />
+                  <div className={styles.sheetActions}>
+                    <Button onClick={() => handleTrade('buy', quantity)} data-testid="trade-buy">
+                      {quantity}個買う
+                    </Button>
+                    <Button variant="secondary" onClick={() => handleTrade('buy', Number.MAX_SAFE_INTEGER)} data-testid="trade-buy-max">
+                      最大まで買う
+                    </Button>
+                    <Button variant="danger" onClick={() => handleTrade('sell', quantity)} data-testid="trade-sell">
+                      {quantity}個売る
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleTrade('sell', Number.MAX_SAFE_INTEGER)}
+                      data-testid="trade-sell-all"
+                    >
+                      全部売る
+                    </Button>
+                  </div>
+                  <Button variant="ghost" block onClick={() => setSheetCommodity(null)} data-testid="trade-sheet-close">
+                    閉じる
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div />
+        )}
+      </GameShell>
+    </div>
+  );
+}

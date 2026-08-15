@@ -1,0 +1,134 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { STARTING_BALANCE } from './tradeEngine';
+import { useTrade } from './tradeStore';
+
+describe('useTrade: デイリーとフリーの分離', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+  });
+
+  it('ensureDailyは同じ日付なら作り直さない(取引状態が保たれる)', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+    const first = useTrade.getState().daily;
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
+    const afterTrade = useTrade.getState().daily;
+
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+    expect(useTrade.getState().daily).toBe(afterTrade);
+    expect(useTrade.getState().daily).not.toBe(first);
+  });
+
+  it('日付が変わるとstartedAt/lastSeenTurnは作り直すが、残高・在庫・船は持ち越す', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
+    useTrade.getState().upgradeShip('daily'); // 残高不足なら何も起きないが呼んでおく
+    const before = useTrade.getState().daily!;
+
+    useTrade.getState().ensureDaily('2026-08-16', 20260816);
+    const after = useTrade.getState().daily!;
+
+    expect(after.dateKey).toBe('2026-08-16');
+    expect(after.balance).toBe(before.balance);
+    expect(after.inventory).toEqual(before.inventory);
+    expect(after.shipTier).toBe(before.shipTier);
+    expect(after.history).toEqual(before.history);
+    expect(after.lastSeenTurn).toBe(0);
+  });
+
+  it('デイリーとフリーは完全に別の財布(取引しても互いに影響しない)', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+    useTrade.getState().ensureFree(999);
+    useTrade.getState().trade('free', 'buy', 'gem', 5000, 1, 1, 100);
+
+    expect(useTrade.getState().daily).not.toBe(useTrade.getState().free);
+    expect(useTrade.getState().daily?.balance).toBe(STARTING_BALANCE);
+    expect(useTrade.getState().free?.balance).toBe(STARTING_BALANCE - 5000);
+  });
+
+  it('retryFreeはフリーの財布だけをリセットし、デイリーには影響しない', () => {
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+    useTrade.getState().ensureFree(999);
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 3, 100);
+    useTrade.getState().trade('free', 'buy', 'wheat', 100, 1, 3, 100);
+    const dailyBefore = useTrade.getState().daily;
+
+    useTrade.getState().retryFree(888);
+
+    expect(useTrade.getState().free?.balance).toBe(STARTING_BALANCE);
+    expect(useTrade.getState().free?.history).toEqual([]);
+    expect(useTrade.getState().daily).toBe(dailyBefore);
+  });
+});
+
+describe('useTrade: 取引の記録', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+  });
+
+  it('買うと残高が減り在庫が増え、履歴に1件残る', () => {
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
+    const s = useTrade.getState().daily!;
+    expect(s.balance).toBe(STARTING_BALANCE - 500);
+    expect(s.inventory.wheat).toBe(5);
+    expect(s.history).toHaveLength(1);
+    expect(s.history[0]).toMatchObject({ kind: 'buy', commodityId: 'wheat', units: 5, price: 100, turn: 1 });
+  });
+
+  it('売ると残高が増え在庫が減る', () => {
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
+    useTrade.getState().trade('daily', 'sell', 'wheat', 200, 2, 5, 100);
+    const s = useTrade.getState().daily!;
+    expect(s.inventory.wheat).toBe(0);
+    expect(s.history).toHaveLength(2);
+  });
+
+  it('0個確定の取引(残高不足・容量不足・手持ちなし)は履歴に残らない', () => {
+    useTrade.getState().trade('daily', 'sell', 'wheat', 100, 1, 5, 100); // 何も持っていない
+    expect(useTrade.getState().daily?.history).toHaveLength(0);
+  });
+
+  it('セッションが無いモードへの取引は何もしない(落ちない)', () => {
+    expect(() => useTrade.getState().trade('free', 'buy', 'wheat', 100, 1, 5, 100)).not.toThrow();
+    expect(useTrade.getState().free).toBeNull();
+  });
+});
+
+describe('useTrade: 船のアップグレード', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+  });
+
+  it('残高が足りればアップグレードでき、残高が減る', () => {
+    useTrade.setState({ daily: { ...useTrade.getState().daily!, balance: 1_000_000 } });
+    useTrade.getState().upgradeShip('daily');
+    expect(useTrade.getState().daily?.shipTier).toBe(1);
+    expect(useTrade.getState().daily?.balance).toBeLessThan(1_000_000);
+  });
+
+  it('残高が足りなければ何も変わらない', () => {
+    const before = useTrade.getState().daily;
+    useTrade.getState().upgradeShip('daily');
+    expect(useTrade.getState().daily).toBe(before);
+  });
+});
+
+describe('useTrade: ニュースの既読管理', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+    useTrade.getState().ensureDaily('2026-08-15', 20260815);
+  });
+
+  it('markNewsSeenで既読ターンが進む', () => {
+    useTrade.getState().markNewsSeen('daily', 3);
+    expect(useTrade.getState().daily?.lastSeenTurn).toBe(3);
+  });
+
+  it('後ろ向き(すでに読んだターンより前)には戻らない', () => {
+    useTrade.getState().markNewsSeen('daily', 5);
+    const before = useTrade.getState().daily;
+    useTrade.getState().markNewsSeen('daily', 2);
+    expect(useTrade.getState().daily).toBe(before);
+  });
+});

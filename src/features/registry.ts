@@ -274,6 +274,16 @@ export const TOOLS: ToolDefinition[] = [
     component: lazy(() => import('./game-reflex/GameReflexPage')),
   },
   {
+    id: 'trade',
+    name: '貿易ゲーム',
+    description: '港を巡って安く仕入れ高く売る',
+    icon: '⛵',
+    category: 'game',
+    status: 'ready',
+    keywords: ['trade', 'ぼうえき', '貿易', '商売', '経営', 'ゲーム', 'game'],
+    component: lazy(() => import('./trade/TradePage')),
+  },
+  {
     // 対面で回して遊ぶ実時間の対戦なので、デイリーお題の枠組みには乗らない。
     id: 'chinchiro',
     name: 'チンチロ',
