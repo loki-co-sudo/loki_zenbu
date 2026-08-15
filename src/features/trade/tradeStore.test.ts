@@ -33,6 +33,7 @@ describe('useTrade: デイリーとフリーの分離', () => {
     expect(after.shipTier).toBe(before.shipTier);
     expect(after.history).toEqual(before.history);
     expect(after.lastSeenTurn).toBe(0);
+    expect(after.lastResolvedTurn).toBe(0);
   });
 
   it('デイリーとフリーは完全に別の財布(取引しても互いに影響しない)', () => {
@@ -130,5 +131,55 @@ describe('useTrade: ニュースの既読管理', () => {
     const before = useTrade.getState().daily;
     useTrade.getState().markNewsSeen('daily', 2);
     expect(useTrade.getState().daily).toBe(before);
+  });
+});
+
+describe('useTrade: 到着イベントの解決(嵐・海賊)', () => {
+  beforeEach(() => {
+    useTrade.setState({ daily: null, free: null });
+    useTrade.getState().ensureDaily('2026-08-15', 1);
+  });
+
+  it('resolveArrivalsはlastResolvedTurnを進める', () => {
+    useTrade.getState().resolveArrivals('daily', 5);
+    expect(useTrade.getState().daily?.lastResolvedTurn).toBe(5);
+  });
+
+  it('同じターンまでの解決を2回呼んでも二重に適用されない(冪等)', () => {
+    useTrade.getState().resolveArrivals('daily', 5);
+    const once = useTrade.getState().daily;
+    useTrade.getState().resolveArrivals('daily', 5);
+    expect(useTrade.getState().daily).toBe(once);
+  });
+
+  it('後ろ向きには戻らない(すでに解決済みのターンを指定しても変わらない)', () => {
+    useTrade.getState().resolveArrivals('daily', 5);
+    const before = useTrade.getState().daily;
+    useTrade.getState().resolveArrivals('daily', 3);
+    expect(useTrade.getState().daily).toBe(before);
+  });
+
+  it('複数ターンぶんまとめて解決しても、1ターンずつ解決した場合と結果が一致する(追いつきの正しさ)', () => {
+    useTrade.getState().ensureDaily('2026-08-16', 777);
+    useTrade.getState().trade('daily', 'buy', 'wheat', 10, 1, 50, 100);
+
+    useTrade.getState().resolveArrivals('daily', 10);
+    const bulk = useTrade.getState().daily!;
+
+    useTrade.setState({ daily: null, free: null });
+    useTrade.getState().ensureDaily('2026-08-16', 777);
+    useTrade.getState().trade('daily', 'buy', 'wheat', 10, 1, 50, 100);
+    for (let t = 1; t <= 10; t++) {
+      useTrade.getState().resolveArrivals('daily', t);
+    }
+    const stepwise = useTrade.getState().daily!;
+
+    expect(stepwise.balance).toBe(bulk.balance);
+    expect(stepwise.inventory).toEqual(bulk.inventory);
+  });
+
+  it('セッションが無いモードへの解決は何もしない(落ちない)', () => {
+    expect(() => useTrade.getState().resolveArrivals('free', 5)).not.toThrow();
+    expect(useTrade.getState().free).toBeNull();
   });
 });

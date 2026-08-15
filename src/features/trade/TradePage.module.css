@@ -178,6 +178,15 @@
   color: var(--text-faint);
 }
 
+.eventText {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--danger);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+}
+
 .result {
   display: flex;
   flex-direction: column;

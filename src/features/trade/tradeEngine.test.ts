@@ -5,17 +5,21 @@ import {
   STARTING_BALANCE,
   TURNS_PER_DAY,
   TURN_MS,
+  applyPortEvent,
   applyShipUpgrade,
   buyCommodity,
   capacityOf,
+  correlationPartnerOf,
   inventoryTotal,
   isDayFinished,
   newsHintForTurn,
+  portEventForTurn,
   pricesAtTurn,
   sellCommodity,
   turnAt,
   turnEndsAt,
   type Inventory,
+  type PortEvent,
 } from './tradeEngine';
 
 describe('pricesAtTurn: 決定性', () => {
@@ -216,6 +220,91 @@ describe('capacityOf / applyShipUpgrade', () => {
   });
 });
 
+describe('correlationPartnerOf: 商品の相関(ニュース連鎖)', () => {
+  it('小麦↔香辛料は同方向、絹↔レアメタルは逆方向', () => {
+    expect(correlationPartnerOf('wheat')).toEqual({ partner: 'spice', sameDirection: true });
+    expect(correlationPartnerOf('spice')).toEqual({ partner: 'wheat', sameDirection: true });
+    expect(correlationPartnerOf('silk')).toEqual({ partner: 'rare-metal', sameDirection: false });
+    expect(correlationPartnerOf('rare-metal')).toEqual({ partner: 'silk', sameDirection: false });
+  });
+
+  it('宝石は他と連動しない独立枠', () => {
+    expect(correlationPartnerOf('gem')).toBeNull();
+  });
+
+  it('相関先の商品にもニュースの方向が弱く波及する(直接のヒントより精度は落ちる)', () => {
+    let matches = 0;
+    let total = 0;
+    for (let turn = 1; turn < TURNS_PER_DAY; turn++) {
+      for (let daySeed = 1; daySeed <= 500; daySeed++) {
+        const hint = newsHintForTurn(daySeed, turn);
+        if (!hint) continue;
+        const correlation = correlationPartnerOf(hint.commodityId);
+        if (!correlation) continue;
+
+        const before = pricesAtTurn(daySeed, turn)[correlation.partner]!;
+        const after = pricesAtTurn(daySeed, turn + 1)[correlation.partner]!;
+        const actualDirection = after >= before ? 1 : -1;
+        const expectedDirection = correlation.sameDirection ? hint.direction : ((hint.direction * -1) as 1 | -1);
+        if (actualDirection === expectedDirection) matches += 1;
+        total += 1;
+      }
+    }
+    const accuracy = matches / total;
+    // 直接のヒント(55%〜95%相当)よりは弱いが、コイン投げ(50%)よりは当てになる余波。
+    expect(accuracy).toBeGreaterThan(0.52);
+    expect(accuracy).toBeLessThan(0.7);
+  });
+});
+
+describe('portEventForTurn / applyPortEvent: 嵐・海賊', () => {
+  it('同じ(シード,ターン)なら同じイベント', () => {
+    expect(portEventForTurn(20260815, 5)).toEqual(portEventForTurn(20260815, 5));
+  });
+
+  it('嵐・無し・海賊のいずれかしか起きない', () => {
+    for (let turn = 1; turn <= 2000; turn++) {
+      const event = portEventForTurn(1, turn);
+      expect([null, 'storm', 'pirates']).toContain(event?.kind ?? null);
+    }
+  });
+
+  it('イベントが無ければ残高・在庫は変わらない', () => {
+    const inventory: Inventory = { wheat: 10 };
+    const result = applyPortEvent(1000, inventory, null);
+    expect(result).toEqual({ balance: 1000, inventory });
+  });
+
+  it('海賊は残高だけを割合ぶん減らし、在庫には触れない', () => {
+    const inventory: Inventory = { wheat: 10 };
+    const event: PortEvent = { kind: 'pirates', fraction: 0.2 };
+    const result = applyPortEvent(1000, inventory, event);
+    expect(result.balance).toBe(800);
+    expect(result.inventory).toBe(inventory);
+  });
+
+  it('嵐は在庫だけを割合ぶん減らし、残高には触れない(端数は切り捨て)', () => {
+    const inventory: Inventory = { wheat: 10, gem: 3 };
+    const event: PortEvent = { kind: 'storm', fraction: 0.25 };
+    const result = applyPortEvent(1000, inventory, event);
+    expect(result.balance).toBe(1000);
+    expect(result.inventory.wheat).toBe(8); // 10 - floor(10*0.25)=10-2
+    expect(result.inventory.gem).toBe(3); // 3 - floor(3*0.25)=3-0
+  });
+
+  it('嵐で在庫が0になった商品はキーごと消える(0が居座らない)', () => {
+    const inventory: Inventory = { wheat: 1 };
+    const event: PortEvent = { kind: 'storm', fraction: 1 };
+    const result = applyPortEvent(1000, inventory, event);
+    expect(result.inventory.wheat).toBeUndefined();
+  });
+
+  it('海賊で残高は負にならない', () => {
+    const result = applyPortEvent(0, {}, { kind: 'pirates', fraction: 0.25 });
+    expect(result.balance).toBe(0);
+  });
+});
+
 describe('資金増殖の歯止め(実装前シミュレーションの回帰テスト)', () => {
   /**
    * 「ヒントの方向が上がるなら全力でその商品を買い、次のターンで全部売る」という
@@ -230,6 +319,10 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
     let hint = newsHintForTurn(daySeed, 0); // turn=0は常にnull。ループ内で毎ターン更新する
 
     for (let turn = 1; turn <= TURNS_PER_DAY; turn++) {
+      const arrival = applyPortEvent(balance, inventory, portEventForTurn(daySeed, turn));
+      balance = arrival.balance;
+      inventory = arrival.inventory;
+
       const prices = pricesAtTurn(daySeed, turn);
 
       for (const c of COMMODITIES) {
@@ -261,12 +354,12 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
     return { balance, inventory };
   }
 
-  it('10日間ヒント追従の貪欲戦略を続けても、残高は現実離れした桁までは膨らまない', () => {
+  it('40日間ヒント追従の貪欲戦略を続けても(嵐・海賊込みで)、残高は現実離れした桁までは膨らまない', () => {
     let balance = STARTING_BALANCE;
     let inventory: Inventory = {};
     let shipTier = 0;
 
-    for (let day = 1; day <= 10; day++) {
+    for (let day = 1; day <= 40; day++) {
       const result = simulateGreedyDay(20260800 + day, balance, inventory, capacityOf(shipTier));
       balance = result.balance;
       inventory = result.inventory;

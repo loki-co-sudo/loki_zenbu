@@ -52,12 +52,34 @@ export const SELL_FEE = 0.05;
 
 export type NewsHint = { commodityId: CommodityId; direction: 1 | -1 };
 
+/**
+ * 商品の相関(ニュース連鎖)。ある商品のニュースが出ると、相関先の商品にも
+ * 弱い予兆が波及する(値幅と同じく数値は示唆せず、UI 上は方向のニュアンスだけ見せる)。
+ * `wheat`↔`spice` は同方向(不作のニュースは穀物・香辛料をまとめて押し上げる)、
+ * `silk`↔`rare-metal` は逆方向(戦争のニュースはレアメタルの軍需を押し上げつつ、
+ * 絹の交易路を混乱させて下げる)。`gem` は他と連動しない独立した相場にした
+ * (すべてを相関させると読みが複雑になりすぎるため、あえて1つ独立枠を残す)。
+ */
+const CORRELATIONS: Partial<Record<CommodityId, { partner: CommodityId; sameDirection: boolean }>> = {
+  wheat: { partner: 'spice', sameDirection: true },
+  spice: { partner: 'wheat', sameDirection: true },
+  silk: { partner: 'rare-metal', sameDirection: false },
+  'rare-metal': { partner: 'silk', sameDirection: false },
+};
+/** 相関で波及する側の精度。直接のニュース(HINT_ACCURACY)より弱い「余波」にする。 */
+const SECONDARY_HINT_ACCURACY = 0.55;
+
 function subSeed(daySeed: number, turn: number, commodityIndex: number, salt: number): number {
   return daySeed * 1_000_003 + turn * 97 + commodityIndex * 31 + salt;
 }
 
 function commodityIndexOf(id: CommodityId): number {
   return COMMODITIES.findIndex((c) => c.id === id);
+}
+
+/** 商品idの相関パートナー。無ければ null。UIのニュース補足文に使う。 */
+export function correlationPartnerOf(id: CommodityId): { partner: CommodityId; sameDirection: boolean } | null {
+  return CORRELATIONS[id] ?? null;
 }
 
 /**
@@ -83,13 +105,21 @@ function priceMultiplier(
   const rngMag = createRng(subSeed(daySeed, turn, commodityIndex, 2));
   const rngSpike = createRng(subSeed(daySeed, turn, commodityIndex, 3));
 
+  const commodityId = COMMODITIES[commodityIndex]!.id;
   const signRoll = rngSign();
   let sign: 1 | -1;
   if (hint && commodityIndexOf(hint.commodityId) === commodityIndex) {
     const matchesHint = signRoll < HINT_ACCURACY;
     sign = matchesHint ? hint.direction : ((hint.direction * -1) as 1 | -1);
   } else {
-    sign = signRoll < 0.5 ? 1 : -1;
+    const correlation = CORRELATIONS[commodityId];
+    if (hint && correlation && correlation.partner === hint.commodityId) {
+      const echoedDirection = correlation.sameDirection ? hint.direction : ((hint.direction * -1) as 1 | -1);
+      const matchesEcho = signRoll < SECONDARY_HINT_ACCURACY;
+      sign = matchesEcho ? echoedDirection : ((echoedDirection * -1) as 1 | -1);
+    } else {
+      sign = signRoll < 0.5 ? 1 : -1;
+    }
   }
 
   const isSpike = rngSpike() < SPIKE_CHANCE;
@@ -193,4 +223,57 @@ export function applyShipUpgrade(balance: number, shipTier: number): ShipUpgrade
   const next = SHIP_TIERS[shipTier + 1];
   if (!next || balance < next.upgradeCost) return { balance, shipTier };
   return { balance: balance - next.upgradeCost, shipTier: shipTier + 1 };
+}
+
+/**
+ * リスクイベント(嵐・海賊)。港に着くたびに低確率で発生し、プレイヤーの操作を
+ * 経由せず自動で残高か在庫を減らす。嵐は積荷(在庫)、海賊は現金(残高)を狙う、と
+ * 対象を分けている(在庫に寄せすぎても現金に寄せすぎてもどちらかのリスクを負う、
+ * という駆け引きを作るため)。
+ */
+export type PortEvent = { kind: 'storm'; fraction: number } | { kind: 'pirates'; fraction: number } | null;
+
+const STORM_CHANCE = 0.05;
+const PIRATE_CHANCE = 0.05;
+const STORM_FRACTION_RANGE: [number, number] = [0.1, 0.3];
+const PIRATE_FRACTION_RANGE: [number, number] = [0.1, 0.25];
+
+/** turn(1始まり)の港で起きるイベント。(シード, ターン)だけから決まる。 */
+export function portEventForTurn(daySeed: number, turn: number): PortEvent {
+  const rngKind = createRng(subSeed(daySeed, turn, 0, 700));
+  const rngFraction = createRng(subSeed(daySeed, turn, 0, 701));
+  const roll = rngKind();
+
+  if (roll < STORM_CHANCE) {
+    const [min, max] = STORM_FRACTION_RANGE;
+    return { kind: 'storm', fraction: min + rngFraction() * (max - min) };
+  }
+  if (roll < STORM_CHANCE + PIRATE_CHANCE) {
+    const [min, max] = PIRATE_FRACTION_RANGE;
+    return { kind: 'pirates', fraction: min + rngFraction() * (max - min) };
+  }
+  return null;
+}
+
+export type ArrivalOutcome = { balance: number; inventory: Inventory };
+
+/**
+ * イベントの効果を適用する。嵐は保有する全商品を割合ぶん切り捨てて減らす
+ * (=一部を海に投げ捨てる)。海賊は残高を割合ぶん奪う。イベントが無ければ
+ * そのまま返す。
+ */
+export function applyPortEvent(balance: number, inventory: Inventory, event: PortEvent): ArrivalOutcome {
+  if (!event) return { balance, inventory };
+
+  if (event.kind === 'pirates') {
+    return { balance: Math.max(0, Math.round(balance * (1 - event.fraction))), inventory };
+  }
+
+  const next: Inventory = {};
+  for (const c of COMMODITIES) {
+    const held = inventory[c.id] ?? 0;
+    const remaining = held - Math.floor(held * event.fraction);
+    if (remaining > 0) next[c.id] = remaining;
+  }
+  return { balance, inventory: next };
 }

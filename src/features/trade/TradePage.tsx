@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dailyDateKey, dailySeed } from '@/shared/game/dailySeed';
 import { GameShell, type GameMode } from '@/shared/game/GameShell';
 import { buildShareText, shareResult } from '@/shared/game/share';
@@ -13,14 +13,17 @@ import {
   SHIP_TIERS,
   TURNS_PER_DAY,
   capacityOf,
+  correlationPartnerOf,
   inventoryTotal,
   isDayFinished,
   newsHintForTurn,
+  portEventForTurn,
   pricesAtTurn,
   turnAt,
   turnEndsAt,
   type CommodityId,
   type NewsHint,
+  type PortEvent,
   type PortPrices,
 } from './tradeEngine';
 import { useTrade, type Session } from './tradeStore';
@@ -60,6 +63,24 @@ function newsText(hint: NewsHint): string {
     : `${name}の値下がりを警戒する声が、次の港から届いている…`;
 }
 
+/** ニュース連鎖: ヒント商品に相関先があれば、値幅を出さない曖昧な補足文を添える。 */
+function correlationText(hint: NewsHint): string | null {
+  const correlation = correlationPartnerOf(hint.commodityId);
+  if (!correlation) return null;
+  const partnerName = commodityName(correlation.partner);
+  return correlation.sameDirection
+    ? `${partnerName}も歩調を合わせて動くかもしれない…`
+    : `${partnerName}は逆に動くかもしれない…`;
+}
+
+function eventText(event: PortEvent): string | null {
+  if (!event) return null;
+  const percent = Math.round(event.fraction * 100);
+  return event.kind === 'storm'
+    ? `⛈️ 嵐に見舞われ、積荷の一部(約${percent}%)を海に投げ捨てるはめになった…`
+    : `🏴‍☠️ 海賊に襲われ、残高の約${percent}%を奪われた…`;
+}
+
 type PlayingInfo = {
   phase: 'playing';
   turn: number;
@@ -89,7 +110,8 @@ export default function TradePage() {
   const [quantity, setQuantity] = useState(1);
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
 
-  const { daily, free, ensureDaily, ensureFree, retryFree, trade, upgradeShip, markNewsSeen } = useTrade();
+  const { daily, free, ensureDaily, ensureFree, retryFree, trade, upgradeShip, markNewsSeen, resolveArrivals } =
+    useTrade();
   const hydrated = useHydrated(useTrade);
 
   const todayKey = dailyDateKey();
@@ -99,6 +121,17 @@ export default function TradePage() {
   const isCurrent = mode === 'daily' ? session !== null && session.dateKey === todayKey : session !== null;
   const now = useTicker(1000, session !== null);
   const info = infoOf(session, isCurrent, now);
+  const currentTurn = info.phase === 'playing' ? info.turn : null;
+
+  // 到着イベント(嵐・海賊)を、そのターンに着いた瞬間に(モーダルを開くかどうかに
+  // 関わらず)適用する。不在の間に複数ターン進んでいても resolveArrivals が
+  // まとめて追いつく(T-505/ADR-0011 の教訓どおり、ハイドレーション後にだけ動かす)。
+  useEffect(() => {
+    if (!hydrated || currentTurn === null || !session) return;
+    if (session.lastResolvedTurn < currentTurn) {
+      resolveArrivals(mode, currentTurn);
+    }
+  }, [hydrated, currentTurn, session, mode, resolveArrivals]);
 
   if (!hydrated) return <HydrationPending />;
 
@@ -183,6 +216,7 @@ export default function TradePage() {
   const nextTier = session ? SHIP_TIERS[session.shipTier + 1] : undefined;
   const held = sheetCommodity && session ? (session.inventory[sheetCommodity] ?? 0) : 0;
   const sheetPrice = info.phase === 'playing' && sheetCommodity ? info.prices[sheetCommodity] : 0;
+  const currentEvent = info.phase === 'playing' && session ? portEventForTurn(session.daySeed, info.turn) : null;
 
   return (
     <div className={styles.page}>
@@ -264,12 +298,26 @@ export default function TradePage() {
               )}
             </Card>
 
-            {info.hint && session.lastSeenTurn < info.turn ? (
+            {(info.hint || currentEvent) && session.lastSeenTurn < info.turn ? (
               <div className={styles.backdrop} onClick={() => markNewsSeen(mode, info.turn)}>
-                <div className={styles.newsSheet} role="dialog" aria-label="今日のニュース">
-                  <p className={styles.newsTitle}>📰 港のニュース</p>
-                  <p data-testid="trade-news-text">{newsText(info.hint)}</p>
-                  <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
+                <div className={styles.newsSheet} role="dialog" aria-label="港での出来事">
+                  {currentEvent ? (
+                    <p className={styles.eventText} data-testid="trade-event-text">
+                      {eventText(currentEvent)}
+                    </p>
+                  ) : null}
+                  {info.hint ? (
+                    <>
+                      <p className={styles.newsTitle}>📰 港のニュース</p>
+                      <p data-testid="trade-news-text">{newsText(info.hint)}</p>
+                      {correlationText(info.hint) ? (
+                        <p className={styles.newsCaveat} data-testid="trade-news-correlation">
+                          {correlationText(info.hint)}
+                        </p>
+                      ) : null}
+                      <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
+                    </>
+                  ) : null}
                   <Button block onClick={() => markNewsSeen(mode, info.turn)} data-testid="trade-news-dismiss">
                     了解
                   </Button>

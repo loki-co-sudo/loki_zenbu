@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
 import {
   STARTING_BALANCE,
+  applyPortEvent,
   applyShipUpgrade,
   buyCommodity,
+  portEventForTurn,
   sellCommodity,
   type CommodityId,
   type Inventory,
@@ -40,6 +42,12 @@ export type Session = {
   history: TradeLogEntry[];
   /** ニュースを「そのターンにつき1回だけ」出すための既読ターン。 */
   lastSeenTurn: number;
+  /**
+   * 到着イベント(嵐・海賊)の残高・在庫への反映を「そのターンにつき1回だけ」
+   * 適用済みにするための解決済みターン。表示の既読(`lastSeenTurn`)とは別に持つ。
+   * 効果はモーダルを閉じるかどうかに関わらず到着した瞬間に反映したいため。
+   */
+  lastResolvedTurn: number;
 };
 
 function freshSession(daySeed: number, dateKey?: string): Session {
@@ -52,6 +60,7 @@ function freshSession(daySeed: number, dateKey?: string): Session {
     shipTier: 0,
     history: [],
     lastSeenTurn: 0,
+    lastResolvedTurn: 0,
   };
 }
 
@@ -66,6 +75,7 @@ function carryOverSession(previous: Session | null, dateKey: string, daySeed: nu
     shipTier: previous.shipTier,
     history: previous.history,
     lastSeenTurn: 0,
+    lastResolvedTurn: 0,
   };
 }
 
@@ -83,6 +93,12 @@ export type TradeState = {
   trade: (mode: Mode, kind: TradeKind, commodityId: CommodityId, price: number, turn: number, requestedUnits: number, capacity: number) => void;
   upgradeShip: (mode: Mode) => void;
   markNewsSeen: (mode: Mode, turn: number) => void;
+  /**
+   * 到着イベント(嵐・海賊)を、まだ解決していないターンぶんまとめて適用する。
+   * アプリを閉じている間に複数ターン進んでいても、通った港すべてのイベントを
+   * 取りこぼさず反映する(筋トレタイマーの複数フェーズ追いつきと同じ考え方)。
+   */
+  resolveArrivals: (mode: Mode, uptoTurn: number) => void;
 };
 
 function sessionKey(mode: Mode): 'daily' | 'free' {
@@ -140,6 +156,23 @@ export const useTrade = create<TradeState>()(
         const session = get()[key];
         if (!session || session.lastSeenTurn >= turn) return;
         set({ [key]: { ...session, lastSeenTurn: turn } } as Pick<TradeState, 'daily' | 'free'>);
+      },
+
+      resolveArrivals: (mode, uptoTurn) => {
+        const key = sessionKey(mode);
+        const session = get()[key];
+        if (!session || session.lastResolvedTurn >= uptoTurn) return;
+
+        let balance = session.balance;
+        let inventory = session.inventory;
+        for (let turn = session.lastResolvedTurn + 1; turn <= uptoTurn; turn++) {
+          const outcome = applyPortEvent(balance, inventory, portEventForTurn(session.daySeed, turn));
+          balance = outcome.balance;
+          inventory = outcome.inventory;
+        }
+
+        const next: Session = { ...session, balance, inventory, lastResolvedTurn: uptoTurn };
+        set({ [key]: next } as Pick<TradeState, 'daily' | 'free'>);
       },
     }),
     {
