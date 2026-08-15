@@ -940,6 +940,19 @@
     大きく超えてもフリープレイの港番号が伸び続け、「航海を終える」で結果画面に
     切り替わることを確認するテストを追加
   - [x] `docs/FEATURES.md` の `trade` 節を更新
+- [x] **T-843 貿易ゲーム: リスクイベント(嵐・海賊)をいったんOFFにする(ユーザー提案、2026-08-16)** `trade`
+
+  - > ユーザーから「バッドイベントはせっかく実装してもらったけど、いったん発生を
+    > OFFにしてほしい」との要望。実装・テストは残し、発生だけ止める。
+    >
+
+  - [x] `tradeEngine.ts` に `export const RISK_EVENTS_ENABLED = false` を追加。
+    `portEventForTurn` 自体は変えず、呼び出し側(`tradeStore.ts` の
+    `resolveArrivals`、`TradePage.tsx` の表示用 `currentEvent`)だけをこのフラグで
+    ゲートした(再度ONにするときにそのまま戻せるように)
+  - [x] ユニットテスト: `tradeStore.test.ts` に「OFFの間は何ターン解決しても
+    残高・在庫が変わらない」ことを確認するテストを追加。`tradeEngine.test.ts`
+    (`portEventForTurn`/`applyPortEvent` 自体のテスト)は変更していない
 
 ---
 

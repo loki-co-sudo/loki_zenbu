@@ -140,6 +140,16 @@ describe('useTrade: 到着イベントの解決(嵐・海賊)', () => {
     useTrade.getState().ensureDaily('2026-08-15', 1);
   });
 
+  it('RISK_EVENTS_ENABLEDがOFFの間は、何ターン解決しても残高・在庫が変わらない(T-843)', () => {
+    useTrade.getState().trade('daily', 'buy', 'wheat', 10, 1, 50, 100);
+    const before = useTrade.getState().daily!;
+    useTrade.getState().resolveArrivals('daily', 100);
+    const after = useTrade.getState().daily!;
+    expect(after.balance).toBe(before.balance);
+    expect(after.inventory).toEqual(before.inventory);
+    expect(after.lastResolvedTurn).toBe(100);
+  });
+
   it('resolveArrivalsはlastResolvedTurnを進める', () => {
     useTrade.getState().resolveArrivals('daily', 5);
     expect(useTrade.getState().daily?.lastResolvedTurn).toBe(5);

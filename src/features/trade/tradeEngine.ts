@@ -246,6 +246,14 @@ export function applyShipUpgrade(balance: number, shipTier: number): ShipUpgrade
  */
 export type PortEvent = { kind: 'storm'; fraction: number } | { kind: 'pirates'; fraction: number } | null;
 
+/**
+ * 一時的にOFF(ユーザー要望、2026-08-16)。実装・テストはそのまま残し、
+ * 呼び出し側(`tradeStore.ts`の`resolveArrivals`、`TradePage.tsx`の表示)だけで
+ * 発生させないようにゲートする。`portEventForTurn`自体は変えない
+ * (再度ONにするときに価格モデルと同じ形で戻せるようにするため)。
+ */
+export const RISK_EVENTS_ENABLED = false;
+
 const STORM_CHANCE = 0.05;
 const PIRATE_CHANCE = 0.05;
 const STORM_FRACTION_RANGE: [number, number] = [0.1, 0.3];

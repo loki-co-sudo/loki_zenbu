@@ -10,6 +10,7 @@ import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { NumberField } from '@/shared/ui/NumberField';
 import {
   COMMODITIES,
+  RISK_EVENTS_ENABLED,
   SHIP_TIERS,
   TURNS_PER_DAY,
   capacityOf,
@@ -243,7 +244,8 @@ export default function TradePage() {
   const nextTier = session ? SHIP_TIERS[session.shipTier + 1] : undefined;
   const held = sheetCommodity && session ? (session.inventory[sheetCommodity] ?? 0) : 0;
   const sheetPrice = info.phase === 'playing' && sheetCommodity ? info.prices[sheetCommodity] : 0;
-  const currentEvent = info.phase === 'playing' && session ? portEventForTurn(session.daySeed, info.turn) : null;
+  const currentEvent =
+    RISK_EVENTS_ENABLED && info.phase === 'playing' && session ? portEventForTurn(session.daySeed, info.turn) : null;
 
   return (
     <div className={styles.page}>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
 import {
+  RISK_EVENTS_ENABLED,
   STARTING_BALANCE,
   applyPortEvent,
   applyShipUpgrade,
@@ -180,7 +181,8 @@ export const useTrade = create<TradeState>()(
         let balance = session.balance;
         let inventory = session.inventory;
         for (let turn = session.lastResolvedTurn + 1; turn <= uptoTurn; turn++) {
-          const outcome = applyPortEvent(balance, inventory, portEventForTurn(session.daySeed, turn));
+          const event = RISK_EVENTS_ENABLED ? portEventForTurn(session.daySeed, turn) : null;
+          const outcome = applyPortEvent(balance, inventory, event);
           balance = outcome.balance;
           inventory = outcome.inventory;
         }
