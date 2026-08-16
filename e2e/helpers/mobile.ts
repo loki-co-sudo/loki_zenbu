@@ -7,6 +7,28 @@ import { expect, type Page } from '@playwright/test';
  * 人間が目視しなくてもレイアウト崩れと押しにくいボタンを検出できる。
  */
 
+/**
+ * 進行中のCSSアニメーション/トランジションが片付くのを待つ。
+ *
+ * 一覧に項目を追加した直後の `fadeIn`(買い物リストの行など)のような入場演出が
+ * 終わる前に `getBoundingClientRect()` を読むと、Chromiumがそのフレームだけ
+ * コンポジットレイヤーの都合でごくわずかに(0.00002px 程度)値をずらすことが
+ * あり、`expectTapTargets` が「44px未満」と誤検出することがある(T-606で
+ * 症状だけ記録されていたが未解決だった。買い物リストの追加直後のテストで
+ * 実際に再現・特定した)。無限ループするアニメーション(スピナー等)を待ち続けて
+ * テストがハングしないよう、短いタイムアウトで打ち切る。
+ */
+async function waitForAnimationsToSettle(page: Page): Promise<void> {
+  await page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
+        new Promise((resolve) => setTimeout(resolve, 500)),
+      ]),
+    )
+    .catch(() => {});
+}
+
 /** 横スクロールが発生していないこと。はみ出しは即座にスマホでは致命傷になる。 */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
@@ -24,6 +46,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
  * Apple/Google 双方のガイドラインの下限。
  */
 export async function expectTapTargets(page: Page, minSize = 44): Promise<void> {
+  await waitForAnimationsToSettle(page);
   const tooSmall = await page.evaluate((min) => {
     const selector = [
       'button',

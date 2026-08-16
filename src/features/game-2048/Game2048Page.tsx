@@ -111,6 +111,13 @@ export default function Game2048Page() {
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     pointerStart.current = { x: e.clientX, y: e.clientY };
+    // ポインタをこの要素に明示的に紐付ける。無いと、連続してスワイプしたときに
+    // ブラウザ側のジェスチャー認識(ダブルタップ判定等)が2回目以降の入力を
+    // pointercancel として横取りしてしまうことがある(スワイプが無視される)。
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const handlePointerCancel = () => {
+    pointerStart.current = null;
   };
   const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const start = pointerStart.current;
@@ -194,6 +201,7 @@ export default function Game2048Page() {
             className={styles.board}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
             data-testid="game2048-board"
           >
             {BG_CELLS.map((cell) => (

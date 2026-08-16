@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
+import { touchDrag } from './helpers/touch';
 
 test.describe('2048', () => {
   test.beforeEach(async ({ page }) => {
@@ -32,10 +33,7 @@ test.describe('2048', () => {
       [centerX - d, centerY, centerX + d, centerY], // 右
     ];
     for (const [sx, sy, ex, ey] of swipes) {
-      await page.mouse.move(sx, sy);
-      await page.mouse.down();
-      await page.mouse.move(ex, ey, { steps: 5 });
-      await page.mouse.up();
+      await touchDrag(page, sx, sy, ex, ey);
       await page.waitForTimeout(200); // スライドの遷移とタイルの追加が済むのを待つ
     }
 
@@ -67,10 +65,7 @@ test.describe('2048', () => {
       [centerX - d, centerY, centerX + d, centerY],
     ];
     for (const [sx, sy, ex, ey] of swipes) {
-      await page.mouse.move(sx, sy);
-      await page.mouse.down();
-      await page.mouse.move(ex, ey, { steps: 5 });
-      await page.mouse.up();
+      await touchDrag(page, sx, sy, ex, ey);
       await page.waitForTimeout(200);
     }
 
