@@ -3,20 +3,9 @@ import { test } from '@playwright/test';
 import { expectMobileFriendly } from './helpers/mobile';
 
 /**
- * 港のニュース(嵐・海賊はT-843でOFFなので実質ニュースのみ)は、今の港と次の港の
- * 品揃えに共通商品が無いターンでは出ない(T-844)。出ていれば閉じる、出ていなければ
- * 何もしない。
- */
-async function dismissNewsIfShown(page: Page): Promise<void> {
-  await page
-    .getByTestId('trade-news-dismiss')
-    .click({ timeout: 2000 })
-    .catch(() => {});
-}
-
-/**
  * 「仕入れ」タブの先頭から、実際に1個買えるだけの残高がある商品を探して
- * 取引シートを開く。まれに価格急騰(最大100倍)で1個も買えない商品に当たることが
+ * 取引シートを開く。まれに価格急騰(最大100倍)や高額商品(琥珀・レアメタル等、
+ * T-851でゲーム序盤は買えない価格にした)で1個も買えない商品に当たることが
  * あるため、開いて`trade-confirm`が出るものが見つかるまで順に試す。
  */
 async function openFirstAffordableBuySheet(page: Page): Promise<void> {
@@ -44,7 +33,6 @@ test.describe('貿易ゲーム', () => {
     await page.getByTestId('trade-start-daily').click();
 
     await expect(page.getByTestId('trade-turn')).toHaveText('港 1/15');
-    await dismissNewsIfShown(page);
 
     await openFirstAffordableBuySheet(page);
     await expect(page.getByTestId('trade-qty-slider')).toBeVisible();
@@ -62,9 +50,8 @@ test.describe('貿易ゲーム', () => {
     await expectMobileFriendly(page);
   });
 
-  test('数量はプラス/マイナスボタンとスライダーで決める', async ({ page }) => {
+  test('数量はプラス/マイナスボタン・スライダー・MAXボタンで決める', async ({ page }) => {
     await page.getByTestId('trade-start-daily').click();
-    await dismissNewsIfShown(page);
     await openFirstAffordableBuySheet(page);
 
     const before = await page.getByTestId('trade-qty-value').textContent();
@@ -78,11 +65,19 @@ test.describe('貿易ゲーム', () => {
       const afterMinus = await page.getByTestId('trade-qty-value').textContent();
       expect(afterMinus).toBe(before);
     }
+
+    // MAXボタンで一気に上限数まで増やせる(T-851)。
+    const maxButton = page.getByTestId('trade-qty-max');
+    await expect(maxButton).toBeVisible();
+    await maxButton.click();
+    const maxLabel = (await maxButton.textContent()) ?? '';
+    const maxCount = maxLabel.match(/MAX\((\d+)個\)/)?.[1];
+    expect(maxCount).toBeTruthy();
+    await expect(page.getByTestId('trade-qty-value')).toHaveText(`${maxCount}個 / 最大${maxCount}個`);
   });
 
   test('リロードしても残高・在庫が保たれる(日をまたがない限り)', async ({ page }) => {
     await page.getByTestId('trade-start-daily').click();
-    await dismissNewsIfShown(page);
     await openFirstAffordableBuySheet(page);
     await page.getByTestId('trade-confirm').click();
 
@@ -104,7 +99,6 @@ test.describe('貿易ゲーム', () => {
 
     await page.getByTestId('game-mode-free').click();
     await page.getByTestId('trade-start-free').click();
-    await dismissNewsIfShown(page);
     await openFirstAffordableBuySheet(page);
     await page.getByTestId('trade-confirm').click();
     const freeBalance = await page.getByTestId('trade-balance').textContent();
@@ -128,15 +122,23 @@ test.describe('貿易ゲーム', () => {
     await expect(page.getByTestId('game-mode-free')).toHaveCount(0);
   });
 
-  test('制限時間内でも「待たずに次の港へ進む」で能動的にターンを進められる(T-849)', async ({ page }) => {
+  test('制限時間内でも「待たずに次の港へ進む」で能動的にターンを進められ、次の港の残り時間はまるまる残る(T-849/T-851)', async ({
+    page,
+  }) => {
     await page.getByTestId('trade-start-daily').click();
     await expect(page.getByTestId('trade-turn')).toHaveText('港 1/15');
 
-    await dismissNewsIfShown(page);
     await page.getByTestId('trade-skip-turn').click();
-    await dismissNewsIfShown(page);
 
     await expect(page.getByTestId('trade-turn')).toHaveText('港 2/15');
+    // ターン切り替え直後は、次のターンの残り時間がほぼ満タン(1分前後)になっている
+    // はず(T-851で修正した不具合: 以前はスキップ直前の経過時間がそのまま
+    // 引き継がれ、終了間際に押すとほぼ即座にまた次のターンへ進んでしまっていた)。
+    // テスト実行の揺れを見込んで、45秒以上残っていることだけ確認する。
+    const countdown = (await page.getByTestId('trade-countdown').textContent()) ?? '';
+    const [, m, s] = countdown.match(/(\d+):(\d+)/) ?? [];
+    const secondsLeft = Number(m) * 60 + Number(s);
+    expect(secondsLeft).toBeGreaterThan(45);
   });
 
   test('フリープレイはターン数無制限で、いつでも「航海を終える」で結果を出せる(T-842)', async ({ page }) => {
@@ -153,7 +155,6 @@ test.describe('貿易ゲーム', () => {
     await page.clock.fastForward(60_000 * 20);
     await expect(page.getByTestId('trade-turn')).toHaveText('港 21');
 
-    await dismissNewsIfShown(page);
     await expect(page.getByTestId('trade-end-free')).toBeVisible();
     await page.getByTestId('trade-end-free').click();
 
@@ -165,7 +166,6 @@ test.describe('貿易ゲーム', () => {
     await page.getByTestId('game-mode-free').click();
     await page.getByTestId('trade-start-free').click();
     await expect(page.getByTestId('trade-turn')).toBeVisible();
-    await dismissNewsIfShown(page);
 
     await page.getByTestId('trade-abandon-free').click();
     await expect(page.getByTestId('trade-abandon-confirm')).toBeVisible();
@@ -178,5 +178,17 @@ test.describe('貿易ゲーム', () => {
     await page.getByTestId('trade-abandon-free').click();
     await page.getByTestId('trade-abandon-confirm').click();
     await expect(page.getByTestId('trade-start-free')).toBeVisible();
+  });
+
+  test('在庫タブでは仕入れ単価と合計金額が表示され、買い増すと合算される(T-851)', async ({ page }) => {
+    await page.getByTestId('game-mode-free').click();
+    await page.getByTestId('trade-start-free').click();
+    await openFirstAffordableBuySheet(page);
+    await page.getByTestId('trade-confirm').click();
+
+    await page.getByTestId('trade-subtab-inventory').click();
+    const row = page.getByTestId('trade-inventory-list').locator('[data-testid^="trade-commodity-"]').first();
+    await expect(row.locator('[data-testid^="trade-avgcost-"]')).toContainText('仕入れ単価');
+    await expect(row.locator('[data-testid^="trade-avgcost-"]')).toContainText('合計');
   });
 });

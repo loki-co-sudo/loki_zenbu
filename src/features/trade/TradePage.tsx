@@ -26,6 +26,7 @@ import {
   turnAt,
   turnAtUnlimited,
   turnEndsAt,
+  upcomingEventForTurn,
   type CommodityId,
   type NewsHint,
   type PortEvent,
@@ -37,7 +38,6 @@ import styles from './TradePage.module.css';
 const COMMODITY_EMOJI: Record<CommodityId, string> = {
   wheat: '🌾',
   salt: '🧂',
-  timber: '🪵',
   tea: '🍵',
   cotton: '☁️',
   wine: '🍷',
@@ -45,14 +45,10 @@ const COMMODITY_EMOJI: Record<CommodityId, string> = {
   iron: '⚙️',
   spice: '🌶️',
   coffee: '☕',
-  leather: '🥾',
-  glassware: '🍾',
-  tobacco: '🚬',
   silk: '🧵',
   porcelain: '🏺',
   amber: '🟠',
   'rare-metal': '⛏️',
-  ivory: '🐘',
   gem: '💎',
   gold: '🪙',
 };
@@ -80,18 +76,25 @@ function formatDateLabel(d: Date): string {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+/**
+ * ニュースは「値上がり/値下がり」と直接は言わず、原因となる出来事を伝えて
+ * 間接的に勘づかせる(T-851、ユーザー要望「価格の直接的な上下ではなく、間接的に
+ * 変動しそうだと勘づけるものにしてほしい」)。方向(direction)自体は今まで通り
+ * エンジン側で持つが、表示文言は「不作/豊作」のような因果の描写にとどめる。
+ */
 function newsText(hint: NewsHint): string {
   const name = commodityName(hint.commodityId);
   return hint.direction > 0
-    ? `${name}の値上がりを予感させる噂が、次の港から届いている…`
-    : `${name}の値下がりを警戒する声が、次の港から届いている…`;
+    ? `${name}の産地で不作との噂が流れている。次の港では品薄になっているかもしれない…`
+    : `${name}の産地では豊作だったらしい。次の港では出回りすぎているかもしれない…`;
 }
 
 /**
  * ニュース連鎖: ヒント商品に相関先があれば、値幅を出さない曖昧な補足文を添える。
  * **相関先が「今の港・次の港の両方」で取り扱われているときだけ**表示する
  * (そうでないと、買うことも次の港で普通に売ることもできない商品について
- * 予言することになり、死んだ情報になってしまう)。
+ * 予言することになり、死んだ情報になってしまう)。newsTextと同じく、方向を
+ * 直接は言わない間接的な言い回しにする(T-851)。
  */
 function correlationText(daySeed: number, turn: number, hint: NewsHint): string | null {
   const correlation = correlationPartnerOf(hint.commodityId);
@@ -101,8 +104,8 @@ function correlationText(daySeed: number, turn: number, hint: NewsHint): string 
   if (!current.includes(correlation.partner) || !next.includes(correlation.partner)) return null;
   const partnerName = commodityName(correlation.partner);
   return correlation.sameDirection
-    ? `${partnerName}も歩調を合わせて動くかもしれない…`
-    : `${partnerName}は逆に動くかもしれない…`;
+    ? `${partnerName}も同じ流れの影響を受けているかもしれない…`
+    : `${partnerName}は逆に、その煽りで流れが変わっているかもしれない…`;
 }
 
 function eventText(event: PortEvent): string | null {
@@ -111,6 +114,18 @@ function eventText(event: PortEvent): string | null {
   return event.kind === 'storm'
     ? `⛈️ 嵐に見舞われ、積荷の一部(約${percent}%)を海に投げ捨てるはめになった…`
     : `🏴‍☠️ 海賊に襲われ、残高の約${percent}%を奪われた…`;
+}
+
+/**
+ * リスクイベント(嵐・海賊)が起きる前のターンに出す予兆(T-851、ユーザー要望
+ * 「発生前のターンで示唆する内容を2つ目のニュースとして報じてほしい」)。
+ * 種類だけを伝え、規模までは言わない(`upcomingEventForTurn`もfractionを渡さない)。
+ */
+function upcomingEventText(event: PortEvent): string | null {
+  if (!event) return null;
+  return event.kind === 'storm'
+    ? '⛈️ 雲行きが怪しい…次の港では天候が荒れるかもしれない。'
+    : '🏴‍☠️ 不穏な影の目撃情報が届いている…次の港は物騒かもしれない。';
 }
 
 type PlayingInfo = {
@@ -155,20 +170,8 @@ export default function TradePage() {
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'failed' | undefined>(undefined);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
-  const {
-    daily,
-    free,
-    ensureDaily,
-    ensureFree,
-    retryFree,
-    abandonFree,
-    trade,
-    upgradeShip,
-    markNewsSeen,
-    resolveArrivals,
-    endSession,
-    skipTurn,
-  } = useTrade();
+  const { daily, free, ensureDaily, ensureFree, retryFree, abandonFree, trade, upgradeShip, resolveArrivals, endSession, skipTurn } =
+    useTrade();
   const hydrated = useHydrated(useTrade);
 
   const todayKey = dailyDateKey();
@@ -304,8 +307,13 @@ export default function TradePage() {
   );
 
   const nextTier = session ? SHIP_TIERS[session.shipTier + 1] : undefined;
+  const turnLimitForEvents = mode === 'daily' ? TURNS_PER_DAY : null;
   const currentEvent =
     RISK_EVENTS_ENABLED && info.phase === 'playing' && session ? portEventForTurn(session.daySeed, info.turn) : null;
+  const upcomingEvent =
+    RISK_EVENTS_ENABLED && info.phase === 'playing' && session
+      ? upcomingEventForTurn(session.daySeed, info.turn, turnLimitForEvents)
+      : null;
 
   // 取引シートに関する導出値
   const sheetPrice =
@@ -314,7 +322,8 @@ export default function TradePage() {
         ? info.prices[sheet.commodityId]
         : effectiveSellPrice(sheet.commodityId, info.prices)
       : undefined;
-  const sheetHeld = sheet && session ? (session.inventory[sheet.commodityId] ?? 0) : 0;
+  const sheetHeld = sheet && session ? (session.inventory[sheet.commodityId]?.units ?? 0) : 0;
+  const sheetAvgCost = sheet && session ? (session.inventory[sheet.commodityId]?.avgCost ?? 0) : 0;
   const sheetIsOffMarket = sheet?.kind === 'sell' && info.phase === 'playing' && info.prices[sheet.commodityId] === undefined;
   const sheetMax = (() => {
     if (!sheet || !session || info.phase !== 'playing' || sheetPrice === undefined) return 0;
@@ -326,7 +335,9 @@ export default function TradePage() {
   })();
 
   const buyList = info.phase === 'playing' ? COMMODITIES.filter((c) => info.prices[c.id] !== undefined) : [];
-  const inventoryList = session ? COMMODITIES.filter((c) => (session.inventory[c.id] ?? 0) > 0) : [];
+  const inventoryList = session ? COMMODITIES.filter((c) => (session.inventory[c.id]?.units ?? 0) > 0) : [];
+
+  const showNewsCard = info.phase === 'playing' && (currentEvent || info.hint || upcomingEvent);
 
   return (
     <div className={styles.page}>
@@ -356,6 +367,33 @@ export default function TradePage() {
                 {formatYen(session.balance)}
               </span>
             </div>
+
+            {showNewsCard ? (
+              <Card className={styles.newsCard} data-testid="trade-news-card">
+                {currentEvent ? (
+                  <p className={styles.eventText} data-testid="trade-event-text">
+                    {eventText(currentEvent)}
+                  </p>
+                ) : null}
+                {info.hint ? (
+                  <>
+                    <p className={styles.newsTitle}>📰 港のニュース</p>
+                    <p data-testid="trade-news-text">{newsText(info.hint)}</p>
+                    {correlationText(session.daySeed, info.turn, info.hint) ? (
+                      <p className={styles.newsCaveat} data-testid="trade-news-correlation">
+                        {correlationText(session.daySeed, info.turn, info.hint)}
+                      </p>
+                    ) : null}
+                    <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
+                  </>
+                ) : null}
+                {upcomingEvent ? (
+                  <p className={styles.newsCaveat} data-testid="trade-upcoming-event-text">
+                    {upcomingEventText(upcomingEvent)}
+                  </p>
+                ) : null}
+              </Card>
+            ) : null}
 
             <Button variant="secondary" block onClick={handleSkipTurn} data-testid="trade-skip-turn">
               待たずに次の港へ進む
@@ -400,7 +438,6 @@ export default function TradePage() {
               <ul className={styles.commodityList} data-testid="trade-buy-list">
                 {buyList.map((c) => {
                   const price = info.prices[c.id]!;
-                  const ratio = price / c.basePrice;
                   return (
                     <li key={c.id}>
                       <button
@@ -409,11 +446,13 @@ export default function TradePage() {
                         onClick={() => openBuySheet(c.id)}
                         data-testid={`trade-commodity-${c.id}`}
                       >
-                        <span className={styles.commodityName}>
-                          {COMMODITY_EMOJI[c.id]} {c.name}
+                        <span className={styles.commodityMain}>
+                          <span className={styles.commodityName}>
+                            {COMMODITY_EMOJI[c.id]} {c.name}
+                          </span>
+                          <span className={styles.price}>{formatYen(price)}</span>
+                          <span className={styles.commodityHeld}>保有 {session.inventory[c.id]?.units ?? 0}</span>
                         </span>
-                        <span className={ratio >= 1 ? styles.priceUp : styles.priceDown}>{formatYen(price)}</span>
-                        <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
                       </button>
                     </li>
                   );
@@ -426,6 +465,8 @@ export default function TradePage() {
                 {inventoryList.map((c) => {
                   const price = effectiveSellPrice(c.id, info.prices);
                   const offMarket = info.prices[c.id] === undefined;
+                  const held = session.inventory[c.id]?.units ?? 0;
+                  const avgCost = session.inventory[c.id]?.avgCost ?? 0;
                   return (
                     <li key={c.id}>
                       <button
@@ -434,14 +475,19 @@ export default function TradePage() {
                         onClick={() => openSellSheet(c.id)}
                         data-testid={`trade-commodity-${c.id}`}
                       >
-                        <span className={styles.commodityName}>
-                          {COMMODITY_EMOJI[c.id]} {c.name}
+                        <span className={styles.commodityMain}>
+                          <span className={styles.commodityName}>
+                            {COMMODITY_EMOJI[c.id]} {c.name}
+                          </span>
+                          <span className={styles.price}>
+                            {formatYen(price)}
+                            {offMarket ? <span className={styles.offMarketBadge}>投げ売り</span> : null}
+                          </span>
+                          <span className={styles.commodityHeld}>保有 {held}</span>
                         </span>
-                        <span className={offMarket ? styles.priceDown : styles.priceUp}>
-                          {formatYen(price)}
-                          {offMarket ? <span className={styles.offMarketBadge}>投げ売り</span> : null}
+                        <span className={styles.commoditySub} data-testid={`trade-avgcost-${c.id}`}>
+                          仕入れ単価 {formatYen(avgCost)}(合計 {formatYen(avgCost * held)})
                         </span>
-                        <span className={styles.commodityHeld}>保有 {session.inventory[c.id] ?? 0}</span>
                       </button>
                     </li>
                   );
@@ -484,33 +530,6 @@ export default function TradePage() {
               </div>
             ) : null}
 
-            {(info.hint || currentEvent) && session.lastSeenTurn < info.turn ? (
-              <div className={styles.backdrop} onClick={() => markNewsSeen(mode, info.turn)}>
-                <div className={styles.newsSheet} role="dialog" aria-label="港での出来事">
-                  {currentEvent ? (
-                    <p className={styles.eventText} data-testid="trade-event-text">
-                      {eventText(currentEvent)}
-                    </p>
-                  ) : null}
-                  {info.hint ? (
-                    <>
-                      <p className={styles.newsTitle}>📰 港のニュース</p>
-                      <p data-testid="trade-news-text">{newsText(info.hint)}</p>
-                      {correlationText(session.daySeed, info.turn, info.hint) ? (
-                        <p className={styles.newsCaveat} data-testid="trade-news-correlation">
-                          {correlationText(session.daySeed, info.turn, info.hint)}
-                        </p>
-                      ) : null}
-                      <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
-                    </>
-                  ) : null}
-                  <Button block onClick={() => markNewsSeen(mode, info.turn)} data-testid="trade-news-dismiss">
-                    了解
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
             {sheet ? (
               <div className={styles.backdrop} onClick={closeSheet}>
                 <div
@@ -531,6 +550,11 @@ export default function TradePage() {
                   <p>
                     保有 {sheetHeld}個・残高 {formatYen(session.balance)}
                   </p>
+                  {sheet.kind === 'sell' && sheetHeld > 0 ? (
+                    <p data-testid="trade-sheet-avgcost">
+                      仕入れ単価 {formatYen(sheetAvgCost)}(合計 {formatYen(sheetAvgCost * sheetHeld)})
+                    </p>
+                  ) : null}
 
                   {sheetMax < 1 ? (
                     <p className={styles.newsCaveat}>
@@ -568,6 +592,15 @@ export default function TradePage() {
                           +
                         </Button>
                       </div>
+                      <Button
+                        variant="ghost"
+                        block
+                        onClick={() => setQuantity(sheetMax)}
+                        disabled={quantity >= sheetMax}
+                        data-testid="trade-qty-max"
+                      >
+                        MAX({sheetMax}個)
+                      </Button>
                       <p className={styles.quantityValue} data-testid="trade-qty-value">
                         {Math.min(quantity, sheetMax)}個 / 最大{sheetMax}個
                       </p>

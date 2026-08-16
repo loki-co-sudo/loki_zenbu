@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STARTING_BALANCE, TURN_MS, turnAt } from './tradeEngine';
-import { useTrade } from './tradeStore';
+import { SKIP_TURN_SLACK_MS, migrateTradeState, useTrade } from './tradeStore';
 
 describe('useTrade: デイリーとフリーの分離', () => {
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe('useTrade: デイリーとフリーの分離', () => {
     expect(useTrade.getState().daily).not.toBe(first);
   });
 
-  it('日付が変わるとstartedAt/lastSeenTurnは作り直すが、残高・在庫・船は持ち越す', () => {
+  it('日付が変わるとstartedAtは作り直すが、残高・在庫・船は持ち越す', () => {
     useTrade.getState().ensureDaily('2026-08-15', 20260815);
     useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
     useTrade.getState().upgradeShip('daily'); // 残高不足なら何も起きないが呼んでおく
@@ -32,7 +32,6 @@ describe('useTrade: デイリーとフリーの分離', () => {
     expect(after.inventory).toEqual(before.inventory);
     expect(after.shipTier).toBe(before.shipTier);
     expect(after.history).toEqual(before.history);
-    expect(after.lastSeenTurn).toBe(0);
     expect(after.lastResolvedTurn).toBe(0);
   });
 
@@ -71,7 +70,7 @@ describe('useTrade: 取引の記録', () => {
     useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
     const s = useTrade.getState().daily!;
     expect(s.balance).toBe(STARTING_BALANCE - 500);
-    expect(s.inventory.wheat).toBe(5);
+    expect(s.inventory.wheat).toEqual({ units: 5, avgCost: 100 });
     expect(s.history).toHaveLength(1);
     expect(s.history[0]).toMatchObject({ kind: 'buy', commodityId: 'wheat', units: 5, price: 100, turn: 1 });
   });
@@ -80,8 +79,15 @@ describe('useTrade: 取引の記録', () => {
     useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
     useTrade.getState().trade('daily', 'sell', 'wheat', 200, 2, 5, 100);
     const s = useTrade.getState().daily!;
-    expect(s.inventory.wheat).toBe(0);
+    expect(s.inventory.wheat?.units).toBe(0);
     expect(s.history).toHaveLength(2);
+  });
+
+  it('買い増すと平均仕入れ単価が加重平均で更新される', () => {
+    useTrade.getState().trade('daily', 'buy', 'wheat', 100, 1, 5, 100);
+    useTrade.getState().trade('daily', 'buy', 'wheat', 300, 2, 5, 100);
+    // (5個×100円 + 5個×300円) / 10個 = 200円
+    expect(useTrade.getState().daily?.inventory.wheat).toEqual({ units: 10, avgCost: 200 });
   });
 
   it('0個確定の取引(残高不足・容量不足・手持ちなし)は履歴に残らない', () => {
@@ -115,39 +121,10 @@ describe('useTrade: 船のアップグレード', () => {
   });
 });
 
-describe('useTrade: ニュースの既読管理', () => {
-  beforeEach(() => {
-    useTrade.setState({ daily: null, free: null });
-    useTrade.getState().ensureDaily('2026-08-15', 20260815);
-  });
-
-  it('markNewsSeenで既読ターンが進む', () => {
-    useTrade.getState().markNewsSeen('daily', 3);
-    expect(useTrade.getState().daily?.lastSeenTurn).toBe(3);
-  });
-
-  it('後ろ向き(すでに読んだターンより前)には戻らない', () => {
-    useTrade.getState().markNewsSeen('daily', 5);
-    const before = useTrade.getState().daily;
-    useTrade.getState().markNewsSeen('daily', 2);
-    expect(useTrade.getState().daily).toBe(before);
-  });
-});
-
-describe('useTrade: 到着イベントの解決(嵐・海賊)', () => {
+describe('useTrade: 到着イベントの解決(嵐・海賊、T-851で再度ON)', () => {
   beforeEach(() => {
     useTrade.setState({ daily: null, free: null });
     useTrade.getState().ensureDaily('2026-08-15', 1);
-  });
-
-  it('RISK_EVENTS_ENABLEDがOFFの間は、何ターン解決しても残高・在庫が変わらない(T-843)', () => {
-    useTrade.getState().trade('daily', 'buy', 'wheat', 10, 1, 50, 100);
-    const before = useTrade.getState().daily!;
-    useTrade.getState().resolveArrivals('daily', 100);
-    const after = useTrade.getState().daily!;
-    expect(after.balance).toBe(before.balance);
-    expect(after.inventory).toEqual(before.inventory);
-    expect(after.lastResolvedTurn).toBe(100);
   });
 
   it('resolveArrivalsはlastResolvedTurnを進める', () => {
@@ -264,42 +241,52 @@ describe('useTrade: abandonFree(フリープレイの中断、T-846)', () => {
   });
 });
 
-describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-849)', () => {
+describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-849。T-851でターン跨ぎの不具合を修正)', () => {
   beforeEach(() => {
     useTrade.setState({ daily: null, free: null });
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
   });
 
-  it('startedAtをちょうど1ターンぶん過去にずらす(ターン数を導出するturnAtで1つ進んだと分かる)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('ターンが1つ進み、次のターンの残り時間はまるまる満タンになる(ターン終了間際に押しても即座にまた終わらない)', () => {
     useTrade.getState().ensureFree(1);
-    const before = useTrade.getState().free!.startedAt;
-    const turnBefore = turnAt(Date.now(), before);
+    // ターン1の終わり間際(59秒経過、残り1秒)まで進める。
+    vi.setSystemTime(59_000);
+    const turnBefore = turnAt(Date.now(), useTrade.getState().free!.startedAt);
+    expect(turnBefore).toBe(1);
 
     useTrade.getState().skipTurn('free');
 
     const after = useTrade.getState().free!.startedAt;
-    expect(before - after).toBe(TURN_MS);
-    expect(turnAt(Date.now(), after)).toBe(turnBefore + 1);
+    expect(turnAt(Date.now(), after)).toBe(2); // ターンは1つ進む
+    // 次のターン(ターン2)の残り時間がほぼまるまる残っている(=境目ぴったりで
+    // 即座にターン3へ進んだりしない)ことを確認する。SKIP_TURN_SLACK_MSぶんだけ
+    // 短いのは意図的(画面側のuseTicker(1000, ...)が最大1秒古いままこの直後に
+    // 再描画されても、ターン増加が押した瞬間に見えるようにするため)。
+    expect(after + 2 * TURN_MS - Date.now()).toBe(TURN_MS - SKIP_TURN_SLACK_MS);
   });
 
   it('連続で呼べば、そのぶんターンが進む', () => {
     useTrade.getState().ensureFree(1);
-    const start = useTrade.getState().free!.startedAt;
     useTrade.getState().skipTurn('free');
     useTrade.getState().skipTurn('free');
     useTrade.getState().skipTurn('free');
-    expect(start - useTrade.getState().free!.startedAt).toBe(TURN_MS * 3);
+    expect(turnAt(Date.now(), useTrade.getState().free!.startedAt)).toBe(4);
   });
 
   it('デイリー・フリーそれぞれ独立に動く', () => {
     useTrade.getState().ensureDaily('2026-08-15', 1);
     useTrade.getState().ensureFree(2);
     const dailyBefore = useTrade.getState().daily!.startedAt;
-    const freeBefore = useTrade.getState().free!.startedAt;
 
     useTrade.getState().skipTurn('free');
 
     expect(useTrade.getState().daily!.startedAt).toBe(dailyBefore);
-    expect(useTrade.getState().free!.startedAt).toBe(freeBefore - TURN_MS);
+    expect(turnAt(Date.now(), useTrade.getState().free!.startedAt)).toBe(2);
   });
 
   it('セッションが無いモードへの呼び出しは何もしない(落ちない)', () => {
@@ -313,5 +300,89 @@ describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-8
     const before = useTrade.getState().free;
     useTrade.getState().skipTurn('free');
     expect(useTrade.getState().free).toBe(before);
+  });
+
+  it('画面側のuseTicker(1000, ...)が最大1秒古いままでも、ターン増加は即座に反映される(T-851の不具合再発防止)', () => {
+    useTrade.getState().ensureFree(1);
+    vi.setSystemTime(59_000);
+    const clickTime = Date.now();
+
+    useTrade.getState().skipTurn('free');
+
+    const after = useTrade.getState().free!.startedAt;
+    // useTickerは最大999ms古い`now`を使って再描画されうる。そのワースト
+    // ケースでもターンが1つ進んで見えることを確認する。
+    const staleNow = clickTime - 999;
+    expect(turnAt(staleNow, after)).toBe(2);
+  });
+});
+
+describe('migrateTradeState: 永続化スキーマのv1→v2移行(T-851)', () => {
+  it('個数だけの旧在庫を{units, avgCost}に変換する(単価は基準価格で仮置き)', () => {
+    const migrated = migrateTradeState({
+      daily: {
+        dateKey: '2026-08-16',
+        daySeed: 1,
+        startedAt: 0,
+        balance: 5000,
+        inventory: { wheat: 5, gem: 2 },
+        shipTier: 2,
+        history: [],
+        lastSeenTurn: 3,
+        lastResolvedTurn: 0,
+        endedAt: null,
+      },
+      free: null,
+    });
+
+    expect(migrated.daily?.inventory.wheat).toEqual({ units: 5, avgCost: 100 });
+    expect(migrated.daily?.inventory.gem).toEqual({ units: 2, avgCost: 45_000 });
+    // 元の他フィールド(dateKey・balance・shipTier等)はそのまま引き継ぐ。
+    expect(migrated.daily?.dateKey).toBe('2026-08-16');
+    expect(migrated.daily?.balance).toBe(5000);
+    expect(migrated.daily?.shipTier).toBe(2);
+    // lastSeenTurnは廃止したフィールドなので残らない。
+    expect(migrated.daily).not.toHaveProperty('lastSeenTurn');
+  });
+
+  it('T-851で廃止した商品(例: 木材)の保有分は失われる(その商品はもう売買できないため)', () => {
+    const migrated = migrateTradeState({
+      daily: {
+        dateKey: '2026-08-16',
+        daySeed: 1,
+        startedAt: 0,
+        balance: 1000,
+        inventory: { timber: 10, wheat: 3 },
+        shipTier: 0,
+        history: [],
+        lastResolvedTurn: 0,
+        endedAt: null,
+      },
+      free: null,
+    });
+
+    expect(Object.keys(migrated.daily?.inventory ?? {})).not.toContain('timber');
+    expect(migrated.daily?.inventory.wheat).toEqual({ units: 3, avgCost: 100 });
+  });
+
+  it('セッションが無ければnullのまま', () => {
+    expect(migrateTradeState({ daily: null, free: null })).toEqual({ daily: null, free: null });
+  });
+
+  it('すでに新形式({units, avgCost})の在庫はそのまま通す', () => {
+    const migrated = migrateTradeState({
+      daily: null,
+      free: {
+        daySeed: 1,
+        startedAt: 0,
+        balance: 1000,
+        inventory: { wheat: { units: 5, avgCost: 120 } },
+        shipTier: 0,
+        history: [],
+        lastResolvedTurn: 0,
+        endedAt: null,
+      },
+    });
+    expect(migrated.free?.inventory.wheat).toEqual({ units: 5, avgCost: 120 });
   });
 });

@@ -19,43 +19,45 @@ export type CommodityId =
   | 'coffee'
   | 'cotton'
   | 'wool'
-  | 'timber'
   | 'iron'
   | 'silk'
-  | 'leather'
   | 'porcelain'
-  | 'glassware'
-  | 'tobacco'
-  | 'rare-metal'
-  | 'ivory'
   | 'amber'
+  | 'rare-metal'
   | 'gem'
   | 'gold';
 
 export type Commodity = { id: CommodityId; name: string; basePrice: number };
 
-/** 20商品(T-844、ユーザー要望「商品を20ほどに増やしてほしい」)。基準価格の昇順。 */
+/**
+ * 15商品(T-851、ユーザー要望「商品の種類を5種類くらい減らしてほしい」。元は20種
+ * 〈T-844〉だったが、独立枠〈他の商品と相関しない〉のうち5種
+ * 〈木材/革/ガラス細工/煙草/象牙〉を間引いた。相関ペア〈`CORRELATIONS`参照〉は
+ * どちらも欠けると成立しないため対象外)。基準価格の昇順。
+ *
+ * 後半4種(琥珀/レアメタル/宝石/金塊)は現実でも高価な品という設定で、基準価格を
+ * 意図的に`STARTING_BALANCE`(10,000)より高く設定してある(T-851、ユーザー要望
+ * 「レアメタル等、現実で高価なものはゲームがある程度進んでからでないと購入
+ * できない価格にして」)。通常時の価格帯(基準の0.5〜2倍)の下限を取っても
+ * 開始残高だけでは1個も買えない、つまり船を育てて元手を増やすまでは
+ * 手が出ない(ニュースで運良く暴落〈スパイク〉した場合を除く)。
+ */
 export const COMMODITIES: readonly Commodity[] = [
   { id: 'wheat', name: '小麦', basePrice: 100 },
   { id: 'salt', name: '塩', basePrice: 150 },
-  { id: 'timber', name: '木材', basePrice: 200 },
-  { id: 'tea', name: '茶葉', basePrice: 250 },
+  { id: 'tea', name: '茶葉', basePrice: 220 },
   { id: 'cotton', name: '綿花', basePrice: 300 },
-  { id: 'wine', name: '葡萄酒', basePrice: 350 },
-  { id: 'wool', name: '羊毛', basePrice: 400 },
-  { id: 'iron', name: '鉄鉱石', basePrice: 450 },
-  { id: 'spice', name: '香辛料', basePrice: 500 },
-  { id: 'coffee', name: '珈琲豆', basePrice: 550 },
-  { id: 'leather', name: '革', basePrice: 600 },
-  { id: 'glassware', name: 'ガラス細工', basePrice: 700 },
-  { id: 'tobacco', name: '煙草', basePrice: 750 },
-  { id: 'silk', name: '絹', basePrice: 800 },
-  { id: 'porcelain', name: '陶磁器', basePrice: 900 },
-  { id: 'amber', name: '琥珀', basePrice: 1_800 },
-  { id: 'rare-metal', name: 'レアメタル', basePrice: 2_000 },
-  { id: 'ivory', name: '象牙', basePrice: 2_500 },
-  { id: 'gem', name: '宝石', basePrice: 5_000 },
-  { id: 'gold', name: '金塊', basePrice: 6_000 },
+  { id: 'wine', name: '葡萄酒', basePrice: 380 },
+  { id: 'wool', name: '羊毛', basePrice: 450 },
+  { id: 'iron', name: '鉄鉱石', basePrice: 550 },
+  { id: 'spice', name: '香辛料', basePrice: 700 },
+  { id: 'coffee', name: '珈琲豆', basePrice: 850 },
+  { id: 'silk', name: '絹', basePrice: 1_200 },
+  { id: 'porcelain', name: '陶磁器', basePrice: 2_500 },
+  { id: 'amber', name: '琥珀', basePrice: 22_000 },
+  { id: 'rare-metal', name: 'レアメタル', basePrice: 28_000 },
+  { id: 'gem', name: '宝石', basePrice: 45_000 },
+  { id: 'gold', name: '金塊', basePrice: 60_000 },
 ];
 
 export const TURNS_PER_DAY = 15;
@@ -83,10 +85,19 @@ export const SHIP_TIERS: readonly { capacity: number; upgradeCost: number }[] = 
  * 15ターン×複数日を回す)して調整した値。これより緩めると、ヒントを常に信じて
  * 全額つぎ込むだけの単純な戦略で数日のうちに残高が現実離れした桁まで膨れ上がる
  * ことを確認済み(素の ln(2)・spike4%・手数料0% では初日だけで約1000倍になった)。
+ *
+ * T-851(ユーザー要望「価格の変動はもう少し大きくてよい」)で通常時の値幅を
+ * 0.5〜2倍に拡げた。ただし特価(スパイク、1/100〜100倍)は**ニュースの対象商品
+ * (直前のターンに見たヒントが指す商品)だけ**に許すことで、ニュースに無関係な
+ * 商品まで際限なく荒れないようにし、資金増殖の歯止め(下の回帰テスト)を保つ。
+ * `HINT_SPIKE_CHANCE`は0.02に調整済み(0.1では40日シミュレーションの残高が
+ * 7億超まで膨らみ1e9の上限にほぼ張り付いた。0.02なら1200万前後で収まり、
+ * 特価の楽しさと資金増殖の歯止めの両立が取れる)。
  */
-const SPIKE_CHANCE = 0.01;
 const HINT_ACCURACY = 0.7;
-const NORMAL_LOG_RANGE = Math.log(1.3);
+const NORMAL_LOG_RANGE = Math.log(2);
+/** ニュース対象商品が特価(スパイク)になる確率。 */
+const HINT_SPIKE_CHANCE = 0.02;
 const SPIKE_LOG_MIN = Math.log(5);
 const SPIKE_LOG_MAX = Math.log(100);
 /** 売却時の手数料。往復取引での際限のない増殖を抑える(実装前シミュレーションで確認)。 */
@@ -101,9 +112,8 @@ export type NewsHint = { commodityId: CommodityId; direction: 1 | -1 };
  * 嗜好品/繊維原料はまとめて動く、という想定)、`silk`↔`rare-metal`は逆方向
  * (戦争のニュースはレアメタルの軍需を押し上げつつ絹の交易路を混乱させて下げる)、
  * `gem`↔`gold`は同方向(どちらも資産保全先としての貴金属・宝飾の需要が連動する
- * 想定)。残り10商品(timber/wine/iron/leather/porcelain/glassware/tobacco/
- * ivory/amber)はあえてどれとも連動しない独立枠のまま残した
- * (全商品を相関させると読みが複雑になりすぎるため)。
+ * 想定)。残り5商品(wine/iron/spice/porcelain/amber)はあえてどれとも連動しない
+ * 独立枠のまま残した(全商品を相関させると読みが複雑になりすぎるため)。
  */
 const CORRELATIONS: Partial<Record<CommodityId, { partner: CommodityId; sameDirection: boolean }>> = {
   wheat: { partner: 'salt', sameDirection: true },
@@ -135,7 +145,7 @@ export function correlationPartnerOf(id: CommodityId): { partner: CommodityId; s
 
 /**
  * 港ごとの取り扱い商品数(T-844、ユーザー要望「港ごとに扱う商品は5から8種程度」)。
- * 全20商品のうち、この範囲の個数だけをその港が扱う。扱っていない商品は
+ * 全15商品(T-851で20種から間引いた)のうち、この範囲の個数だけをその港が扱う。扱っていない商品は
  * その港では買えず、売る場合は `OFF_MARKET_SELL_RATIO`(基準価格の半分)になる。
  */
 export const PORT_ASSORTMENT_MIN = 5;
@@ -145,7 +155,7 @@ export const OFF_MARKET_SELL_RATIO = 0.5;
 
 /**
  * turn(1始まり)の港が扱う商品のIDの配列(5〜8種)。(シード, ターン)だけから
- * 決定的に決まる(Fisher-Yatesで20商品をシャッフルし、先頭から必要数だけ取る)。
+ * 決定的に決まる(Fisher-Yatesで15商品をシャッフルし、先頭から必要数だけ取る)。
  */
 export function portAssortmentForTurn(daySeed: number, turn: number): CommodityId[] {
   const rng = createRng(subSeed(daySeed, turn, 0, 500));
@@ -199,8 +209,9 @@ function priceMultiplier(
 
   const commodityId = COMMODITIES[commodityIndex]!.id;
   const signRoll = rngSign();
+  const isHintTarget = hint !== null && commodityIndexOf(hint.commodityId) === commodityIndex;
   let sign: 1 | -1;
-  if (hint && commodityIndexOf(hint.commodityId) === commodityIndex) {
+  if (hint && isHintTarget) {
     const matchesHint = signRoll < HINT_ACCURACY;
     sign = matchesHint ? hint.direction : ((hint.direction * -1) as 1 | -1);
   } else {
@@ -214,7 +225,9 @@ function priceMultiplier(
     }
   }
 
-  const isSpike = rngSpike() < SPIKE_CHANCE;
+  // 特価(スパイク、1/100〜100倍)はニュースの対象商品だけに起きる(T-851)。
+  // それ以外の商品は常に NORMAL_LOG_RANGE(0.5〜2倍)の範囲にとどまる。
+  const isSpike = isHintTarget && rngSpike() < HINT_SPIKE_CHANCE;
   const magnitude = isSpike
     ? SPIKE_LOG_MIN + rngMag() * (SPIKE_LOG_MAX - SPIKE_LOG_MIN)
     : rngMag() * NORMAL_LOG_RANGE;
@@ -284,10 +297,18 @@ export function turnEndsAt(startedAt: number, turn: number): number {
   return startedAt + turn * TURN_MS;
 }
 
-export type Inventory = Partial<Record<CommodityId, number>>;
+/**
+ * 保有数だけでなく、平均仕入れ単価(`avgCost`)も持つ(T-851、ユーザー要望
+ * 「在庫の商品については購入したときの単価を表示し、買い増したら合算して
+ * いくらになるか表示してほしい」)。買い増すたびに加重平均で更新する
+ * (`buyCommodity`参照)。売っても`avgCost`自体は変わらない(残った分の
+ * 平均取得単価は変わらないという、通常の移動平均法の考え方)。
+ */
+export type InventoryEntry = { units: number; avgCost: number };
+export type Inventory = Partial<Record<CommodityId, InventoryEntry>>;
 
 export function inventoryTotal(inventory: Inventory): number {
-  return COMMODITIES.reduce((sum, c) => sum + (inventory[c.id] ?? 0), 0);
+  return COMMODITIES.reduce((sum, c) => sum + (inventory[c.id]?.units ?? 0), 0);
 }
 
 export function capacityOf(shipTier: number): number {
@@ -299,6 +320,7 @@ export type TradeOutcome = { balance: number; inventory: Inventory; units: numbe
 /**
  * 指定数量を買う。残高で買える数・在庫の空き(全商品共通)のどちらか小さい方に
  * クランプする(要求数がそれを超えても落ちない。0個確定なら在庫・残高は変えない)。
+ * すでに持っている分があれば、平均仕入れ単価を加重平均で更新する。
  */
 export function buyCommodity(
   balance: number,
@@ -312,9 +334,14 @@ export function buyCommodity(
   const spaceLeft = Math.max(0, capacity - inventoryTotal(inventory));
   const units = Math.max(0, Math.min(requestedUnits, affordable, spaceLeft));
   if (units === 0) return { balance, inventory, units: 0 };
+  const existing = inventory[commodityId];
+  const existingUnits = existing?.units ?? 0;
+  const existingCost = existingUnits * (existing?.avgCost ?? 0);
+  const newUnits = existingUnits + units;
+  const avgCost = (existingCost + units * price) / newUnits;
   return {
     balance: balance - units * price,
-    inventory: { ...inventory, [commodityId]: (inventory[commodityId] ?? 0) + units },
+    inventory: { ...inventory, [commodityId]: { units: newUnits, avgCost } },
     units,
   };
 }
@@ -327,13 +354,14 @@ export function sellCommodity(
   price: number,
   requestedUnits: number,
 ): TradeOutcome {
-  const held = inventory[commodityId] ?? 0;
+  const held = inventory[commodityId]?.units ?? 0;
   const units = Math.max(0, Math.min(requestedUnits, held));
   if (units === 0) return { balance, inventory, units: 0 };
   const proceeds = Math.round(units * price * (1 - SELL_FEE));
+  const avgCost = inventory[commodityId]?.avgCost ?? 0;
   return {
     balance: balance + proceeds,
-    inventory: { ...inventory, [commodityId]: held - units },
+    inventory: { ...inventory, [commodityId]: { units: held - units, avgCost } },
     units,
   };
 }
@@ -356,15 +384,15 @@ export function applyShipUpgrade(balance: number, shipTier: number): ShipUpgrade
 export type PortEvent = { kind: 'storm'; fraction: number } | { kind: 'pirates'; fraction: number } | null;
 
 /**
- * 一時的にOFF(ユーザー要望、2026-08-16)。実装・テストはそのまま残し、
- * 呼び出し側(`tradeStore.ts`の`resolveArrivals`、`TradePage.tsx`の表示)だけで
- * 発生させないようにゲートする。`portEventForTurn`自体は変えない
- * (再度ONにするときに価格モデルと同じ形で戻せるようにするため)。
+ * T-843で一時OFFにしていたが、T-851で再度ONにする(ユーザー要望「発生前のターンで
+ * 予兆を報じてほしい」)。今回は発生前のターンに`upcomingEventForTurn`で予兆(種類の
+ * みで規模は伏せる)を必ず報じるため、完全な不意打ちだった以前とは体験が異なる。
+ * 発生確率も合計約1/5に上げた(下の`STORM_CHANCE`/`PIRATE_CHANCE`)。
  */
-export const RISK_EVENTS_ENABLED = false;
+export const RISK_EVENTS_ENABLED = true;
 
-const STORM_CHANCE = 0.05;
-const PIRATE_CHANCE = 0.05;
+const STORM_CHANCE = 0.1;
+const PIRATE_CHANCE = 0.1;
 const STORM_FRACTION_RANGE: [number, number] = [0.1, 0.3];
 const PIRATE_FRACTION_RANGE: [number, number] = [0.1, 0.25];
 
@@ -385,6 +413,23 @@ export function portEventForTurn(daySeed: number, turn: number): PortEvent {
   return null;
 }
 
+/**
+ * 次の港(turn+1)で起きるイベントを、今のターンのうちに示唆する(T-851、ユーザー要望
+ * 「発生する前のターンで、発生を示唆する内容をニュースの下に2つ目のニュースとして
+ * 報じてほしい」)。`portEventForTurn`と同じ(シード,ターン+1)からそのまま決まるため
+ * 予兆は100%当たる(=はずれる予兆は無い)。ただし呼び出し側(UI)には`kind`しか渡さず、
+ * 規模(`fraction`)までは見せない。`turnLimit`は`newsHintForTurn`と同じ考え方で、
+ * 次の港が無い最終ターンには出さない。
+ */
+export function upcomingEventForTurn(
+  daySeed: number,
+  turn: number,
+  turnLimit: number | null = TURNS_PER_DAY,
+): PortEvent {
+  if (turn < 1 || (turnLimit !== null && turn >= turnLimit)) return null;
+  return portEventForTurn(daySeed, turn + 1);
+}
+
 export type ArrivalOutcome = { balance: number; inventory: Inventory };
 
 /**
@@ -401,9 +446,12 @@ export function applyPortEvent(balance: number, inventory: Inventory, event: Por
 
   const next: Inventory = {};
   for (const c of COMMODITIES) {
-    const held = inventory[c.id] ?? 0;
-    const remaining = held - Math.floor(held * event.fraction);
-    if (remaining > 0) next[c.id] = remaining;
+    const entry = inventory[c.id];
+    if (!entry) continue;
+    const remaining = entry.units - Math.floor(entry.units * event.fraction);
+    // 平均仕入れ単価は失った分では変わらない(残った分をいくらで仕入れたかは
+    // 変わらないため、`avgCost`はそのまま引き継ぐ)。
+    if (remaining > 0) next[c.id] = { units: remaining, avgCost: entry.avgCost };
   }
   return { balance, inventory: next };
 }

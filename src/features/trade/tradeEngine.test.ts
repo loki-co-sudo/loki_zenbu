@@ -23,6 +23,7 @@ import {
   turnAt,
   turnAtUnlimited,
   turnEndsAt,
+  upcomingEventForTurn,
   type CommodityId,
   type Inventory,
   type PortEvent,
@@ -88,11 +89,14 @@ describe('pricesAtTurn: 決定性(T-844で港の品揃えぶんだけを返す�
     }
   });
 
-  it('通常時の価格は基準の0.5〜2倍程度、まれに100倍近くまで振れる(1000ターン分の分布確認)', () => {
+  it('通常時の価格は基準の0.5〜2倍ほどに拡がり、ニュース対象商品はまれに1/100〜100倍近くまで振れる(T-851、1000ターン分の分布確認)', () => {
     let maxRatio = 0;
     let minRatio = Infinity;
+    // turnLimit: null(フリープレイと同じ、上限なし)でないと、TURNS_PER_DAYを超えた
+    // ターンではnewsHintForTurnが常にnullになり、ニュース対象商品しか起きない
+    // 特価(スパイク)が15ターン目以降まったく検証できなくなる。
     for (let turn = 1; turn <= 1000; turn++) {
-      const prices = pricesAtTurn(999, turn);
+      const prices = pricesAtTurn(999, turn, null);
       for (const c of COMMODITIES) {
         const price = prices[c.id];
         if (price === undefined) continue;
@@ -101,8 +105,9 @@ describe('pricesAtTurn: 決定性(T-844で港の品揃えぶんだけを返す�
         minRatio = Math.min(minRatio, ratio);
       }
     }
-    // まれな急騰(spike)を含めても異常な桁(1000倍等)には広がらないこと
-    expect(maxRatio).toBeGreaterThan(2); // spikeが実際に発生していること自体の確認
+    // 通常時の上限(2倍)を大きく超えていれば、それは特価(スパイク)が実際に
+    // 発生した証拠になる(2倍ちょうど付近は通常変動でも届きうるため、5倍を境にする)。
+    expect(maxRatio).toBeGreaterThan(5);
     expect(maxRatio).toBeLessThan(150);
     expect(minRatio).toBeGreaterThan(1 / 150);
   });
@@ -252,34 +257,47 @@ describe('buyCommodity / sellCommodity: 在庫上限と残高のクランプ', (
     const result = buyCommodity(250, {}, 'wheat', 100, 10, 100);
     expect(result.units).toBe(2); // 250 / 100 = 2.5 → 2個
     expect(result.balance).toBe(50);
-    expect(result.inventory.wheat).toBe(2);
+    expect(result.inventory.wheat).toEqual({ units: 2, avgCost: 100 });
   });
 
   it('在庫の空きが無ければ買えない(全商品共通の容量)', () => {
-    const inventory: Inventory = { spice: 100 };
+    const inventory: Inventory = { spice: { units: 100, avgCost: 700 } };
     const result = buyCommodity(1_000_000, inventory, 'wheat', 100, 10, 100);
     expect(result.units).toBe(0);
     expect(result.inventory).toBe(inventory); // 変化なし
   });
 
   it('容量の空きぶんだけにクランプする(他商品と合算で見る)', () => {
-    const inventory: Inventory = { spice: 95 };
+    const inventory: Inventory = { spice: { units: 95, avgCost: 700 } };
     const result = buyCommodity(1_000_000, inventory, 'wheat', 100, 10, 100);
     expect(result.units).toBe(5);
     expect(inventoryTotal(result.inventory)).toBe(100);
   });
 
+  it('買い増すと平均仕入れ単価が加重平均で更新される', () => {
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 100 } };
+    const result = buyCommodity(10_000, inventory, 'wheat', 200, 10, 100);
+    // (10個×100円 + 10個×200円) / 20個 = 150円
+    expect(result.inventory.wheat).toEqual({ units: 20, avgCost: 150 });
+  });
+
   it('手持ち以上は売れない', () => {
-    const inventory: Inventory = { wheat: 3 };
+    const inventory: Inventory = { wheat: { units: 3, avgCost: 100 } };
     const result = sellCommodity(0, inventory, 'wheat', 100, 10);
     expect(result.units).toBe(3);
-    expect(result.inventory.wheat).toBe(0);
+    expect(result.inventory.wheat?.units).toBe(0);
   });
 
   it('売却額は手数料が引かれる', () => {
-    const inventory: Inventory = { wheat: 10 };
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 100 } };
     const result = sellCommodity(0, inventory, 'wheat', 100, 10);
     expect(result.balance).toBe(Math.round(10 * 100 * 0.95));
+  });
+
+  it('売っても平均仕入れ単価は変わらない(残った分の取得単価は同じ)', () => {
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 120 } };
+    const result = sellCommodity(0, inventory, 'wheat', 200, 4);
+    expect(result.inventory.wheat).toEqual({ units: 6, avgCost: 120 });
   });
 
   it('0個確定のときは残高・在庫の参照が変わらない(無駄な再描画を避ける)', () => {
@@ -299,7 +317,7 @@ describe('buyCommodity / sellCommodity: 在庫上限と残高のクランプ', (
       const id = commodityIds[i % commodityIds.length]!;
       const price = 10 + (i % 7) * 3;
       if (i % 3 === 0) {
-        const held = inventory[id] ?? 0;
+        const held = inventory[id]?.units ?? 0;
         const sold = sellCommodity(balance, inventory, id, price, held > 0 ? Math.ceil(held / 2) : 0);
         balance = sold.balance;
         inventory = sold.inventory;
@@ -341,7 +359,7 @@ describe('capacityOf / applyShipUpgrade', () => {
   });
 });
 
-describe('correlationPartnerOf: 商品の相関(ニュース連鎖、T-844で20商品ぶんに拡張)', () => {
+describe('correlationPartnerOf: 商品の相関(ニュース連鎖)', () => {
   it('小麦↔塩は同方向、絹↔レアメタルは逆方向、宝石↔金塊は同方向', () => {
     expect(correlationPartnerOf('wheat')).toEqual({ partner: 'salt', sameDirection: true });
     expect(correlationPartnerOf('salt')).toEqual({ partner: 'wheat', sameDirection: true });
@@ -351,15 +369,20 @@ describe('correlationPartnerOf: 商品の相関(ニュース連鎖、T-844で20�
     expect(correlationPartnerOf('gold')).toEqual({ partner: 'gem', sameDirection: true });
   });
 
-  it('相関の無い独立枠の商品もある(例: 木材)', () => {
-    expect(correlationPartnerOf('timber')).toBeNull();
+  it('相関の無い独立枠の商品もある(例: 葡萄酒)', () => {
+    expect(correlationPartnerOf('wine')).toBeNull();
   });
 
   it('相関先が今・次の港どちらでも扱われているときだけ、ニュースの方向が弱く波及する(直接のヒントより精度は落ちる)', () => {
     let matches = 0;
     let total = 0;
+    // サンプル数を増やす理由: この検証は「турnの価格」と「turn+1の価格」という
+    // 2つの独立したノイズを比較する間接的な手法のため、T-851で通常時の値幅を
+    // 0.5〜2倍に拡げた影響で観測される精度が薄まる(実測は0.55前後ではなく0.52前後に
+    // 収束する。エンジン側の SECONDARY_HINT_ACCURACY=0.55 自体は変えていない)。
+    // 薄まった信号を安定して検出するため8000シードぶん回す。
     for (let turn = 1; turn < TURNS_PER_DAY; turn++) {
-      for (let daySeed = 1; daySeed <= 1000; daySeed++) {
+      for (let daySeed = 1; daySeed <= 8000; daySeed++) {
         const hint = newsHintForTurn(daySeed, turn);
         if (!hint) continue;
         const correlation = correlationPartnerOf(hint.commodityId);
@@ -380,12 +403,12 @@ describe('correlationPartnerOf: 商品の相関(ニュース連鎖、T-844で20�
     expect(total).toBeGreaterThan(20); // 十分なサンプル数が取れていること自体の確認
     const accuracy = matches / total;
     // 直接のヒントよりは弱いが、コイン投げ(50%)よりは当てになる余波。
-    expect(accuracy).toBeGreaterThan(0.5);
-    expect(accuracy).toBeLessThan(0.7);
+    expect(accuracy).toBeGreaterThan(0.51);
+    expect(accuracy).toBeLessThan(0.6);
   });
 });
 
-describe('portEventForTurn / applyPortEvent: 嵐・海賊(実装は残すがT-843でOFF)', () => {
+describe('portEventForTurn / applyPortEvent: 嵐・海賊(T-851で再度ON)', () => {
   it('同じ(シード,ターン)なら同じイベント', () => {
     expect(portEventForTurn(20260815, 5)).toEqual(portEventForTurn(20260815, 5));
   });
@@ -398,13 +421,13 @@ describe('portEventForTurn / applyPortEvent: 嵐・海賊(実装は残すがT-84
   });
 
   it('イベントが無ければ残高・在庫は変わらない', () => {
-    const inventory: Inventory = { wheat: 10 };
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 100 } };
     const result = applyPortEvent(1000, inventory, null);
     expect(result).toEqual({ balance: 1000, inventory });
   });
 
   it('海賊は残高だけを割合ぶん減らし、在庫には触れない', () => {
-    const inventory: Inventory = { wheat: 10 };
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 100 } };
     const event: PortEvent = { kind: 'pirates', fraction: 0.2 };
     const result = applyPortEvent(1000, inventory, event);
     expect(result.balance).toBe(800);
@@ -412,16 +435,16 @@ describe('portEventForTurn / applyPortEvent: 嵐・海賊(実装は残すがT-84
   });
 
   it('嵐は在庫だけを割合ぶん減らし、残高には触れない(端数は切り捨て)', () => {
-    const inventory: Inventory = { wheat: 10, gem: 3 };
+    const inventory: Inventory = { wheat: { units: 10, avgCost: 100 }, gem: { units: 3, avgCost: 45_000 } };
     const event: PortEvent = { kind: 'storm', fraction: 0.25 };
     const result = applyPortEvent(1000, inventory, event);
     expect(result.balance).toBe(1000);
-    expect(result.inventory.wheat).toBe(8); // 10 - floor(10*0.25)=10-2
-    expect(result.inventory.gem).toBe(3); // 3 - floor(3*0.25)=3-0
+    expect(result.inventory.wheat).toEqual({ units: 8, avgCost: 100 }); // 10 - floor(10*0.25)=10-2
+    expect(result.inventory.gem).toEqual({ units: 3, avgCost: 45_000 }); // 3 - floor(3*0.25)=3-0
   });
 
   it('嵐で在庫が0になった商品はキーごと消える(0が居座らない)', () => {
-    const inventory: Inventory = { wheat: 1 };
+    const inventory: Inventory = { wheat: { units: 1, avgCost: 100 } };
     const event: PortEvent = { kind: 'storm', fraction: 1 };
     const result = applyPortEvent(1000, inventory, event);
     expect(result.inventory.wheat).toBeUndefined();
@@ -433,14 +456,37 @@ describe('portEventForTurn / applyPortEvent: 嵐・海賊(実装は残すがT-84
   });
 });
 
-describe('資金増殖の歯止め(実装前シミュレーションの回帰テスト、T-844で品揃え・投げ売りを反映)', () => {
+describe('upcomingEventForTurn: イベントの予兆(T-851、ユーザー要望「発生前のターンで示唆してほしい」)', () => {
+  it('turn+1のportEventForTurnと一致する(予兆は100%当たる)', () => {
+    for (let turn = 1; turn < TURNS_PER_DAY; turn++) {
+      expect(upcomingEventForTurn(20260815, turn)).toEqual(portEventForTurn(20260815, turn + 1));
+    }
+  });
+
+  it('最終ターン(次の港が無い)には出ない', () => {
+    expect(upcomingEventForTurn(20260815, TURNS_PER_DAY)).toBeNull();
+  });
+
+  it('turn=0以下には出ない', () => {
+    expect(upcomingEventForTurn(20260815, 0)).toBeNull();
+  });
+
+  it('turnLimit: nullを渡すと、上限を超えたターンでも予兆が求まる(フリープレイ用)', () => {
+    expect(upcomingEventForTurn(20260815, TURNS_PER_DAY + 3, null)).toEqual(
+      portEventForTurn(20260815, TURNS_PER_DAY + 4),
+    );
+  });
+});
+
+describe('資金増殖の歯止め(実装前シミュレーションの回帰テスト、T-851でニュース対象商品の特価・リスクイベント再ONを反映)', () => {
   /**
    * 「ヒントの方向が上がるなら今の港の品揃え内でその商品に全力を注ぎ、次のターンで
    * 全部売る(市場価格 or 投げ売り)」という単純な貪欲戦略を複数日ぶん走らせても、
    * 残高が現実離れした桁(1e9等)まで際限なく膨れ上がらないことを確認する。
-   * 20商品・港ごとの品揃え・投げ売りルールを追加した後にNode上で再シミュレーションし、
-   * このモデルではむしろ増殖が強く抑制される(品揃えが変わると投げ売りリスクを負う)
-   * ことを確認済み。
+   * このシミュレーションはリスクイベント(嵐・海賊)を毎ターン無条件に適用する一方、
+   * `upcomingEventForTurn`が出す予兆(UI側の機能)を一切読まずに動くため、
+   * 予兆を見て在庫や残高を減らして被害を避けるプレイヤーより**不利な下限**になる
+   * (=実際のプレイならここより資産が残りやすい)。
    */
   function simulateGreedyDay(daySeed: number, startBalance: number, startInventory: Inventory, capacity: number) {
     let balance = startBalance;
@@ -454,7 +500,7 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
       const prices = pricesAtTurn(daySeed, turn);
 
       for (const c of COMMODITIES) {
-        const held = inventory[c.id] ?? 0;
+        const held = inventory[c.id]?.units ?? 0;
         if (held > 0) {
           const sold = sellCommodity(balance, inventory, c.id, effectiveSellPrice(c.id, prices), held);
           balance = sold.balance;
@@ -486,7 +532,7 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
 
     const finalPrices = pricesAtTurn(daySeed, TURNS_PER_DAY);
     for (const c of COMMODITIES) {
-      const held = inventory[c.id] ?? 0;
+      const held = inventory[c.id]?.units ?? 0;
       if (held > 0) {
         const sold = sellCommodity(balance, inventory, c.id, effectiveSellPrice(c.id, finalPrices), held);
         balance = sold.balance;
@@ -511,8 +557,8 @@ describe('資金増殖の歯止め(実装前シミュレーションの回帰テ
       shipTier = upgraded.shipTier;
     }
 
-    // 実装前シミュレーション(同戦略)では、品揃えの変化に伴う投げ売りリスクにより
-    // むしろ増殖が強く抑えられることを確認済み(1万前後で推移することが多い)。
+    // HINT_SPIKE_CHANCEを0.02に調整した後は1200万前後で収まることを確認済み
+    // (0.1のままだと7億超まで膨らみ1e9の上限にほぼ張り付いていた)。
     // 1e9(10億)を超えるようなら価格モデルのパラメータを見直すサイン。
     expect(balance).toBeLessThan(1_000_000_000);
     expect(balance).toBeGreaterThan(0);

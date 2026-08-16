@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persisted } from '@/shared/storage/persist';
 import {
+  COMMODITIES,
   RISK_EVENTS_ENABLED,
   STARTING_BALANCE,
   TURN_MS,
@@ -11,6 +12,7 @@ import {
   sellCommodity,
   type CommodityId,
   type Inventory,
+  type InventoryEntry,
 } from './tradeEngine';
 
 export type Mode = 'daily' | 'free';
@@ -26,10 +28,12 @@ export type TradeLogEntry = {
 };
 
 const HISTORY_LIMIT = 100;
+/** skipTurnが余分に戻す時間。理由は`skipTurn`のコメント参照(useTickerの更新間隔ぶん)。 */
+export const SKIP_TURN_SLACK_MS = 1_000;
 
 /**
  * 1つの財布の中身。デイリーとフリープレイでそれぞれ別に持つ(完全に別の財布、
- * ユーザー決定)。デイリーは `dateKey` が変わるたびに `startedAt`/`lastSeenTurn` だけ
+ * ユーザー決定)。デイリーは `dateKey` が変わるたびに `startedAt` だけ
  * 作り直し、`balance`/`inventory`/`shipTier`/`history` は日をまたいで持ち越す。
  */
 export type Session = {
@@ -42,12 +46,9 @@ export type Session = {
   inventory: Inventory;
   shipTier: number;
   history: TradeLogEntry[];
-  /** ニュースを「そのターンにつき1回だけ」出すための既読ターン。 */
-  lastSeenTurn: number;
   /**
    * 到着イベント(嵐・海賊)の残高・在庫への反映を「そのターンにつき1回だけ」
-   * 適用済みにするための解決済みターン。表示の既読(`lastSeenTurn`)とは別に持つ。
-   * 効果はモーダルを閉じるかどうかに関わらず到着した瞬間に反映したいため。
+   * 適用済みにするための解決済みターン。
    */
   lastResolvedTurn: number;
   /**
@@ -68,7 +69,6 @@ function freshSession(daySeed: number, dateKey?: string): Session {
     inventory: {},
     shipTier: 0,
     history: [],
-    lastSeenTurn: 0,
     lastResolvedTurn: 0,
     endedAt: null,
   };
@@ -84,7 +84,6 @@ function carryOverSession(previous: Session | null, dateKey: string, daySeed: nu
     inventory: previous.inventory,
     shipTier: previous.shipTier,
     history: previous.history,
-    lastSeenTurn: 0,
     lastResolvedTurn: 0,
     endedAt: null,
   };
@@ -110,7 +109,6 @@ export type TradeState = {
 
   trade: (mode: Mode, kind: TradeKind, commodityId: CommodityId, price: number, turn: number, requestedUnits: number, capacity: number) => void;
   upgradeShip: (mode: Mode) => void;
-  markNewsSeen: (mode: Mode, turn: number) => void;
   /**
    * 到着イベント(嵐・海賊)を、まだ解決していないターンぶんまとめて適用する。
    * アプリを閉じている間に複数ターン進んでいても、通った港すべてのイベントを
@@ -125,14 +123,56 @@ export type TradeState = {
   /**
    * 制限時間を待たずに次の港へ能動的に進む(T-849、ユーザー要望)。ターンは
    * 常に実時間の経過(`Date.now() - startedAt`)から導出するので、`startedAt`を
-   * ちょうど1ターンぶん過去にずらすだけで「1ターン進んだ」ことになる
-   * (新しいフィールドを増やさず、既存の時間ベース設計にそのまま乗せる)。
+   * 「今この瞬間がちょうど次のターンの開始時刻」になる値まで動かすだけで
+   * 「1ターン進んだ、かつ次のターンはまるまる残り時間がある」状態になる
+   * (T-851で修正。単純に`TURN_MS`ぶん過去にずらすだけだと、今のターンで
+   * すでに経過していた時間がそのまま次のターンにも引き継がれてしまい、
+   * ターン終了間際に押すと次のターンがほぼ即座にまた終わってしまっていた
+   * 〈=能動的な skip と実時間タイマーが競合して二重にターンが進む不具合〉)。
    */
   skipTurn: (mode: Mode) => void;
 };
 
 function sessionKey(mode: Mode): 'daily' | 'free' {
   return mode;
+}
+
+/**
+ * v1→v2(T-851): (1) 在庫の型が「個数の数値」から「{units, avgCost}」に
+ * 変わった(ユーザー要望「購入したときの単価を表示してほしい」)。個数しか
+ * 分からない旧データは、平均仕入れ単価をその商品の基準価格で仮置きする
+ * (実際の購入単価は失われているため、最善の推測値)。(2) `lastSeenTurn`
+ * (ニュースをモーダルで既読管理していた頃のフィールド、T-851でインライン
+ * 常時表示に変えたため不要になった)を捨てる。(3) T-851で20商品から15商品に
+ * 間引いたため、廃止した商品(木材・革・ガラス細工・煙草・象牙)の保有分は
+ * `COMMODITIES.find` が見つからずそのまま失われる(その商品はもう売買できない
+ * ため、持ち越しようが無い)。
+ * ストア本体から切り離してエクスポートしているのは、実データ(ユーザーの
+ * 進行中デイリー)を通す変換なのでユニットテストで直接確認したいため。
+ */
+export function migrateTradeState(persistedState: unknown): Pick<TradeState, 'daily' | 'free'> {
+  const legacyInventory = (inv: unknown): Inventory => {
+    if (!inv || typeof inv !== 'object') return {};
+    const next: Inventory = {};
+    for (const [id, value] of Object.entries(inv as Record<string, unknown>)) {
+      const commodity = COMMODITIES.find((c) => c.id === id);
+      if (!commodity) continue;
+      if (typeof value === 'number') {
+        next[commodity.id] = { units: value, avgCost: commodity.basePrice };
+      } else if (value && typeof value === 'object' && 'units' in value && 'avgCost' in value) {
+        next[commodity.id] = value as InventoryEntry;
+      }
+    }
+    return next;
+  };
+  const legacySession = (session: unknown): Session | null => {
+    if (!session || typeof session !== 'object') return null;
+    const s = session as Record<string, unknown> & { inventory?: unknown };
+    const { lastSeenTurn: _lastSeenTurn, inventory, ...rest } = s;
+    return { ...(rest as Omit<Session, 'inventory'>), inventory: legacyInventory(inventory) };
+  };
+  const p = (persistedState ?? {}) as { daily?: unknown; free?: unknown };
+  return { daily: legacySession(p.daily), free: legacySession(p.free) };
 }
 
 export const useTrade = create<TradeState>()(
@@ -183,13 +223,6 @@ export const useTrade = create<TradeState>()(
         set({ [key]: next } as Pick<TradeState, 'daily' | 'free'>);
       },
 
-      markNewsSeen: (mode, turn) => {
-        const key = sessionKey(mode);
-        const session = get()[key];
-        if (!session || session.lastSeenTurn >= turn) return;
-        set({ [key]: { ...session, lastSeenTurn: turn } } as Pick<TradeState, 'daily' | 'free'>);
-      },
-
       resolveArrivals: (mode, uptoTurn) => {
         const key = sessionKey(mode);
         const session = get()[key];
@@ -219,13 +252,24 @@ export const useTrade = create<TradeState>()(
         const key = sessionKey(mode);
         const session = get()[key];
         if (!session || session.endedAt !== null) return;
-        set({ [key]: { ...session, startedAt: session.startedAt - TURN_MS } } as Pick<TradeState, 'daily' | 'free'>);
+        const now = Date.now();
+        const currentTurn = Math.floor((now - session.startedAt) / TURN_MS) + 1;
+        // 「今」を次のターンの開始時刻にする(=次のターンの残り時間をまるまる
+        // 満タンにする)。単に `startedAt -= TURN_MS` すると、今のターンで
+        // すでに経過していた時間がそのまま引き継がれてしまう。
+        // `SKIP_TURN_SLACK_MS` ぶん余分に戻すのは、画面側の「今」(`useTicker(1000,
+        // ...)`)が最大1秒古いままこの直後に再描画されうるため。余分に戻さないと、
+        // 古い「今」で計算したときだけターンがまだ進んでいないように見えてしまい、
+        // 次のtickでようやく反映される(=押した瞬間に変わらない)ことがある。
+        const nextStartedAt = now - currentTurn * TURN_MS - SKIP_TURN_SLACK_MS;
+        set({ [key]: { ...session, startedAt: nextStartedAt } } as Pick<TradeState, 'daily' | 'free'>);
       },
     }),
     {
       featureId: 'trade',
-      version: 1,
+      version: 2,
       partialize: (s) => ({ daily: s.daily, free: s.free }),
+      migrate: (persistedState) => migrateTradeState(persistedState) as Pick<TradeState, 'daily' | 'free'>,
     },
   ),
 );

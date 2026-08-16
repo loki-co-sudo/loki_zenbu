@@ -105,15 +105,21 @@
 .commodityRow {
   width: 100%;
   min-height: var(--tap-min);
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
-  align-items: center;
-  gap: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
   padding: var(--sp-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   text-align: left;
+}
+
+.commodityMain {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  align-items: center;
+  gap: var(--sp-2);
 }
 
 .commodityName {
@@ -122,17 +128,16 @@
   color: var(--text);
 }
 
-.priceUp {
+/*
+ * 価格の色は上げ下げで塗り分けない(T-851、ユーザー要望「相場より安いかどうかは
+ * 経験で判断していきたいから、価格の色は白で統一してほしい」)。--text は
+ * ダーク基調のこのアプリでは白に近い色で、ライトテーマでも読める(色を判断材料に
+ * せず、数字そのものから相場観を養ってもらう狙い)。
+ */
+.price {
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--ok);
-  text-align: right;
-}
-
-.priceDown {
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--danger);
+  color: var(--text);
   text-align: right;
 }
 
@@ -140,6 +145,13 @@
   font-size: var(--fs-xs);
   color: var(--text-muted);
   text-align: right;
+}
+
+.commoditySub {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
 
 .offMarketBadge {
@@ -181,8 +193,19 @@
   background: rgb(0 0 0 / 0.5);
 }
 
-.sheet,
-.newsSheet {
+/*
+ * ニュースはモーダルの窓ではなく、ターンの間ずっと画面内に居座る通常のカードに
+ * する(T-851、ユーザー要望「ウィンドウじゃなくて画面内に、ターンの間常に表示
+ * されるようにしてほしい」)。閉じる操作が要らないぶん `.sheet` とは別で持つ。
+ */
+.newsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+.sheet {
   width: 100%;
   max-width: var(--content-max);
   max-height: 88vh;
