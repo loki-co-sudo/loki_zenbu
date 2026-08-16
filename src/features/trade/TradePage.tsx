@@ -80,13 +80,50 @@ function formatDateLabel(d: Date): string {
  * ニュースは「値上がり/値下がり」と直接は言わず、原因となる出来事を伝えて
  * 間接的に勘づかせる(T-851、ユーザー要望「価格の直接的な上下ではなく、間接的に
  * 変動しそうだと勘づけるものにしてほしい」)。方向(direction)自体は今まで通り
- * エンジン側で持つが、表示文言は「不作/豊作」のような因果の描写にとどめる。
+ * エンジン側で持つが、表示文言は因果の描写にとどめる。
+ *
+ * **文言は複数バリエーションから決定的に選ぶ**(T-852、ユーザー要望「不作や豊作
+ * だけでつまらないから、もっと間接的な要因を増やしてほしい」)。「不作/豊作」の
+ * ような産地の話だけでなく、流行・買い占め・交易路の混乱・代替品の発見といった
+ * 需給の理由を増やした。`(daySeed, turn, 商品)` から決まるインデックスで選ぶため、
+ * 同じ日・同じターン・同じ商品なら常に同じ文言になる(リロードしても変わらない)。
  */
-function newsText(hint: NewsHint): string {
+const NEWS_UP_TEMPLATES: readonly ((name: string) => string)[] = [
+  (name) => `${name}の産地で不作との噂が流れている。次の港では品薄になっているかもしれない…`,
+  (name) => `${name}が対岸の都市で急に流行っているらしい。次の港では引き合いが強まっているかもしれない…`,
+  (name) => `${name}を運ぶ隊商が、嵐で足止めされているとの噂だ。次の港では届く量が減っているかもしれない…`,
+  (name) => `どこかの富豪が${name}を買い占めているという噂が広まっている。次の港では品薄になっているかもしれない…`,
+  (name) => `${name}の交易路に新しい関所ができたらしい。次の港では思うように届いていないかもしれない…`,
+  (name) => `戦支度のために${name}の需要が高まっているらしい。次の港では奪い合いになっているかもしれない…`,
+  (name) => `${name}を扱う商会が相次いで在庫を絞っているとの噂だ。次の港では手に入りにくくなっているかもしれない…`,
+];
+
+const NEWS_DOWN_TEMPLATES: readonly ((name: string) => string)[] = [
+  (name) => `${name}の産地では豊作だったらしい。次の港では出回りすぎているかもしれない…`,
+  (name) => `${name}を積んだ新しい交易船団が到着したとの噂だ。次の港では出回りすぎているかもしれない…`,
+  (name) => `${name}はもう流行遅れだと言う声も聞こえてくる。次の港では買い手が減っているかもしれない…`,
+  (name) => `${name}によく似た代わりの品が見つかったらしい。次の港では値が緩んでいるかもしれない…`,
+  (name) => `${name}の新しい産地が開拓されたとの噂だ。次の港では値が緩んでいるかもしれない…`,
+  (name) => `${name}を手放したがっている商人が多いとの噂だ。次の港では買い叩かれているかもしれない…`,
+  (name) => `${name}にかかっていた関税が下がったとの知らせが届いている。次の港では仕入れやすくなっているかもしれない…`,
+];
+
+/**
+ * `(daySeed, turn, 商品)` からニュース文言のバリエーションを決定的に選ぶ簡易ハッシュ。
+ * エンジン側の乱数(`createRng`)とは無関係の、UIの文言選びだけに使う軽い実装
+ * (統計的な均一性までは求めず、同じ入力なら同じ文言になれば十分なため)。
+ */
+function newsVariantIndex(daySeed: number, turn: number, commodityId: CommodityId, variantCount: number): number {
+  const commodityIndex = COMMODITIES.findIndex((c) => c.id === commodityId);
+  const seed = daySeed * 1_000_003 + turn * 97 + commodityIndex * 31;
+  return ((seed % variantCount) + variantCount) % variantCount;
+}
+
+function newsText(daySeed: number, turn: number, hint: NewsHint): string {
   const name = commodityName(hint.commodityId);
-  return hint.direction > 0
-    ? `${name}の産地で不作との噂が流れている。次の港では品薄になっているかもしれない…`
-    : `${name}の産地では豊作だったらしい。次の港では出回りすぎているかもしれない…`;
+  const templates = hint.direction > 0 ? NEWS_UP_TEMPLATES : NEWS_DOWN_TEMPLATES;
+  const index = newsVariantIndex(daySeed, turn, hint.commodityId, templates.length);
+  return templates[index]!(name);
 }
 
 /**
@@ -139,7 +176,7 @@ type OtherInfo = { phase: 'idle' | 'result' };
 type SessionInfo = PlayingInfo | OtherInfo;
 
 /**
- * デイリーは1日15ターン(実時間15分)で自動終了する。フリープレイは
+ * デイリーは1日15ターン(実時間7分30秒)で自動終了する。フリープレイは
  * ターン数無制限(T-842、ユーザー要望「テストも兼ねて無制限であそべるように」)
  * で、`endedAt`(プレイヤーが「航海を終える」を押した時刻)でだけ終わる。
  */
@@ -275,7 +312,7 @@ export default function TradePage() {
       ) : null}
       <p className={styles.idleHint}>
         {mode === 'daily'
-          ? '港を巡りながら安く仕入れて高く売り、資産を積み上げよう。1日15ターン(実時間およそ15分)。積み上げた資産と船は明日以降も持ち越される。'
+          ? '港を巡りながら安く仕入れて高く売り、資産を積み上げよう。1日15ターン(実時間およそ7分30秒)。積み上げた資産と船は明日以降も持ち越される。'
           : 'フリープレイは毎回ゼロから始まるサンドボックス。デイリーの資産には一切影響しない。ターン数の上限は無く、好きなだけ航海を続けられる。終えたいときは「航海を終える」で結果を出せる。'}
       </p>
       <Button
@@ -334,7 +371,14 @@ export default function TradePage() {
     return Math.max(0, Math.min(affordable, spaceLeft));
   })();
 
-  const buyList = info.phase === 'playing' ? COMMODITIES.filter((c) => info.prices[c.id] !== undefined) : [];
+  // 港が扱う商品の並び順は portAssortmentForTurn がターンごとにシャッフルして決めている
+  // (tradeEngine.ts参照)。COMMODITIES の固定順(基準価格の昇順)でフィルタすると、
+  // 中身は変わっていても画面上の並びが毎ターン同じに見えてしまう(ユーザー報告:
+  // 「次のターンに動いたときに商品の並びや価格があまり変化ない気がする」)。
+  const buyList =
+    info.phase === 'playing' && session
+      ? portAssortmentForTurn(session.daySeed, info.turn).map((id) => COMMODITIES.find((c) => c.id === id)!)
+      : [];
   const inventoryList = session ? COMMODITIES.filter((c) => (session.inventory[c.id]?.units ?? 0) > 0) : [];
 
   const showNewsCard = info.phase === 'playing' && (currentEvent || info.hint || upcomingEvent);
@@ -378,13 +422,12 @@ export default function TradePage() {
                 {info.hint ? (
                   <>
                     <p className={styles.newsTitle}>📰 港のニュース</p>
-                    <p data-testid="trade-news-text">{newsText(info.hint)}</p>
+                    <p data-testid="trade-news-text">{newsText(session.daySeed, info.turn, info.hint)}</p>
                     {correlationText(session.daySeed, info.turn, info.hint) ? (
                       <p className={styles.newsCaveat} data-testid="trade-news-correlation">
                         {correlationText(session.daySeed, info.turn, info.hint)}
                       </p>
                     ) : null}
-                    <p className={styles.newsCaveat}>あくまで噂。当たらないこともあるし、値幅までは分からない。</p>
                   </>
                 ) : null}
                 {upcomingEvent ? (

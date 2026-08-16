@@ -131,14 +131,14 @@ test.describe('貿易ゲーム', () => {
     await page.getByTestId('trade-skip-turn').click();
 
     await expect(page.getByTestId('trade-turn')).toHaveText('港 2/15');
-    // ターン切り替え直後は、次のターンの残り時間がほぼ満タン(1分前後)になっている
+    // ターン切り替え直後は、次のターンの残り時間がほぼ満タン(30秒前後)になっている
     // はず(T-851で修正した不具合: 以前はスキップ直前の経過時間がそのまま
     // 引き継がれ、終了間際に押すとほぼ即座にまた次のターンへ進んでしまっていた)。
-    // テスト実行の揺れを見込んで、45秒以上残っていることだけ確認する。
+    // テスト実行の揺れ(useTickerの最大1秒の遅れ等)を見込んで、20秒以上残っていることだけ確認する。
     const countdown = (await page.getByTestId('trade-countdown').textContent()) ?? '';
     const [, m, s] = countdown.match(/(\d+):(\d+)/) ?? [];
     const secondsLeft = Number(m) * 60 + Number(s);
-    expect(secondsLeft).toBeGreaterThan(45);
+    expect(secondsLeft).toBeGreaterThan(20);
   });
 
   test('フリープレイはターン数無制限で、いつでも「航海を終える」で結果を出せる(T-842)', async ({ page }) => {
@@ -152,7 +152,7 @@ test.describe('貿易ゲーム', () => {
     await expect(page.getByTestId('trade-turn')).toHaveText('港 1');
 
     // デイリーの上限(15ターン)ぶんを超えて進めても、フリープレイは終わらない。
-    await page.clock.fastForward(60_000 * 20);
+    await page.clock.fastForward(30_000 * 20);
     await expect(page.getByTestId('trade-turn')).toHaveText('港 21');
 
     await expect(page.getByTestId('trade-end-free')).toBeVisible();

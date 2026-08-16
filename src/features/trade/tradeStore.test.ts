@@ -254,8 +254,8 @@ describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-8
 
   it('ターンが1つ進み、次のターンの残り時間はまるまる満タンになる(ターン終了間際に押しても即座にまた終わらない)', () => {
     useTrade.getState().ensureFree(1);
-    // ターン1の終わり間際(59秒経過、残り1秒)まで進める。
-    vi.setSystemTime(59_000);
+    // ターン1の終わり間際(29秒経過、残り1秒)まで進める。
+    vi.setSystemTime(29_000);
     const turnBefore = turnAt(Date.now(), useTrade.getState().free!.startedAt);
     expect(turnBefore).toBe(1);
 
@@ -304,7 +304,7 @@ describe('useTrade: skipTurn(制限時間を待たずに次の港へ進む、T-8
 
   it('画面側のuseTicker(1000, ...)が最大1秒古いままでも、ターン増加は即座に反映される(T-851の不具合再発防止)', () => {
     useTrade.getState().ensureFree(1);
-    vi.setSystemTime(59_000);
+    vi.setSystemTime(29_000);
     const clickTime = Date.now();
 
     useTrade.getState().skipTurn('free');

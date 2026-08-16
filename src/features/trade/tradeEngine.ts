@@ -61,8 +61,8 @@ export const COMMODITIES: readonly Commodity[] = [
 ];
 
 export const TURNS_PER_DAY = 15;
-/** 1ターン = 実時間1分。15ターンで実時間15分の航海になる(ユーザー決定)。 */
-export const TURN_MS = 60_000;
+/** 1ターン = 実時間30秒。15ターンで実時間7分30秒の航海になる(ユーザー決定、T-852で1分から短縮)。 */
+export const TURN_MS = 30_000;
 export const STARTING_BALANCE = 10_000;
 
 /**
@@ -287,7 +287,7 @@ export function turnAtUnlimited(now: number, startedAt: number): number {
   return Math.floor(elapsed / TURN_MS) + 1;
 }
 
-/** その日の15ターン(実時間15分)を消化しきったか。 */
+/** その日の15ターン(実時間7分30秒)を消化しきったか。 */
 export function isDayFinished(now: number, startedAt: number): boolean {
   return now - startedAt >= TURNS_PER_DAY * TURN_MS;
 }

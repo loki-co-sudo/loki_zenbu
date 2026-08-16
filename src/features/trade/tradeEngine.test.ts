@@ -219,16 +219,16 @@ describe('turnAt / isDayFinished / turnEndsAt: 実時間ベースのターン進
     expect(turnAt(startedAt, startedAt)).toBe(1);
   });
 
-  it('1ターン=1分。59.9秒経過してもまだターン1、60秒経つとターン2', () => {
+  it('1ターン=30秒。29.9秒経過してもまだターン1、30秒経つとターン2', () => {
     expect(turnAt(startedAt + TURN_MS - 1, startedAt)).toBe(1);
     expect(turnAt(startedAt + TURN_MS, startedAt)).toBe(2);
   });
 
-  it('15ターン分(15分)を過ぎてもTURNS_PER_DAYで止まる', () => {
+  it('15ターン分(7分30秒)を過ぎてもTURNS_PER_DAYで止まる', () => {
     expect(turnAt(startedAt + TURN_MS * 100, startedAt)).toBe(TURNS_PER_DAY);
   });
 
-  it('15分未満はまだ終わっていない、15分ちょうどで終了', () => {
+  it('7分30秒未満はまだ終わっていない、7分30秒ちょうどで終了', () => {
     expect(isDayFinished(startedAt + TURN_MS * TURNS_PER_DAY - 1, startedAt)).toBe(false);
     expect(isDayFinished(startedAt + TURN_MS * TURNS_PER_DAY, startedAt)).toBe(true);
   });
