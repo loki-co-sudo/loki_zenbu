@@ -296,13 +296,21 @@ export default function ChinchiroPage() {
     multiTouchRef.current = false;
 
     if (wasMultiTouch) {
+      // ここで既にhandleRollを呼ぶので、この直後にブラウザが発火する合成clickで
+      // (onClickのhandleRoll(false)が)二重に呼ばれないようpreventDefaultで止める。
+      // reduced-motionだとrollLockRef解除がほぼ即座(setTimeout 0)になるため、
+      // 合成clickのタイミング次第ではロックをすり抜けてしまう可能性があった。
+      e.preventDefault();
       handleRoll(true);
       return;
     }
 
     const endY = e.changedTouches[0]?.clientY;
     if (startY === null || endY === undefined) return;
-    if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) handleRoll(false);
+    if (endY - startY >= SWIPE_DOWN_THRESHOLD_PX) {
+      e.preventDefault();
+      handleRoll(false);
+    }
   };
   // touchend が来ずに touchcancel で終わるタッチ(システムのジェスチャー割り込みなど)でも
   // 2本指フラグをリセットしないと、次の普通の1本指タップに「指先の悪戯」が漏れて発動してしまう。
