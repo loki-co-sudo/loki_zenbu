@@ -1,17 +1,20 @@
-import type { BillingCycle } from './subscriptionsStore';
+import type { BillingCycle, Currency } from './subscriptionsStore';
 
 /**
- * 主要サービスのプリセット。追加シートで名前・絵文字・課金サイクル・解約 URL を
- * 一度に流し込むためのもの。料金は各自の契約プランで違うので**持たない**
- * （古い金額を初期表示すると月額合計が静かに狂う）。
+ * 主要サービスのプリセット。追加シートで名前・絵文字・課金サイクル・料金・
+ * 解約 URL を一度に流し込むためのもの。
+ *
+ * 料金（`defaultPrice` / `defaultCurrency`）の方針:
+ * - **`PRICES_AS_OF`（2026-08）時点の代表的な個人プランの料金**を入れる。プランや
+ *   決済経路で実額は変わるので、あくまで初期値。利用者は料金欄をそのまま編集できる。
+ * - `defaultCycle` に合わせた額を入れる（`yearly` のプリセットは年額）。
+ * - 古くなりうる値なので、UI 側は「プリセットで入れた値も手で直せる」ことを前提にする。
  *
  * 解約 URL の方針（ADR-0038 §6）:
  * - ヘルプ記事より、変わりにくいアカウント/支払い管理ページを優先する。
- * - **確信が持てないものは `cancelUrl: null`** にする（名前・絵文字・サイクルだけでも
- *   入力は速くなる。当てずっぽうの URL は空欄より悪い）。
- * - URL があるものには `verifiedOn`（確認した年月）を必ず添える。UI に表示して
- *   「いつ時点の情報か」を利用者が判断できるようにする。各社よく変わるので、
- *   古くなったら利用者がシートで貼り替える前提。
+ * - **確信が持てないものは `cancelUrl: null`** にする（名前・絵文字・サイクル・料金
+ *   だけでも入力は速くなる。当てずっぽうの URL は空欄より悪い）。
+ * - URL があるものには `verifiedOn`（確認した年月）を必ず添える。
  */
 
 export type PresetCategory =
@@ -44,6 +47,9 @@ export const PRESET_CATEGORY_ORDER: PresetCategory[] = [
   'cloud',
 ];
 
+/** 料金を調べた時点。プリセットの `defaultPrice` はこの時点の代表的な額。 */
+export const PRICES_AS_OF = '2026-08';
+
 export type SubscriptionPreset = {
   /** 安定キー。kebab-case。以後変更しない。 */
   id: string;
@@ -51,6 +57,9 @@ export type SubscriptionPreset = {
   emoji: string;
   category: PresetCategory;
   defaultCycle: BillingCycle;
+  /** `defaultCycle` に対応する代表的な料金（`PRICES_AS_OF` 時点）。初期値であり編集可。 */
+  defaultPrice: number;
+  defaultCurrency: Currency;
   /** 解約・管理ページ。確信が持てないものは null。 */
   cancelUrl: string | null;
   /** cancelUrl を確認した年月（YYYY-MM）。cancelUrl が null なら null。 */
@@ -69,6 +78,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🤖',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://help.openai.com/en/articles/7232927-how-do-i-cancel-my-chatgpt-plus-subscription',
     verifiedOn: V,
     keywords: ['openai', 'ちゃっとGPT', 'gpt'],
@@ -79,6 +90,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🧠',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://support.claude.com/en/articles/8325617-cancel-your-pro-or-max-subscription',
     verifiedOn: V,
     keywords: ['anthropic', 'クロード'],
@@ -89,6 +102,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '✨',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 2900,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://myaccount.google.com/subscriptions',
     verifiedOn: V,
     keywords: ['gemini', 'ジェミニ', 'google one ai'],
@@ -99,6 +114,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🔍',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://www.perplexity.ai/help-center/en/articles/10354283-canceling-a-subscription',
     verifiedOn: V,
     keywords: ['パープレキシティ', 'perplexity'],
@@ -109,6 +126,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🐙',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 10,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://github.com/settings/billing/summary',
     verifiedOn: V,
     keywords: ['github', 'コパイロット', 'copilot'],
@@ -119,6 +138,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🖱️',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://cursor.com/dashboard/billing',
     verifiedOn: V,
     keywords: ['カーソル', 'エディタ', 'ai editor'],
@@ -129,6 +150,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎨',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 10,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ミッドジャーニー', '画像生成'],
@@ -139,6 +162,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '💻',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['リプリット', 'ide'],
@@ -149,6 +174,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🔊',
     category: 'ai',
     defaultCycle: 'monthly',
+    defaultPrice: 5,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['イレブンラボ', '音声合成', 'tts'],
@@ -161,6 +188,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎓',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 2000,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ユーデミー', 'udemy'],
@@ -171,6 +200,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🦉',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 49,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://learning.oreilly.com/account/',
     verifiedOn: V,
     keywords: ['オライリー', 'safari books', 'oreilly'],
@@ -181,6 +212,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🖥️',
     category: 'learning',
     defaultCycle: 'yearly',
+    defaultPrice: 390,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['フロントエンドマスターズ'],
@@ -191,6 +224,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📘',
     category: 'learning',
     defaultCycle: 'yearly',
+    defaultPrice: 399,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://www.coursera.org/account-profile',
     verifiedOn: V,
     keywords: ['コーセラ', 'coursera'],
@@ -201,6 +236,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📗',
     category: 'learning',
     defaultCycle: 'yearly',
+    defaultPrice: 299,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://app.pluralsight.com/account',
     verifiedOn: V,
     keywords: ['プルーラルサイト'],
@@ -211,6 +248,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '💼',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 2950,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.linkedin.com/premium/manage/',
     verifiedOn: V,
     keywords: ['リンクトイン', 'lynda'],
@@ -221,6 +260,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🐣',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 1490,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://progate.com/settings',
     verifiedOn: V,
     keywords: ['プロゲート'],
@@ -231,6 +272,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '⌨️',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 1200,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://paiza.jp/mypage',
     verifiedOn: V,
     keywords: ['パイザ', 'paiza'],
@@ -241,6 +284,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎥',
     category: 'learning',
     defaultCycle: 'monthly',
+    defaultPrice: 1080,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['どっといんすとーる', 'dotinstall'],
@@ -253,6 +298,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🧰',
     category: 'devtool',
     defaultCycle: 'yearly',
+    defaultPrice: 289,
+    defaultCurrency: 'USD',
     cancelUrl: 'https://account.jetbrains.com/licenses',
     verifiedOn: V,
     keywords: ['ジェットブレインズ', 'intellij', 'pycharm', 'webstorm'],
@@ -263,6 +310,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🔐',
     category: 'devtool',
     defaultCycle: 'yearly',
+    defaultPrice: 36,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ワンパスワード', 'password manager'],
@@ -273,6 +322,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📝',
     category: 'devtool',
     defaultCycle: 'monthly',
+    defaultPrice: 10,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ノーション'],
@@ -283,6 +334,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎛️',
     category: 'devtool',
     defaultCycle: 'monthly',
+    defaultPrice: 15,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['フィグマ'],
@@ -293,6 +346,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🔺',
     category: 'devtool',
     defaultCycle: 'monthly',
+    defaultPrice: 20,
+    defaultCurrency: 'USD',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['バーセル', 'ヴァーセル'],
@@ -302,7 +357,9 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     name: 'Adobe Creative Cloud',
     emoji: '🅰️',
     category: 'devtool',
-    defaultCycle: 'yearly',
+    defaultCycle: 'monthly',
+    defaultPrice: 7780,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://account.adobe.com/plans',
     verifiedOn: V,
     keywords: ['アドビ', 'photoshop', 'illustrator', 'cc'],
@@ -313,6 +370,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📊',
     category: 'devtool',
     defaultCycle: 'yearly',
+    defaultPrice: 14900,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://account.microsoft.com/services',
     verifiedOn: V,
     keywords: ['マイクロソフト', 'office', 'オフィス'],
@@ -325,6 +384,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🔴',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 1590,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.netflix.com/cancelplan',
     verifiedOn: V,
     keywords: ['ネットフリックス', 'ネトフリ'],
@@ -335,6 +396,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📦',
     category: 'video',
     defaultCycle: 'yearly',
+    defaultPrice: 5900,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.amazon.co.jp/gp/primecentral',
     verifiedOn: V,
     keywords: ['あまぞん', 'プライムビデオ', 'prime video'],
@@ -345,6 +408,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎬',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 2189,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://myaccount.unext.jp/',
     verifiedOn: V,
     keywords: ['ユーネクスト', 'unext'],
@@ -355,6 +420,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🟢',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 1026,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://id.hulu.jp/account',
     verifiedOn: V,
     keywords: ['フールー', 'hulu'],
@@ -365,6 +432,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🏰',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 1250,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.disneyplus.com/account',
     verifiedOn: V,
     keywords: ['ディズニープラス', 'disney'],
@@ -375,6 +444,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📺',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 1080,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['アベマ', 'abema'],
@@ -385,6 +456,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🍥',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 550,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ディーアニメ', 'アニメ', 'docomo'],
@@ -395,6 +468,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎞️',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 990,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['レミノ', 'docomo', 'dtv'],
@@ -405,6 +480,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '⚽',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 4200,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.dazn.com/account',
     verifiedOn: V,
     keywords: ['ダゾーン', 'スポーツ'],
@@ -415,6 +492,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📱',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 618,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['テラサ', 'au', 'ビデオパス'],
@@ -425,6 +504,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🦊',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 976,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['エフオーディー', 'フジテレビ'],
@@ -435,6 +516,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📀',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 790,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ニコニコ動画', 'niconico'],
@@ -445,6 +528,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎭',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 2530,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ワウワウ'],
@@ -455,6 +540,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '▶️',
     category: 'video',
     defaultCycle: 'monthly',
+    defaultPrice: 1280,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.youtube.com/paid_memberships',
     verifiedOn: V,
     keywords: ['ユーチューブ', 'youtube'],
@@ -467,6 +554,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎵',
     category: 'music',
     defaultCycle: 'monthly',
+    defaultPrice: 1080,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.spotify.com/jp/account/overview/',
     verifiedOn: V,
     keywords: ['スポティファイ', 'spotify'],
@@ -477,6 +566,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎧',
     category: 'music',
     defaultCycle: 'monthly',
+    defaultPrice: 1180,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://account.apple.com/account/manage/section/subscriptions',
     verifiedOn: V,
     keywords: ['アップルミュージック'],
@@ -487,6 +578,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎼',
     category: 'music',
     defaultCycle: 'monthly',
+    defaultPrice: 1080,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.youtube.com/paid_memberships',
     verifiedOn: V,
     keywords: ['ユーチューブミュージック'],
@@ -497,6 +590,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎶',
     category: 'music',
     defaultCycle: 'monthly',
+    defaultPrice: 1080,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['アマゾンミュージック'],
@@ -509,6 +604,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📚',
     category: 'reading',
     defaultCycle: 'monthly',
+    defaultPrice: 980,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['キンドル', 'kindle', '読み放題'],
@@ -519,6 +616,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🎙️',
     category: 'reading',
     defaultCycle: 'monthly',
+    defaultPrice: 1500,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['オーディブル', 'オーディオブック'],
@@ -529,6 +628,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📰',
     category: 'reading',
     defaultCycle: 'monthly',
+    defaultPrice: 580,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['ディーマガジン', '雑誌', 'docomo'],
@@ -541,6 +642,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '☁️',
     category: 'cloud',
     defaultCycle: 'monthly',
+    defaultPrice: 130,
+    defaultCurrency: 'JPY',
     cancelUrl: null,
     verifiedOn: null,
     keywords: ['アイクラウド', 'apple'],
@@ -551,6 +654,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '🗂️',
     category: 'cloud',
     defaultCycle: 'monthly',
+    defaultPrice: 250,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://one.google.com/settings',
     verifiedOn: V,
     keywords: ['グーグルワン', 'google drive'],
@@ -561,6 +666,8 @@ export const SUBSCRIPTION_PRESETS: SubscriptionPreset[] = [
     emoji: '📁',
     category: 'cloud',
     defaultCycle: 'yearly',
+    defaultPrice: 12000,
+    defaultCurrency: 'JPY',
     cancelUrl: 'https://www.dropbox.com/account/plan',
     verifiedOn: V,
     keywords: ['ドロップボックス'],

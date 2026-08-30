@@ -10,6 +10,7 @@ import {
 import {
   CURRENCIES,
   CURRENCY_LABEL,
+  formatMoney,
   type BillingCycle,
   type Currency,
   type SubInput,
@@ -61,6 +62,8 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
   const applyPreset = (p: SubscriptionPreset) => {
     setEmoji(p.emoji);
     setName(p.name);
+    setAmount(String(p.defaultPrice));
+    setCurrency(p.defaultCurrency);
     setCycle(p.defaultCycle);
     setCancelUrl(p.cancelUrl ?? '');
     setVerifiedOn(p.verifiedOn);
@@ -156,8 +159,9 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
                         </span>
                         <span className={styles.presetName}>{p.name}</span>
                         <span className={styles.presetTag}>
+                          {formatMoney(p.defaultPrice, p.defaultCurrency)}/
                           {p.defaultCycle === 'yearly' ? '年' : '月'}
-                          {p.cancelUrl ? ' ・ 解約URLあり' : ''}
+                          {p.cancelUrl ? ' ・ URL' : ''}
                         </span>
                       </button>
                     </li>

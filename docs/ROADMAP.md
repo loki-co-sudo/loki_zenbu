@@ -1170,6 +1170,13 @@
         カードには出さない
   - [x] `subscriptionPresets.test.ts`(id重複なし・URL形式・verifiedOn整合・カテゴリ)、
         E2E(プリセット選択で各欄が埋まる)、README・FEATURES 更新
+- [x] **T-854-3 プリセットに料金の初期値を持たせる**(ユーザー要望、2026-08-31)
+  - [x] `SubscriptionPreset` に `defaultPrice` / `defaultCurrency` を追加。
+        `PRICES_AS_OF`(2026-08)時点の代表的な個人プラン料金(`defaultCycle` に対応する額)。
+        主要な消費者向けサービスは実料金を Web 確認、ニッチなものは概算値。すべて編集前提
+  - [x] `applyPreset` で金額・通貨も流し込む。プリセット選択リストにも額を表示
+  - [x] 当初の「料金は持たない」方針からの変更(ADR-0038 追記3)。テスト・E2E・
+        FEATURES・ADR を更新
 - [x] **T-855-1 為替レートと概算合算** `subscriptions`
   - [x] `rates: RateMap`(1通貨あたりの円、JPY固定1)を persisted に追加、version 3 へ。
         migrate は累積式(v1→verifiedOn、v2→rates)に書き直した

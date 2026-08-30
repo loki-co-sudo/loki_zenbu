@@ -59,20 +59,23 @@ test.describe('サブスク管理', () => {
     await expect(page.getByTestId('subscription-card')).toHaveCount(0);
   });
 
-  test('プリセットを選ぶと名前・絵文字・解約URLが埋まる', async ({ page }) => {
+  test('プリセットを選ぶと名前・絵文字・料金・解約URLが埋まる', async ({ page }) => {
     await page.getByTestId('subscription-add').click();
     await page.getByTestId('subscription-preset-toggle').click();
     await page.getByTestId('subscription-preset-search').fill('Netflix');
     await page.getByTestId('subscription-preset-netflix').click();
 
     await expect(page.getByTestId('subscription-name-input')).toHaveValue('Netflix');
+    await expect(page.getByTestId('subscription-amount-input')).toHaveValue('1590');
+    await expect(page.getByTestId('subscription-currency-select')).toHaveValue('JPY');
     await expect(page.getByTestId('subscription-url-input')).toHaveValue(/netflix\.com/);
     await expect(page.getByTestId('subscription-verified-note')).toBeVisible();
 
-    // あとは料金だけ入れれば保存できる
+    // 料金は手で上書きできる
     await page.getByTestId('subscription-amount-input').fill('1490');
     await page.getByTestId('subscription-save').click();
     await expect(page.getByTestId('subscription-card').getByText('Netflix')).toBeVisible();
+    await expect(page.getByTestId('subscription-monthly')).toContainText('¥1,490');
     await expectMobileFriendly(page);
   });
 

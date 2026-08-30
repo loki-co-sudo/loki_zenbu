@@ -5,6 +5,7 @@ import {
   SUBSCRIPTION_PRESETS,
   searchPresets,
 } from './subscriptionPresets';
+import { CURRENCIES } from './subscriptionsStore';
 
 describe('SUBSCRIPTION_PRESETS の構造', () => {
   it('id が重複していない', () => {
@@ -22,6 +23,14 @@ describe('SUBSCRIPTION_PRESETS の構造', () => {
     for (const p of SUBSCRIPTION_PRESETS) {
       expect(p.name.trim(), p.id).not.toBe('');
       expect(p.emoji.trim(), p.id).not.toBe('');
+    }
+  });
+
+  it('defaultPrice は正の数、defaultCurrency は定義済みの通貨', () => {
+    for (const p of SUBSCRIPTION_PRESETS) {
+      expect(Number.isFinite(p.defaultPrice), p.id).toBe(true);
+      expect(p.defaultPrice, p.id).toBeGreaterThan(0);
+      expect(CURRENCIES, p.id).toContain(p.defaultCurrency);
     }
   });
 
