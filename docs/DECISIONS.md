@@ -2229,7 +2229,7 @@ AI から「単なるリンク集」ではなく「登録中のサブスクを�
 - `subscriptionPresets.ts` に主要サービス 49 件を収録(AI・IT学習を厚めに、動画は
   日本のサービスを多めに、というユーザー要望)。料金は持たない(プランで違うため、
   古い金額の初期表示が月額合計を狂わせる)。
-- 解約 URL は 21 件だけ設定。§6 の方針どおり、確信の持てない 28 件は
+- 解約 URL は 27 件設定。§6 の方針どおり、確信の持てない 22 件は
   `cancelUrl: null` にした。URL を持つプリセットには確認年月 `verifiedOn`
   ('2026-08') を添える。
 - URL を持つプリセットは、変わりにくいアカウント/支払い管理ページを優先した。
@@ -2240,10 +2240,14 @@ AI から「単なるリンク集」ではなく「登録中のサブスクを�
   リダイレクト = 死んでいる(null)」で判定した。検索スニペットは
   アフィリエイト記事が多く canonical パスをまず名指ししないため、URL 自体を
   叩くのが直接的だった。
-  - 15 件はログイン壁到達・実ページ到達・検索での明示で確認できた。
-  - 6 件(Google AI Pro / Google One は到達確認、Adobe / Microsoft 365 /
-    Amazonプライム / DAZN はボットUA遮断・タイムアウト・空SPAで自動到達できず)は
-    404 でもトップ遷移でもないことだけ確認し、既知パスを採用した。
+  - 22 件はログイン壁到達・実ページ到達・検索での明示で確認できた
+    (T-854 で 15 件 + advisor レビュー後に学習カテゴリ 6 件〈O'Reilly / Coursera /
+    Pluralsight / LinkedIn Learning / Progate / paiza〉+ Google One を追加確認)。
+  - 5 件(Adobe / Microsoft 365 / Amazonプライム / DAZN / Google AI Pro)は
+    ボットUA遮断・タイムアウト・空SPAで自動到達できず、404 でもトップ遷移でも
+    ないことだけ確認して既知パスを採用した。
+  - 学習カテゴリで Udemy / Frontend Masters / ドットインストールは候補パスが
+    404 だったため `null` のまま(当てずっぽうで埋めない)。
   - 確認中に 3 件のパス変更を検出して修正した: GitHub Copilot
     (`/settings/billing` は 404、`/settings/billing/summary` はログインへ)、
     Spotify(`/jp/account/subscription/` → `/jp/account/overview/` に 301)、

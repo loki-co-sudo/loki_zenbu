@@ -56,6 +56,19 @@ export default function SubscriptionsPage() {
     if (Number.isFinite(n) && n > 0) setRate(currency, n);
   };
 
+  // 空欄や 0 のまま離れたら、実際に使われているレートの表示へ戻す
+  // （概算合計の隣に「0」が残る＝静かな嘘、を防ぐ。NumberField の blur コミットと同じ考え方）。
+  const handleRateBlur = (currency: Currency) => {
+    const n = Number(rateDraft[currency]);
+    if (!Number.isFinite(n) || n <= 0) {
+      setRateDraft((d) => {
+        const next = { ...d };
+        delete next[currency];
+        return next;
+      });
+    }
+  };
+
   const hydrated = useHydrated(useSubscriptions);
   if (!hydrated) return <HydrationPending />;
 
@@ -106,6 +119,7 @@ export default function SubscriptionsPage() {
                         className={styles.rateInput}
                         value={rateDraft[c] ?? String(rates[c])}
                         onChange={(e) => handleRateChange(c, e.target.value)}
+                        onBlur={() => handleRateBlur(c)}
                         aria-label={`1 ${c} あたりの円`}
                         data-testid={`subscription-rate-${c}`}
                       />
