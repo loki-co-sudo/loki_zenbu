@@ -2229,12 +2229,26 @@ AI から「単なるリンク集」ではなく「登録中のサブスクを�
 - `subscriptionPresets.ts` に主要サービス 49 件を収録(AI・IT学習を厚めに、動画は
   日本のサービスを多めに、というユーザー要望)。料金は持たない(プランで違うため、
   古い金額の初期表示が月額合計を狂わせる)。
-- 解約 URL は Web 検索で確認できた 21 件だけ設定。§6 の方針どおり、確信の持てない
-  28 件は `cancelUrl: null` にした。URL を持つプリセットには確認年月 `verifiedOn`
+- 解約 URL は 21 件だけ設定。§6 の方針どおり、確信の持てない 28 件は
+  `cancelUrl: null` にした。URL を持つプリセットには確認年月 `verifiedOn`
   ('2026-08') を添える。
 - URL を持つプリセットは、変わりにくいアカウント/支払い管理ページを優先した。
   SPA でアプリ内設定にしか導線が無いサービス(ChatGPT / Claude / Perplexity)は、
   例外的に番号 ID の安定したヘルプ記事 URL を使った。
+- **確認の方法と度合い**: 候補 URL を実際に取得し、「ログイン壁 / 実在の
+  アカウント画面に到達 = そのパスは生きている(採用)」「404 / トップページへの
+  リダイレクト = 死んでいる(null)」で判定した。検索スニペットは
+  アフィリエイト記事が多く canonical パスをまず名指ししないため、URL 自体を
+  叩くのが直接的だった。
+  - 15 件はログイン壁到達・実ページ到達・検索での明示で確認できた。
+  - 6 件(Google AI Pro / Google One は到達確認、Adobe / Microsoft 365 /
+    Amazonプライム / DAZN はボットUA遮断・タイムアウト・空SPAで自動到達できず)は
+    404 でもトップ遷移でもないことだけ確認し、既知パスを採用した。
+  - 確認中に 3 件のパス変更を検出して修正した: GitHub Copilot
+    (`/settings/billing` は 404、`/settings/billing/summary` はログインへ)、
+    Spotify(`/jp/account/subscription/` → `/jp/account/overview/` に 301)、
+    Apple Music(`apps.apple.com/account/subscriptions` → `account.apple.com/
+    account/manage/section/subscriptions` に 302)。
 - `verifiedOn` を `SubItem` に足したため `persisted()` を version 2 に上げ、
   旧データには migrate で `verifiedOn: null` を補う。手入力・編集した URL は
   `verifiedOn` を持たない(「プリセットが確認した日」であって「利用者が確認した日」

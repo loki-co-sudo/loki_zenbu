@@ -283,6 +283,20 @@ export type SubscriptionsState = {
   remove: (id: string) => void;
 };
 
+/**
+ * version 2: `verifiedOn`（解約 URL の確認年月）を追加した（T-854）。
+ * version 1 のデータにはこのキーが無いので `null` を補う。それ以外は素通し。
+ */
+export function migrateSubscriptions(persisted: unknown, version: number): SubscriptionsState {
+  const state = persisted as { items?: Partial<SubItem>[] };
+  if (version < 2 && Array.isArray(state.items)) {
+    return {
+      items: state.items.map((i) => ({ verifiedOn: null, ...i })),
+    } as SubscriptionsState;
+  }
+  return persisted as SubscriptionsState;
+}
+
 export const useSubscriptions = create<SubscriptionsState>()(
   persisted<SubscriptionsState>(
     (set, get) => ({
@@ -305,17 +319,7 @@ export const useSubscriptions = create<SubscriptionsState>()(
     {
       featureId: 'subscriptions',
       version: 2,
-      // version 2: `verifiedOn`(解約URLの確認年月)を追加した（T-854）。
-      // 旧データには無いので null を補う。
-      migrate: (persisted, version) => {
-        const state = persisted as { items?: Partial<SubItem>[] };
-        if (version < 2 && Array.isArray(state.items)) {
-          return {
-            items: state.items.map((i) => ({ verifiedOn: null, ...i })),
-          } as SubscriptionsState;
-        }
-        return persisted as SubscriptionsState;
-      },
+      migrate: migrateSubscriptions,
       partialize: (s) => ({ items: s.items }),
     },
   ),

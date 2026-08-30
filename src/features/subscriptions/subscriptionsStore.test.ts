@@ -4,6 +4,7 @@ import {
   daysUntilRenewal,
   formatDaysUntilRenewal,
   formatMoney,
+  migrateSubscriptions,
   monthlyAmount,
   nextRenewal,
   sortSubs,
@@ -180,6 +181,32 @@ describe('sortSubs', () => {
     const zebra = sub({ id: 'zebra', name: 'ゼブラ', billingDay: 20 });
     const apple = sub({ id: 'apple', name: 'あっぷる', billingDay: 20 });
     expect(sortSubs([zebra, apple], today).map((i) => i.id)).toEqual(['apple', 'zebra']);
+  });
+});
+
+describe('migrateSubscriptions', () => {
+  it('version 1 のデータには verifiedOn: null を補う', () => {
+    const v1 = {
+      items: [
+        { id: 'a', name: 'X', emoji: '💳', amount: 100, currency: 'JPY', cycle: 'monthly' },
+      ],
+    };
+    const out = migrateSubscriptions(v1, 1);
+    expect(out.items[0]).toMatchObject({ id: 'a', verifiedOn: null });
+  });
+
+  it('既に verifiedOn を持つ項目は上書きしない', () => {
+    const v1 = { items: [{ id: 'a', verifiedOn: '2026-08' }] };
+    expect(migrateSubscriptions(v1, 1).items[0]?.verifiedOn).toBe('2026-08');
+  });
+
+  it('version 2 以降はそのまま素通し', () => {
+    const v2 = { items: [{ id: 'a', verifiedOn: null }] };
+    expect(migrateSubscriptions(v2, 2)).toBe(v2);
+  });
+
+  it('items が無い壊れたデータでも落ちない', () => {
+    expect(() => migrateSubscriptions({}, 1)).not.toThrow();
   });
 });
 
