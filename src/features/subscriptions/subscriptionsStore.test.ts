@@ -23,6 +23,7 @@ const sub = (over: Partial<SubItem> = {}): SubItem => ({
   billingDay: null,
   billingMonth: null,
   cancelUrl: null,
+  verifiedOn: null,
   note: '',
   ...over,
 });
@@ -196,6 +197,7 @@ describe('useSubscriptions', () => {
     billingDay: 10,
     billingMonth: null,
     cancelUrl: null,
+    verifiedOn: null,
     note: '',
     ...over,
   });
@@ -225,6 +227,19 @@ describe('useSubscriptions', () => {
     useSubscriptions.setState({ items: [] });
     useSubscriptions.getState().add(input({ cancelUrl: 'javascript:alert(1)' }));
     expect(useSubscriptions.getState().items[0]?.cancelUrl).toBeNull();
+  });
+
+  it('verifiedOn は YYYY-MM のときだけ保持し、URL が無ければ捨てる', () => {
+    useSubscriptions.getState().add(input({ cancelUrl: 'https://example.com', verifiedOn: '2026-08' }));
+    expect(useSubscriptions.getState().items[0]?.verifiedOn).toBe('2026-08');
+
+    useSubscriptions.setState({ items: [] });
+    useSubscriptions.getState().add(input({ cancelUrl: null, verifiedOn: '2026-08' }));
+    expect(useSubscriptions.getState().items[0]?.verifiedOn).toBeNull();
+
+    useSubscriptions.setState({ items: [] });
+    useSubscriptions.getState().add(input({ cancelUrl: 'https://example.com', verifiedOn: 'おかしな値' }));
+    expect(useSubscriptions.getState().items[0]?.verifiedOn).toBeNull();
   });
 
   it('編集・削除できる', () => {

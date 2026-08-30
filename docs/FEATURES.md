@@ -737,8 +737,8 @@
   （ADR-0038）。手入力を前提に、プリセット（T-854）で入力を速くする。
 - **画面**: 通貨ごとの月額合計カード（年額・件数も併記）+ サブスクカードの一覧
   （絵文字・名前・料金/サイクル・更新まであと◯日・月額換算）+ 追加/編集シート。
-- **データ**: `items: SubItem[]`。
-  `SubItem = { id, name, emoji, amount, currency, cycle, billingDay, billingMonth, cancelUrl, note }`
+- **データ**: `items: SubItem[]`（`persisted()`、`featureId: 'subscriptions'`、version 2）。
+  `SubItem = { id, name, emoji, amount, currency, cycle, billingDay, billingMonth, cancelUrl, verifiedOn, note }`
   - `currency`: `'JPY' | 'USD' | 'EUR'`。**通貨はサブスクごとに保持する**。AI 系は
     ドル建てが多く、円にまとめると勝手な為替レートで嘘の数字になるため。
   - `cycle`: `'monthly' | 'yearly'`。月額合計は年払いを 12 で割って換算する。
@@ -747,6 +747,15 @@
     更新されない値を持たない）。
   - `cancelUrl`: サブスクごとに手入力・編集できる。各社よく変わるので、URL が古く
     なっても利用者がその場で貼り替えられることを正とする。
+  - `verifiedOn`(YYYY-MM | null): `cancelUrl` をプリセットから入れたときの確認年月。
+    シートに「いつ時点の情報か」を出す。URL を手入力・編集すると null になる。
+    version 1 → 2 の migrate で旧データに `verifiedOn: null` を補う。
+- **プリセット** (`subscriptionPresets.ts`、T-854): 主要サービス約 49 件（AI・IT学習を
+  厚めに、動画は日本のサービスを多めに）。料金は各自のプランで違うので**持たない**
+  （古い金額の初期表示は月額合計を静かに狂わせる）。解約 URL は確認できた 21 件だけ
+  設定し、確信の持てないものは `cancelUrl: null`（名前・絵文字・サイクルだけでも
+  入力は速くなる）。追加シートの「プリセットから選ぶ」で検索・カテゴリ絞り込みし、
+  選ぶと名前・絵文字・サイクル・URL・`verifiedOn` を流し込む（編集モードでは出さない）。
 - **決めごと**:
   - **合計は通貨ごとに出す**。1本の概算合算は T-855 で「利用者が入れた為替レート」を
     使うときだけ出す（`approxMonthlyTotalJpy`。勝手な既定レートは持たない）。
@@ -759,7 +768,8 @@
     別スキームは弾く。開くリンクは `target="_blank" rel="noopener noreferrer"`。
 - **検証**: `src/features/subscriptions/subscriptionsStore.test.ts`（月額/年額換算、
   通貨別合計、概算合算、更新日計算〈月末・うるう年・年払い・年またぎ〉、並び順、
-  正規化）、`e2e/subscriptions.spec.ts`。
+  正規化、`verifiedOn` の整合）、`subscriptionPresets.test.ts`（id 重複なし・URL 形式・
+  `verifiedOn` 整合・カテゴリ・検索）、`e2e/subscriptions.spec.ts`。
 
 ---
 

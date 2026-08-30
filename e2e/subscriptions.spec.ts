@@ -59,6 +59,23 @@ test.describe('サブスク管理', () => {
     await expect(page.getByTestId('subscription-card')).toHaveCount(0);
   });
 
+  test('プリセットを選ぶと名前・絵文字・解約URLが埋まる', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-preset-toggle').click();
+    await page.getByTestId('subscription-preset-search').fill('Netflix');
+    await page.getByTestId('subscription-preset-netflix').click();
+
+    await expect(page.getByTestId('subscription-name-input')).toHaveValue('Netflix');
+    await expect(page.getByTestId('subscription-url-input')).toHaveValue(/netflix\.com/);
+    await expect(page.getByTestId('subscription-verified-note')).toBeVisible();
+
+    // あとは料金だけ入れれば保存できる
+    await page.getByTestId('subscription-amount-input').fill('1490');
+    await page.getByTestId('subscription-save').click();
+    await expect(page.getByTestId('subscription-card').getByText('Netflix')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
   test('リロードしてもサブスクが残る', async ({ page }) => {
     await page.getByTestId('subscription-add').click();
     await page.getByTestId('subscription-name-input').fill('永続化テスト');

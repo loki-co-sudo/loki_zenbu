@@ -1,5 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
+import {
+  PRESET_CATEGORY_LABEL,
+  PRESET_CATEGORY_ORDER,
+  searchPresets,
+  type PresetCategory,
+  type SubscriptionPreset,
+} from './subscriptionPresets';
 import {
   CURRENCIES,
   CURRENCY_LABEL,
@@ -35,10 +42,35 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
     initial?.billingMonth != null ? String(initial.billingMonth) : '',
   );
   const [cancelUrl, setCancelUrl] = useState(initial?.cancelUrl ?? '');
+  // プリセット由来の URL のときだけ確認年月が付く。手入力すると外れる。
+  const [verifiedOn, setVerifiedOn] = useState<string | null>(initial?.verifiedOn ?? null);
   const [note, setNote] = useState(initial?.note ?? '');
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [presetQuery, setPresetQuery] = useState('');
+  const [presetCat, setPresetCat] = useState<PresetCategory | 'all'>('all');
+
+  const presetHits = useMemo(
+    () => searchPresets(presetQuery, presetCat === 'all' ? undefined : presetCat),
+    [presetQuery, presetCat],
+  );
 
   const amountNum = Number(amount);
   const canSave = name.trim() !== '' && Number.isFinite(amountNum) && amountNum > 0;
+
+  const applyPreset = (p: SubscriptionPreset) => {
+    setEmoji(p.emoji);
+    setName(p.name);
+    setCycle(p.defaultCycle);
+    setCancelUrl(p.cancelUrl ?? '');
+    setVerifiedOn(p.verifiedOn);
+    setPickerOpen(false);
+  };
+
+  const handleUrlChange = (value: string) => {
+    setCancelUrl(value);
+    setVerifiedOn(null); // 手で触った URL は「確認済み」ではなくなる。
+  };
 
   const handleSave = () => {
     onSave({
@@ -50,6 +82,7 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
       billingDay: billingDay === '' ? null : Number(billingDay),
       billingMonth: billingMonth === '' ? null : Number(billingMonth),
       cancelUrl: cancelUrl.trim() === '' ? null : cancelUrl,
+      verifiedOn,
       note,
     });
   };
@@ -64,6 +97,81 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className={styles.title}>{initial ? 'サブスクを編集' : 'サブスクを追加'}</h2>
+
+        {!initial ? (
+          <div className={styles.field}>
+            <button
+              type="button"
+              className={styles.presetToggle}
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((v) => !v)}
+              data-testid="subscription-preset-toggle"
+            >
+              {pickerOpen ? '▲ プリセットを閉じる' : '▼ プリセットから選ぶ'}
+            </button>
+
+            {pickerOpen ? (
+              <div className={styles.picker}>
+                <input
+                  type="text"
+                  className={styles.textInput}
+                  value={presetQuery}
+                  onChange={(e) => setPresetQuery(e.target.value)}
+                  placeholder="サービス名で検索"
+                  aria-label="プリセットを検索"
+                  data-testid="subscription-preset-search"
+                />
+                <div className={styles.chips}>
+                  <button
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={presetCat === 'all'}
+                    onClick={() => setPresetCat('all')}
+                  >
+                    すべて
+                  </button>
+                  {PRESET_CATEGORY_ORDER.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={styles.chip}
+                      aria-pressed={presetCat === c}
+                      onClick={() => setPresetCat(c)}
+                    >
+                      {PRESET_CATEGORY_LABEL[c]}
+                    </button>
+                  ))}
+                </div>
+                <ul className={styles.presetList} data-testid="subscription-preset-list">
+                  {presetHits.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className={styles.presetItem}
+                        onClick={() => applyPreset(p)}
+                        data-testid={`subscription-preset-${p.id}`}
+                      >
+                        <span className={styles.presetEmoji} aria-hidden="true">
+                          {p.emoji}
+                        </span>
+                        <span className={styles.presetName}>{p.name}</span>
+                        <span className={styles.presetTag}>
+                          {p.defaultCycle === 'yearly' ? '年' : '月'}
+                          {p.cancelUrl ? ' ・ 解約URLあり' : ''}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {presetHits.length === 0 ? (
+                    <li className={styles.presetEmpty}>
+                      見つかりません。下の欄に直接入力してください。
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className={styles.field}>
           <span className={styles.fieldLabel}>絵文字・サービス名</span>
@@ -187,7 +295,7 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
             inputMode="url"
             className={styles.textInput}
             value={cancelUrl}
-            onChange={(e) => setCancelUrl(e.target.value)}
+            onChange={(e) => handleUrlChange(e.target.value)}
             placeholder="https://..."
             aria-label="解約・管理ページの URL"
             data-testid="subscription-url-input"
@@ -202,6 +310,11 @@ export function SubscriptionSheet({ initial, onSave, onDelete, onClose }: Props)
             >
               公式ページを開く ↗
             </a>
+          ) : null}
+          {verifiedOn ? (
+            <p className={styles.hint} data-testid="subscription-verified-note">
+              このURLは {verifiedOn} 時点でプリセットに登録したものです。変わっていたら書き換えてください。
+            </p>
           ) : null}
         </label>
 

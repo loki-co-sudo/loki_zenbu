@@ -53,6 +53,11 @@ export type SubItem = {
   billingMonth: number | null;
   /** 解約・管理ページの URL。null なら「公式ページを開く」を出さない。 */
   cancelUrl: string | null;
+  /**
+   * `cancelUrl` をプリセットから入れたときの確認年月（YYYY-MM）。手入力・編集した
+   * URL には付かない（null）。UI に「いつ時点の情報か」を出すために持つ。
+   */
+  verifiedOn: string | null;
   /** 自由記述メモ（プラン名など）。 */
   note: string;
 };
@@ -66,6 +71,7 @@ export type SubInput = {
   billingDay: number | null;
   billingMonth: number | null;
   cancelUrl: string | null;
+  verifiedOn: string | null;
   note: string;
 };
 
@@ -247,7 +253,14 @@ function normalizeUrl(url: string | null): string | null {
   return `https://${trimmed}`;
 }
 
+/** YYYY-MM 形式だけ通す。 */
+function normalizeVerifiedOn(value: string | null): string | null {
+  if (value == null) return null;
+  return /^\d{4}-\d{2}$/.test(value.trim()) ? value.trim() : null;
+}
+
 function buildItem(input: SubInput): Omit<SubItem, 'id'> {
+  const cancelUrl = normalizeUrl(input.cancelUrl);
   return {
     name: normalizeName(input.name),
     emoji: normalizeEmoji(input.emoji),
@@ -256,7 +269,9 @@ function buildItem(input: SubInput): Omit<SubItem, 'id'> {
     cycle: input.cycle,
     billingDay: normalizeDay(input.billingDay),
     billingMonth: input.cycle === 'yearly' ? normalizeMonth(input.billingMonth) : null,
-    cancelUrl: normalizeUrl(input.cancelUrl),
+    cancelUrl,
+    // URL が無ければ確認年月も持たない。
+    verifiedOn: cancelUrl ? normalizeVerifiedOn(input.verifiedOn) : null,
     note: input.note.trim(),
   };
 }
@@ -289,7 +304,18 @@ export const useSubscriptions = create<SubscriptionsState>()(
     }),
     {
       featureId: 'subscriptions',
-      version: 1,
+      version: 2,
+      // version 2: `verifiedOn`(解約URLの確認年月)を追加した（T-854）。
+      // 旧データには無いので null を補う。
+      migrate: (persisted, version) => {
+        const state = persisted as { items?: Partial<SubItem>[] };
+        if (version < 2 && Array.isArray(state.items)) {
+          return {
+            items: state.items.map((i) => ({ verifiedOn: null, ...i })),
+          } as SubscriptionsState;
+        }
+        return persisted as SubscriptionsState;
+      },
       partialize: (s) => ({ items: s.items }),
     },
   ),
