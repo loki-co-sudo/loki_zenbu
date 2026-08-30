@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   approxMonthlyTotalJpy,
+  DEFAULT_RATES,
   daysUntilRenewal,
   formatDaysUntilRenewal,
   formatMoney,
+  hasForeignCurrency,
   migrateSubscriptions,
   monthlyAmount,
   nextRenewal,
@@ -80,6 +82,14 @@ describe('approxMonthlyTotalJpy', () => {
   it('レートが 0 の通貨は 0 円として扱う（無視ではなく寄与ゼロ）', () => {
     const items = [sub({ currency: 'EUR', amount: 9, cycle: 'monthly' })];
     expect(approxMonthlyTotalJpy(items, { JPY: 1, USD: 150, EUR: 0 })).toBe(0);
+  });
+});
+
+describe('hasForeignCurrency', () => {
+  it('JPY だけなら false、外貨が1件でもあれば true', () => {
+    expect(hasForeignCurrency([sub({ currency: 'JPY' })])).toBe(false);
+    expect(hasForeignCurrency([sub({ currency: 'JPY' }), sub({ currency: 'USD' })])).toBe(true);
+    expect(hasForeignCurrency([])).toBe(false);
   });
 });
 
@@ -185,7 +195,7 @@ describe('sortSubs', () => {
 });
 
 describe('migrateSubscriptions', () => {
-  it('version 1 のデータには verifiedOn: null を補う', () => {
+  it('version 1 のデータには verifiedOn: null と既定レートを補う', () => {
     const v1 = {
       items: [
         { id: 'a', name: 'X', emoji: '💳', amount: 100, currency: 'JPY', cycle: 'monthly' },
@@ -193,6 +203,7 @@ describe('migrateSubscriptions', () => {
     };
     const out = migrateSubscriptions(v1, 1);
     expect(out.items[0]).toMatchObject({ id: 'a', verifiedOn: null });
+    expect(out.rates).toEqual(DEFAULT_RATES);
   });
 
   it('既に verifiedOn を持つ項目は上書きしない', () => {
@@ -200,9 +211,19 @@ describe('migrateSubscriptions', () => {
     expect(migrateSubscriptions(v1, 1).items[0]?.verifiedOn).toBe('2026-08');
   });
 
-  it('version 2 以降はそのまま素通し', () => {
-    const v2 = { items: [{ id: 'a', verifiedOn: null }] };
-    expect(migrateSubscriptions(v2, 2)).toBe(v2);
+  it('version 2 のデータにはレートだけ補い、JPY は 1 に矯正する', () => {
+    const v2 = { items: [{ id: 'a', verifiedOn: null }], rates: { JPY: 999, USD: 140 } };
+    const out = migrateSubscriptions(v2, 2);
+    expect(out.rates.JPY).toBe(1);
+    expect(out.rates.USD).toBe(140);
+    expect(out.rates.EUR).toBe(DEFAULT_RATES.EUR);
+  });
+
+  it('version 3 以降はそのまま素通し', () => {
+    const v3 = { items: [{ id: 'a', verifiedOn: null }], rates: { ...DEFAULT_RATES } };
+    const out = migrateSubscriptions(v3, 3);
+    expect(out.items).toBe(v3.items);
+    expect(out.rates).toBe(v3.rates);
   });
 
   it('items が無い壊れたデータでも落ちない', () => {
@@ -212,7 +233,21 @@ describe('migrateSubscriptions', () => {
 
 describe('useSubscriptions', () => {
   beforeEach(() => {
-    useSubscriptions.setState({ items: [] });
+    useSubscriptions.setState({ items: [], rates: { ...DEFAULT_RATES } });
+  });
+
+  it('setRate は外貨レートを更新する', () => {
+    useSubscriptions.getState().setRate('USD', 148.5);
+    expect(useSubscriptions.getState().rates.USD).toBe(148.5);
+  });
+
+  it('setRate は JPY を変えない・0以下や非数を無視する', () => {
+    useSubscriptions.getState().setRate('JPY', 2);
+    expect(useSubscriptions.getState().rates.JPY).toBe(1);
+
+    useSubscriptions.getState().setRate('USD', 0);
+    useSubscriptions.getState().setRate('USD', Number.NaN);
+    expect(useSubscriptions.getState().rates.USD).toBe(DEFAULT_RATES.USD);
   });
 
   const input = (over: Partial<SubItem> = {}) => ({

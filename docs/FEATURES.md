@@ -737,7 +737,8 @@
   （ADR-0038）。手入力を前提に、プリセット（T-854）で入力を速くする。
 - **画面**: 通貨ごとの月額合計カード（年額・件数も併記）+ サブスクカードの一覧
   （絵文字・名前・料金/サイクル・更新まであと◯日・月額換算）+ 追加/編集シート。
-- **データ**: `items: SubItem[]`（`persisted()`、`featureId: 'subscriptions'`、version 2）。
+- **データ**: `items: SubItem[]` と `rates: RateMap`（`persisted()`、
+  `featureId: 'subscriptions'`、version 3）。
   `SubItem = { id, name, emoji, amount, currency, cycle, billingDay, billingMonth, cancelUrl, verifiedOn, note }`
   - `currency`: `'JPY' | 'USD' | 'EUR'`。**通貨はサブスクごとに保持する**。AI 系は
     ドル建てが多く、円にまとめると勝手な為替レートで嘘の数字になるため。
@@ -750,6 +751,11 @@
   - `verifiedOn`(YYYY-MM | null): `cancelUrl` をプリセットから入れたときの確認年月。
     シートに「いつ時点の情報か」を出す。URL を手入力・編集すると null になる。
     version 1 → 2 の migrate で旧データに `verifiedOn: null` を補う。
+  - `rates: RateMap`（`Record<Currency, number>`、「1 通貨あたりの円」、JPY は 1 固定）:
+    概算合算に使う為替レート。**為替 API は使わない**（天気予報以外サーバーに
+    触れない方針）。`DEFAULT_RATES = { JPY:1, USD:150, EUR:165 }` は編集の出発点で、
+    利用者が「為替レートを調整」で自分の感覚に合わせる。version 2 → 3 の migrate で
+    旧データに `DEFAULT_RATES` を補い、`JPY` は必ず 1 に矯正する。
 - **プリセット** (`subscriptionPresets.ts`、T-854): 主要サービス約 49 件（AI・IT学習を
   厚めに、動画は日本のサービスを多めに）。料金は各自のプランで違うので**持たない**
   （古い金額の初期表示は月額合計を静かに狂わせる）。解約 URL は確認できた 21 件だけ
@@ -757,8 +763,10 @@
   入力は速くなる）。追加シートの「プリセットから選ぶ」で検索・カテゴリ絞り込みし、
   選ぶと名前・絵文字・サイクル・URL・`verifiedOn` を流し込む（編集モードでは出さない）。
 - **決めごと**:
-  - **合計は通貨ごとに出す**。1本の概算合算は T-855 で「利用者が入れた為替レート」を
-    使うときだけ出す（`approxMonthlyTotalJpy`。勝手な既定レートは持たない）。
+  - **合計は通貨ごとに出す**。加えて、JPY 以外のサブスクが1件でもあるとき
+    （`hasForeignCurrency`）だけ「概算合計」を1本出す（`approxMonthlyTotalJpy`。
+    `≈ ¥… / 月` と表記し、利用者が調整したレートで換算する）。JPY だけなら
+    概算行もレート編集も出さない。
   - **月末に足りない日は、その月の最終日に丸める**（31 日課金 → 2 月 28/29 日）。
     記念日カウントダウンは JS の自然な繰り上がりで 3/1 にするが、請求の実態はこちら。
   - 日数の差は `Date.UTC` の通し番号どうしの引き算で求める（夏時間の 23/25 時間日で
@@ -767,9 +775,10 @@
   - URL は http(s) のみ通し、スキームが無ければ `https://` を補う。`javascript:` など
     別スキームは弾く。開くリンクは `target="_blank" rel="noopener noreferrer"`。
 - **検証**: `src/features/subscriptions/subscriptionsStore.test.ts`（月額/年額換算、
-  通貨別合計、概算合算、更新日計算〈月末・うるう年・年払い・年またぎ〉、並び順、
-  正規化、`verifiedOn` の整合）、`subscriptionPresets.test.ts`（id 重複なし・URL 形式・
-  `verifiedOn` 整合・カテゴリ・検索）、`e2e/subscriptions.spec.ts`。
+  通貨別合計、概算合算、`hasForeignCurrency`、更新日計算〈月末・うるう年・年払い・
+  年またぎ〉、並び順、正規化、`verifiedOn` の整合、`setRate`、migrate v1→v3）、
+  `subscriptionPresets.test.ts`（id 重複なし・URL 形式・`verifiedOn` 整合・カテゴリ・
+  検索）、`e2e/subscriptions.spec.ts`。
 
 ---
 

@@ -76,6 +76,34 @@ test.describe('サブスク管理', () => {
     await expectMobileFriendly(page);
   });
 
+  test('外貨のサブスクがあると概算合計が出て、為替レートで変わる', async ({ page }) => {
+    // 円のサブスク
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('円のやつ');
+    await page.getByTestId('subscription-amount-input').fill('1000');
+    await page.getByTestId('subscription-save').click();
+
+    // 概算合計はまだ出ない（円だけ）
+    await expect(page.getByTestId('subscriptions-approx')).toHaveCount(0);
+
+    // ドルのサブスク（月10ドル）
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('ドルのやつ');
+    await page.getByTestId('subscription-amount-input').fill('10');
+    await page.getByTestId('subscription-currency-select').selectOption('USD');
+    await page.getByTestId('subscription-save').click();
+
+    // 概算合計が出る（1000 + 10 * 既定150 = 2500）
+    await expect(page.getByTestId('subscriptions-approx')).toContainText('¥2,500');
+
+    // レートを100に下げると 1000 + 10*100 = 2000
+    await page.getByTestId('subscriptions-rate-toggle').click();
+    await page.getByTestId('subscription-rate-USD').fill('100');
+    await expect(page.getByTestId('subscriptions-approx')).toContainText('¥2,000');
+
+    await expectMobileFriendly(page);
+  });
+
   test('リロードしてもサブスクが残る', async ({ page }) => {
     await page.getByTestId('subscription-add').click();
     await page.getByTestId('subscription-name-input').fill('永続化テスト');

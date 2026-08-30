@@ -1169,9 +1169,16 @@
         カードには出さない
   - [x] `subscriptionPresets.test.ts`(id重複なし・URL形式・verifiedOn整合・カテゴリ)、
         E2E(プリセット選択で各欄が埋まる)、README・FEATURES 更新
-- [ ] **T-855 仕上げ（実装前にユーザーと相談）**
-  - [ ] 為替レートを手入力して概算の合算月額を1本表示する
-  - [ ] ホームの「今の状況」カードに直近の更新予定を出すか検討する
+- [x] **T-855-1 為替レートと概算合算** `subscriptions`
+  - [x] `rates: RateMap`(1通貨あたりの円、JPY固定1)を persisted に追加、version 3 へ。
+        migrate は累積式(v1→verifiedOn、v2→rates)に書き直した
+  - [x] JPY 以外のサブスクがあるときだけ、合計カードに「概算合計 ≈ ¥… / 月」を1本表示
+  - [x] 「為替レートを調整」で使用中の外貨レートを手入力できる(為替APIは使わない)
+  - [x] ユニット(`setRate`・`hasForeignCurrency`・migrate v1→v3)、E2E(外貨追加で
+        概算が出る・レート変更で金額が変わる)、README/FEATURES/ADR-0038 追記
+- [ ] **T-855-2 ホームの「今の状況」カードに更新予定を出すか（要ユーザー相談）**
+  - `src/app/StatusCards.tsx` は他ツールも供給する app 層の共有コード。直近の
+    更新予定(`daysUntilRenewal` が最小のもの)を6枚目の候補にするか、ユーザーに確認してから。
 
 ---
 

@@ -27,6 +27,16 @@ export type Currency = 'JPY' | 'USD' | 'EUR';
 /** 通貨の表示順・選択肢の並び。 */
 export const CURRENCIES: Currency[] = ['JPY', 'USD', 'EUR'];
 
+/** 「1 通貨あたりの円」。JPY は必ず 1。利用者が設定画面で調整する。 */
+export type RateMap = Record<Currency, number>;
+
+/**
+ * 初期レート。**正確な相場ではなく編集の出発点**。為替 API は使わない
+ * （このアプリは天気予報以外サーバーに触れない方針）。利用者が自分の感覚で
+ * 直すことを前提に、2026 年時点のおおよその値を置いておく。
+ */
+export const DEFAULT_RATES: RateMap = { JPY: 1, USD: 150, EUR: 165 };
+
 export const CURRENCY_LABEL: Record<Currency, string> = {
   JPY: '円',
   USD: 'ドル',
@@ -113,8 +123,13 @@ export function totalsByCurrency(items: SubItem[]): CurrencyTotal[] {
  * `rates` は「1 通貨あたりの円」。`JPY` は 1。利用者が自分で入れたレートを渡す
  * 前提で、勝手な既定値は持たない（この関数を呼ぶ側がレートを用意する）。
  */
-export function approxMonthlyTotalJpy(items: SubItem[], rates: Record<Currency, number>): number {
+export function approxMonthlyTotalJpy(items: SubItem[], rates: RateMap): number {
   return items.reduce((sum, i) => sum + monthlyAmount(i) * (rates[i.currency] ?? 0), 0);
+}
+
+/** JPY 以外の通貨のサブスクが1件でもあるか（概算合算を出す意味があるか）。 */
+export function hasForeignCurrency(items: SubItem[]): boolean {
+  return items.some((i) => i.currency !== 'JPY');
 }
 
 /** その年その月の日数（month1 は 1 始まり）。 */
@@ -278,29 +293,39 @@ function buildItem(input: SubInput): Omit<SubItem, 'id'> {
 
 export type SubscriptionsState = {
   items: SubItem[];
+  /** 概算合算に使う「1 通貨あたりの円」。JPY は 1 に固定。 */
+  rates: RateMap;
   add: (input: SubInput) => void;
   update: (id: string, input: SubInput) => void;
   remove: (id: string) => void;
+  /** レートを1通貨だけ更新する。JPY は変えられない。正の有限数以外は無視。 */
+  setRate: (currency: Currency, value: number) => void;
 };
 
 /**
- * version 2: `verifiedOn`（解約 URL の確認年月）を追加した（T-854）。
- * version 1 のデータにはこのキーが無いので `null` を補う。それ以外は素通し。
+ * 永続化データの移行。**累積的に**適用する（version をまたいだ古いデータも
+ * 最新形へ引き上げる）。
+ * - version 2: `verifiedOn`（解約 URL の確認年月）を項目に追加（T-854）。
+ * - version 3: `rates`（概算合算の為替レート）を追加（T-855）。
  */
 export function migrateSubscriptions(persisted: unknown, version: number): SubscriptionsState {
-  const state = persisted as { items?: Partial<SubItem>[] };
+  const state = { ...(persisted as Partial<SubscriptionsState>) };
+
   if (version < 2 && Array.isArray(state.items)) {
-    return {
-      items: state.items.map((i) => ({ verifiedOn: null, ...i })),
-    } as SubscriptionsState;
+    state.items = state.items.map((i) => ({ ...i, verifiedOn: i.verifiedOn ?? null })) as SubItem[];
   }
-  return persisted as SubscriptionsState;
+  if (version < 3) {
+    state.rates = { ...DEFAULT_RATES, ...(state.rates ?? {}), JPY: 1 };
+  }
+
+  return state as SubscriptionsState;
 }
 
 export const useSubscriptions = create<SubscriptionsState>()(
   persisted<SubscriptionsState>(
     (set, get) => ({
       items: [],
+      rates: { ...DEFAULT_RATES },
 
       add: (input) => {
         if (normalizeAmount(input.amount) === 0) return;
@@ -315,12 +340,18 @@ export const useSubscriptions = create<SubscriptionsState>()(
       },
 
       remove: (id) => set({ items: get().items.filter((i) => i.id !== id) }),
+
+      setRate: (currency, value) => {
+        if (currency === 'JPY') return;
+        if (!Number.isFinite(value) || value <= 0) return;
+        set({ rates: { ...get().rates, [currency]: value } });
+      },
     }),
     {
       featureId: 'subscriptions',
-      version: 2,
+      version: 3,
       migrate: migrateSubscriptions,
-      partialize: (s) => ({ items: s.items }),
+      partialize: (s) => ({ items: s.items, rates: s.rates }),
     },
   ),
 );

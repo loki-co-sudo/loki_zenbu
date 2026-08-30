@@ -6,20 +6,27 @@ import { HydrationPending } from '@/shared/ui/HydrationPending';
 import { useHydrated } from '@/shared/storage/persist';
 import { SubscriptionSheet } from './SubscriptionSheet';
 import {
+  approxMonthlyTotalJpy,
+  CURRENCIES,
+  CURRENCY_LABEL,
   daysUntilRenewal,
   formatDaysUntilRenewal,
   formatMoney,
+  hasForeignCurrency,
   monthlyAmount,
   sortSubs,
   totalsByCurrency,
   useSubscriptions,
+  type Currency,
   type SubInput,
 } from './subscriptionsStore';
 import styles from './SubscriptionsPage.module.css';
 
 export default function SubscriptionsPage() {
-  const { items, add, update, remove } = useSubscriptions();
+  const { items, rates, add, update, remove, setRate } = useSubscriptions();
   const [sheet, setSheet] = useState<'none' | 'new' | string>('none');
+  const [rateOpen, setRateOpen] = useState(false);
+  const [rateDraft, setRateDraft] = useState<Partial<Record<Currency, string>>>({});
 
   // 日数の表示なので秒単位の追随は不要。日付が変わった瞬間だけ拾えれば十分。
   const now = useTicker(60_000, items.length > 0);
@@ -27,6 +34,13 @@ export default function SubscriptionsPage() {
 
   const sorted = useMemo(() => sortSubs(items, today), [items, today]);
   const totals = useMemo(() => totalsByCurrency(items), [items]);
+  const showApprox = useMemo(() => hasForeignCurrency(items), [items]);
+  const approx = useMemo(() => approxMonthlyTotalJpy(items, rates), [items, rates]);
+  const foreignInUse = useMemo(
+    () => CURRENCIES.filter((c) => c !== 'JPY' && items.some((i) => i.currency === c)),
+    [items],
+  );
+
   const editing =
     sheet !== 'none' && sheet !== 'new' ? items.find((i) => i.id === sheet) : undefined;
 
@@ -34,6 +48,12 @@ export default function SubscriptionsPage() {
     if (editing) update(editing.id, input);
     else add(input);
     setSheet('none');
+  };
+
+  const handleRateChange = (currency: Currency, raw: string) => {
+    setRateDraft((d) => ({ ...d, [currency]: raw }));
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > 0) setRate(currency, n);
   };
 
   const hydrated = useHydrated(useSubscriptions);
@@ -52,6 +72,49 @@ export default function SubscriptionsPage() {
               </span>
             </div>
           ))}
+
+          {showApprox ? (
+            <>
+              <div className={styles.approxRow}>
+                <span className={styles.approxLabel}>概算合計</span>
+                <span className={styles.approxValue} data-testid="subscriptions-approx">
+                  ≈ {formatMoney(approx, 'JPY')} / 月
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles.rateToggle}
+                aria-expanded={rateOpen}
+                onClick={() => setRateOpen((v) => !v)}
+                data-testid="subscriptions-rate-toggle"
+              >
+                {rateOpen ? '▲ 為替レートを閉じる' : '▼ 為替レートを調整'}
+              </button>
+              {rateOpen ? (
+                <div className={styles.rateEditor}>
+                  <p className={styles.rateHint}>
+                    1 通貨あたりの円。為替は取得しないので、自分の感覚で調整してください。
+                  </p>
+                  {foreignInUse.map((c) => (
+                    <label key={c} className={styles.rateField}>
+                      <span className={styles.rateLabel}>
+                        1 {c}（{CURRENCY_LABEL[c]}）= ¥
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={styles.rateInput}
+                        value={rateDraft[c] ?? String(rates[c])}
+                        onChange={(e) => handleRateChange(c, e.target.value)}
+                        aria-label={`1 ${c} あたりの円`}
+                        data-testid={`subscription-rate-${c}`}
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
 
