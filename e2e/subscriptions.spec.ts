@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+import { expectMobileFriendly } from './helpers/mobile';
+
+test.describe('サブスク管理', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/t/subscriptions');
+  });
+
+  test('最初は空で、案内が出ている', async ({ page }) => {
+    await expect(page.getByText('登録中のサブスクはありません')).toBeVisible();
+    await expectMobileFriendly(page);
+  });
+
+  test('追加すると一覧と月額合計に反映される', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('Netflix');
+    await page.getByTestId('subscription-amount-input').fill('1490');
+    await page.getByTestId('subscription-day-select').selectOption('10');
+    await page.getByTestId('subscription-save').click();
+
+    const card = page.getByTestId('subscription-card');
+    await expect(card).toHaveCount(1);
+    await expect(card.getByText('Netflix')).toBeVisible();
+    await expect(page.getByTestId('subscriptions-totals')).toContainText('¥1,490');
+    await expectMobileFriendly(page);
+  });
+
+  test('料金を入れないと保存できない', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('名前だけ');
+    await expect(page.getByTestId('subscription-save')).toBeDisabled();
+  });
+
+  test('年額は月額換算で合計される', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('年払いサービス');
+    await page.getByTestId('subscription-amount-input').fill('12000');
+    await page.getByTestId('subscription-cycle-yearly').click();
+    await page.getByTestId('subscription-save').click();
+
+    // 12000 / 12 = 1000
+    await expect(page.getByTestId('subscriptions-totals')).toContainText('¥1,000');
+    await expect(page.getByTestId('subscription-monthly')).toContainText('¥1,000');
+  });
+
+  test('編集して削除できる', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('消す予定');
+    await page.getByTestId('subscription-amount-input').fill('500');
+    await page.getByTestId('subscription-save').click();
+
+    await page.getByTestId('subscription-card').click();
+    await page.getByTestId('subscription-name-input').fill('編集後');
+    await page.getByTestId('subscription-save').click();
+    await expect(page.getByTestId('subscription-card').getByText('編集後')).toBeVisible();
+
+    await page.getByTestId('subscription-card').click();
+    await page.getByRole('button', { name: '削除' }).click();
+    await expect(page.getByTestId('subscription-card')).toHaveCount(0);
+  });
+
+  test('リロードしてもサブスクが残る', async ({ page }) => {
+    await page.getByTestId('subscription-add').click();
+    await page.getByTestId('subscription-name-input').fill('永続化テスト');
+    await page.getByTestId('subscription-amount-input').fill('980');
+    await page.getByTestId('subscription-save').click();
+
+    await page.reload();
+
+    await expect(page.getByTestId('subscription-card').getByText('永続化テスト')).toBeVisible();
+  });
+});

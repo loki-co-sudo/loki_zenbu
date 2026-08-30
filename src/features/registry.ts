@@ -240,6 +240,24 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['shopping', 'かいもの', '買い物', 'お使い', 'ショッピングリスト'],
     component: lazy(() => import('./shopping-list/ShoppingListPage')),
   },
+  {
+    id: 'subscriptions',
+    name: 'サブスク管理',
+    description: '月額合計と解約ページへの導線',
+    icon: '💳',
+    category: 'note',
+    status: 'ready',
+    keywords: [
+      'subscription',
+      'さぶすく',
+      'サブスク',
+      '定期購読',
+      '解約',
+      '月額',
+      'サブスクリプション',
+    ],
+    component: lazy(() => import('./subscriptions/SubscriptionsPage')),
+  },
 
   // ---- あそび ----
   // 3本とも「日替わりのお題（日付シード）+ 結果の共有カード」で友人と競える。ADR-0008 参照。
