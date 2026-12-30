@@ -134,7 +134,7 @@ CSS Modules + デザイントークン / vite-plugin-pwa / Vitest / Playwright
 
 | ファイル                                          | 内容                                                    |
 | ------------------------------------------------- | ------------------------------------------------------- |
-| [`CLAUDE.md`](CLAUDE.md)                         | AI エージェント向けの作業指示（開発ループ・完了の定義） |
+| [`AGENTS.md`](AGENTS.md)                         | AI エージェント向けの作業指示（検証・完了の定義・制約） |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md)             | 作業キュー。**開発はここから始める**              |
 | [`docs/FEATURES.md`](docs/FEATURES.md)           | 各ツールの仕様                                          |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | 全体の構造とデータの流れ                                |
